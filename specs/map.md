@@ -37,3 +37,4 @@ meta.md       The spec of specs
 | [daily-close](packages/daily-close.md) | Scheduled working-capital loan close |
 | [loan-dates](packages/loan-dates.md) | Loan repayment dates |
 | [savings-replay](packages/savings-replay.md) | Savings replay |
+| [savings-journal](packages/savings-journal.md) | Cash accounting for savings payouts and interest |
