@@ -3,7 +3,7 @@
 These are proposed rules for formal verification in this fork, based on [the reviewed Fineract revision](https://github.com/apache/fineract/tree/7b90ff0d09034946e5427ff4f3156261138edf37).
 For each rule, compare the expected behavior of a small model with the observable effect in the application.
 The ten rules could have detected **29 distinct repaired defects** in the selected sample, including **2 Blocker and 10 Critical** bugs.
-Those are estimates. No guard was implemented or executed as part of this review.
+Those are estimates. The original selection preceded implementation. See the [guard comparison](implementations.md) and [quickstart](../../guards/README.md) for the subsequent checks.
 
 Two reviewers independently selected the same ten and retained them after exchanging proposals. The order is advisory. The IDs connect each proposal to its evidence.
 
