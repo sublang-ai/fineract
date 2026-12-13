@@ -1,0 +1,135 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# The guard maker-checker-2: the cases of the guard item, each as steps
+# on the binding maker-checker-approval.
+format: 1
+binding: maker-checker-approval
+limits: { seconds: 900 }
+cases:
+  - case: a maker's change waits
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+        effect: { refused: false, dispatched: true, applied: false, state: awaiting, checker: null }
+  - case: a qualified colleague releases it
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ben, resend: false, taskChecker: true, superUser: false, sameMaker: false }
+        effect: { refused: false, dispatched: true, applied: true, state: processed, checker: ben }
+  - case: a checker super-user colleague releases it
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ben, resend: false, taskChecker: false, superUser: true, sameMaker: false }
+        effect: { refused: false, dispatched: true, applied: true, state: processed, checker: ben }
+  - case: a colleague releases it by sending it again
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ben, resend: true, taskChecker: true, superUser: false, sameMaker: false }
+        effect: { refused: false, dispatched: true, applied: true, state: processed, checker: ben }
+  - case: the maker is refused
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ana, resend: false, taskChecker: true, superUser: false, sameMaker: false }
+        effect: { refused: true, dispatched: false, applied: false, state: awaiting, checker: null }
+  - case: a colleague releases it after the maker is refused
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ana, resend: false, taskChecker: true, superUser: false, sameMaker: false }
+        effect: { refused: true }
+      - event: approve
+        params: { approver: ben, resend: false, taskChecker: true, superUser: false, sameMaker: false }
+        effect: { dispatched: true, applied: true, state: processed, checker: ben }
+  - case: the setting lets the maker release it
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ana, resend: false, taskChecker: true, superUser: false, sameMaker: true }
+        effect: { dispatched: true, applied: true, state: processed, checker: ana }
+  - case: a checker super-user releases their own change
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ana, resend: false, taskChecker: false, superUser: true, sameMaker: false }
+        effect: { dispatched: true, applied: true, state: processed, checker: ana }
+  - case: a super-user's change never waits
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: true }
+        effect: { dispatched: true, applied: true, state: processed, checker: ana }
+  - case: a released change is not released again
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ben, resend: false, taskChecker: true, superUser: false, sameMaker: false }
+        effect: { applied: true, state: processed, checker: ben }
+      - event: approve
+        params: { approver: ben, resend: false, taskChecker: true, superUser: false, sameMaker: false }
+        effect: { refused: true, dispatched: false, applied: true, state: processed, checker: ben }
+  - case: the maker releases their own change
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ana, resend: false, taskChecker: true, superUser: false, sameMaker: false }
+        effect: { applied: true }
+  - case: the maker's own approval records it as processed
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ana, resend: false, taskChecker: true, superUser: false, sameMaker: false }
+        effect: { state: processed }
+  - case: the maker releases it by sending it again
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ana, resend: true, taskChecker: true, superUser: false, sameMaker: false }
+        effect: { applied: true }
+  - case: a colleague without checker permission releases it
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ben, resend: false, taskChecker: false, superUser: false, sameMaker: false }
+        effect: { applied: true }
+  - case: the setting excuses a maker without checker permission
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+      - event: approve
+        params: { approver: ana, resend: false, taskChecker: false, superUser: false, sameMaker: true }
+        effect: { applied: true }
+  - case: a maker's change takes effect when submitted
+    steps:
+      - event: submit
+        params: { maker: ana, superUser: false }
+        effect: { applied: true }
