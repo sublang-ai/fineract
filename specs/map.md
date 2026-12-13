@@ -36,3 +36,4 @@ meta.md       The spec of specs
 | [savings-journal-routing](packages/savings-journal-routing.md) | GL accounts of savings movements |
 | [daily-close](packages/daily-close.md) | Scheduled working-capital loan close |
 | [loan-dates](packages/loan-dates.md) | Loan repayment dates |
+| [savings-replay](packages/savings-replay.md) | Savings replay |
