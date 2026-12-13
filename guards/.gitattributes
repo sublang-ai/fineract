@@ -15,5 +15,5 @@
 # specific language governing permissions and limitations
 # under the License.
 
-# A unified diff marks an empty context line with one space.
-*/faults/*.patch whitespace=-blank-at-eol
+# Unified diffs mark blank context lines with one space, including the final line.
+*/faults/*.patch whitespace=-blank-at-eol,-blank-at-eof

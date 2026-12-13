@@ -1,0 +1,63 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+format: 1
+values:
+  # Scheduled date in the job context and the business step's working day.
+  day:
+    declared: ["2026-10-06", "2026-10-07"]
+events:
+  # One fresh scheduled run, observed only at the worker completion boundary.
+  # Two overlapping step executions initialize before either reads. Loans
+  # 1,2,3 and 4 are eligible, assigned, one day behind and processing-locked.
+  # Chunk size three. Each configured business step records loan and day.
+  # Spring Batch 6 scan semantics are described in AbstractCOBItemWriter.
+  closeDay:
+    params:
+      day: day # Date supplied before both workers start.
+      fails: bool # Loan 2 alone always throws during business work if true.
+      skip: bool # Configured skip budget of one if true, zero otherwise.
+      reverse: bool # Second partition initializes first if true.
+    effect:
+      completed: bool # Both Spring worker statuses are COMPLETED.
+      worked: bool # Every healthy assignment has committed business work on the scheduled day.
+      advanced: bool # Every healthy assignment has last closed date equal to that day.
+      unlocked: bool # Every healthy assignment is free of the processing lock.
+files:
+  - fineract-cob/src/main/java/org/apache/fineract/cob/data/BusinessStepNameAndOrder.java
+  - fineract-cob/src/main/java/org/apache/fineract/cob/resolver/BusinessDateResolver.java
+  - fineract-cob/src/main/java/org/apache/fineract/cob/service/BeforeStepLockingItemReaderHelper.java
+  - fineract-cob/src/main/java/org/apache/fineract/cob/service/RemainingDataFilter.java
+  - fineract-cob/src/main/java/org/apache/fineract/cob/writer/AbstractCOBItemWriter.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/springbatch/StepRetryPolicyFactory.java
+  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/AbstractWorkingCapitalLoanCOBWorkerItemWriter.java
+  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerConfiguration.java
+  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemReader.java
+  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemWriter.java
+code:
+  - fineract-cob/src/main/java/org/apache/fineract/cob/data/BusinessStepNameAndOrder.java
+  - fineract-cob/src/main/java/org/apache/fineract/cob/resolver/BusinessDateResolver.java
+  - fineract-cob/src/main/java/org/apache/fineract/cob/service/BeforeStepLockingItemReaderHelper.java
+  - fineract-cob/src/main/java/org/apache/fineract/cob/service/RemainingDataFilter.java
+  - fineract-cob/src/main/java/org/apache/fineract/cob/writer/AbstractCOBItemWriter.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/springbatch/StepRetryPolicyFactory.java
+  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/AbstractWorkingCapitalLoanCOBWorkerItemWriter.java
+  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerConfiguration.java
+  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemReader.java
+  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemWriter.java
+commands:
+  - [python3, guards/bindings/daily-close/build.py]

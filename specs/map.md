@@ -34,3 +34,4 @@ meta.md       The spec of specs
 | [maker-checker](packages/maker-checker.md) | Independent Approval of Changes |
 | [command-retries](packages/command-retries.md) | Command retries |
 | [savings-journal-routing](packages/savings-journal-routing.md) | GL accounts of savings movements |
+| [daily-close](packages/daily-close.md) | Scheduled working-capital loan close |
