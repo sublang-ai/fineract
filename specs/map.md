@@ -38,3 +38,4 @@ meta.md       The spec of specs
 | [loan-dates](packages/loan-dates.md) | Loan repayment dates |
 | [savings-replay](packages/savings-replay.md) | Savings replay |
 | [savings-journal](packages/savings-journal.md) | Cash accounting for savings payouts and interest |
+| [interest](packages/interest.md) | Monthly savings interest |

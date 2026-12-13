@@ -1,0 +1,60 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+format: 1
+binding: interest
+limits: { seconds: 300 }
+cases:
+  - case: manual then job
+    steps:
+      - { event: manual, effect: { creditDays1to24: 1, creditDays25to31: 0, creditDays1to31: 0, balance: 24 } }
+      - { event: monthly, effect: { creditDays1to24: 1, creditDays25to31: 1, creditDays1to31: 0, balance: 31 } }
+      - { event: monthly, effect: { creditDays1to24: 1, creditDays25to31: 1, creditDays1to31: 0, balance: 31 } }
+  - case: overlap
+    steps:
+      - { event: manual, effect: { creditDays1to24: 1, creditDays25to31: 0, creditDays1to31: 0, balance: 24 } }
+      - { event: monthly, effect: { creditDays1to24: 1, creditDays25to31: 0, creditDays1to31: 1, balance: 55 } }
+  - case: whole month
+    steps:
+      - { event: monthly, effect: { creditDays1to24: 0, creditDays25to31: 0, creditDays1to31: 1, balance: 31 } }
+  - case: net correction
+    steps:
+      - { event: net, params: { negative: true }, effect: { debitDays1to31: 1, balance: -5 } }
+      - { event: net, params: { negative: true }, effect: { debitDays1to31: 1, balance: -5 } }
+      - { event: net, params: { negative: false }, effect: { creditDays1to31: 1, debitDays1to31: 0, balance: 7 } }
+  - case: repeated debit
+    steps:
+      - { event: net, params: { negative: true }, effect: { debitDays1to31: 1, balance: -5 } }
+      - { event: net, params: { negative: true }, effect: { debitDays1to31: 2, balance: -10 } }
+  - case: obsolete debit
+    steps:
+      - { event: net, params: { negative: true }, effect: { debitDays1to31: 1, balance: -5 } }
+      - { event: net, params: { negative: false }, effect: { creditDays1to31: 1, debitDays1to31: 1, balance: 2, amountChanged: false } }
+  - case: separate components
+    steps:
+      - { event: split, params: { earns: true, owes: true }, effect: { creditDays1to31: 1, debitDays1to31: 1, balance: 2, amountChanged: false } }
+      - { event: split, params: { earns: true, owes: true }, effect: { creditDays1to31: 1, debitDays1to31: 1, balance: 2, amountChanged: false } }
+      - { event: split, params: { earns: true, owes: false }, effect: { creditDays1to31: 1, debitDays1to31: 0, balance: 7 } }
+  - case: lost credit
+    steps:
+      - { event: split, params: { earns: true, owes: true }, effect: { creditDays1to31: 0, debitDays1to31: 1, balance: -5 } }
+  - case: phantom component
+    steps:
+      - { event: split, params: { earns: true, owes: false }, effect: { creditDays1to31: 2, balance: 7 } }
+  - case: offsetting errors
+    steps:
+      - { event: split, params: { earns: true, owes: true }, effect: { creditDays1to31: 1, debitDays1to31: 1, balance: 2, amountChanged: true } }
