@@ -1,0 +1,68 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+format: 1
+values:
+  # A complete (tenant, action, entity, idempotency key) tuple.
+  scope:
+    declared: [original, other]
+events:
+  # First attempt of a fresh standalone executeCommand, including external retries.
+  # Calls in this fixture are serialized. Start empty. All commands are authorized,
+  # with no maker-checker, no enclosing transaction and no prior command ID.
+  submit:
+    params:
+      target: scope # tuple supplied at request entry
+      # If a transaction reaches result persistence: 0 normal, 1 lose the
+      # acknowledgement after commit, 2 fail the result flush and roll back.
+      # Only these injected failures trigger the retry policy.
+      failure: 0..2
+    effect:
+      invoked: bool # handler entered during this attempt
+      wrote: bool # new business write committed during this attempt
+      receipt: bool # successful persisted result on the command row after the attempt
+  # Resume the pending internal retry in the same executeCommand and scope.
+  # Only possible immediately after an injected failure occurred, before any
+  # new submit. The policy allows one retry. No further storage failure.
+  retry:
+    effect:
+      invoked: bool # handler entered during this retry
+      wrote: bool # new business write committed during this retry
+      receipt: bool # successful persisted result on the command row after the retry
+files:
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/SynchronousCommandProcessingService.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandSourceService.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandProcessingResultType.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandSource.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandSourceRepository.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/configuration/RetryConfigurationAssembler.java
+  - lombok.config
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandProcessingService.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/handler/NewCommandSourceHandler.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandWrapper.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandWrapperConstants.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/IdempotencyKeyGenerator.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/IdempotencyKeyResolver.java
+code:
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/SynchronousCommandProcessingService.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandSourceService.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandProcessingResultType.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandSource.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandSourceRepository.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/configuration/RetryConfigurationAssembler.java
+commands:
+  - [node, guards/bindings/command-retries/build.mjs]

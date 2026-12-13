@@ -32,3 +32,4 @@ meta.md       The spec of specs
 | File | Summary |
 | --- | --- |
 | [maker-checker](packages/maker-checker.md) | Independent Approval of Changes |
+| [command-retries](packages/command-retries.md) | Command retries |
