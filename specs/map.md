@@ -35,3 +35,4 @@ meta.md       The spec of specs
 | [command-retries](packages/command-retries.md) | Command retries |
 | [savings-journal-routing](packages/savings-journal-routing.md) | GL accounts of savings movements |
 | [daily-close](packages/daily-close.md) | Scheduled working-capital loan close |
+| [loan-dates](packages/loan-dates.md) | Loan repayment dates |
