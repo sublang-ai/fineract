@@ -39,3 +39,4 @@ meta.md       The spec of specs
 | [savings-replay](packages/savings-replay.md) | Savings replay |
 | [savings-journal](packages/savings-journal.md) | Cash accounting for savings payouts and interest |
 | [interest](packages/interest.md) | Monthly savings interest |
+| [transfer-undo](packages/transfer-undo.md) | Transfer undo |

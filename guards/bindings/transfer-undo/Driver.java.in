@@ -1,0 +1,218 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+
+class Driver {
+    record Office(String getHierarchy) {}
+    record Client(Long id) {}
+    // Active accounts with ordinary savings withdrawals and deposits only.
+    enum SavingsEvent { SAVINGS_UNDO_TRANSACTION }
+    record SavingsAccountChargePaidBy(Object getSavingsAccountCharge) {}
+    static class SavingsAccountTransactionNotFoundException extends RuntimeException {
+        SavingsAccountTransactionNotFoundException(Long account, Long movement) {}
+    }
+    static class SavingsAccountTransactionAlreadyReversedException extends RuntimeException {
+        SavingsAccountTransactionAlreadyReversedException(Long account, Long movement) {}
+    }
+    static class SavingsTransferTransactionsCannotBeUndoneException extends RuntimeException {
+        SavingsTransferTransactionsCannotBeUndoneException(Long movement) {}
+    }
+    static class SavingsAccount extends Row {
+        final Office office;
+        final List<SavingsAccountTransaction> transactions = new ArrayList<>();
+        SavingsAccount(Long id, Office office) { this.id = id; this.office = office; }
+        Office office() { return office; }
+        void validateActivityNotBeforeClientOrGroupTransferDate(SavingsEvent event, LocalDate date) {}
+        void reverseAccrualsFrom(LocalDate date, boolean backdated) {}
+        void undoChargeTransaction(SavingsAccountTransaction tx, Object charge) { throw new AssertionError(); }
+        /*SavingsAccount*/
+    }
+    static class SavingsAccountTransaction extends Row {
+        final SavingsAccount savingsAccount;
+        final LocalDate dateOf;
+        boolean reversed;
+        SavingsAccountTransaction(Long id, SavingsAccount account, LocalDate date) {
+            this.id = id;
+            savingsAccount = account;
+            dateOf = date;
+            account.transactions.add(this);
+        }
+        boolean isTransferRelatedTransaction() { return false; } // No office transfer events.
+        boolean isAccrual() { return false; }
+        boolean isChargeTransaction() { return false; }
+        boolean isWaiveCharge() { return false; }
+        Set<SavingsAccountChargePaidBy> getSavingsAccountChargesPaid() { throw new AssertionError(); }
+        /*SavingsAccountTransaction*/
+    }
+    record JsonCommand(Long entityId) {}
+    record CommandProcessingResult(Long id) {}
+    static class CommandProcessingResultBuilder {
+        Long id;
+        CommandProcessingResultBuilder withEntityId(Long value) { id = value; return this; }
+        CommandProcessingResult build() { return new CommandProcessingResult(id); }
+    }
+    enum PortfolioAccountType { SAVINGS, LOAN }
+    record MonetaryCurrency(String code) {}
+    record Money(MonetaryCurrency getCurrency, BigDecimal getAmountDefaultedToNullIfZero) {}
+    record AccountTransferStandingInstruction(Long id) {}
+    record AccountTransferType(Integer value) {
+        static AccountTransferType fromInt(Integer i) { return new AccountTransferType(i); }
+    }
+    static class Row {
+        Long id;
+        public Long getId() { return id; }
+    }
+    static class AccountTransferDetails extends Row {
+        /*AccountTransferDetails*/
+    }
+    static class AccountTransferTransaction extends Row {
+        /*AccountTransferTransaction*/
+        // @Getter accessors used by the service.
+        public boolean isReversed() { return reversed; }
+        public AccountTransferDetails getAccountTransferDetails() { return accountTransferDetails; }
+        public SavingsAccountTransaction getFromSavingsTransaction() { return fromSavingsTransaction; }
+    }
+    static class AccountTransferNotFoundException extends RuntimeException {
+        AccountTransferNotFoundException(Long id) { super("No execution " + id); }
+    }
+    static class GeneralPlatformDomainRuleException extends RuntimeException {
+        GeneralPlatformDomainRuleException(String code, String message, Long id) { super(message); }
+    }
+    record PaymentDetail() {}
+    record ExternalId() {}
+    record Loan(Office getOffice) {}
+    record LoanTransaction(boolean isDisbursement, Loan getLoan, LocalDate getTransactionDate, ExternalId getExternalId) {}
+    static class LoanAdjustmentParameter {
+        static LoanAdjustmentParameter builder() { throw new AssertionError("unexpected loan adjustment"); }
+        LoanAdjustmentParameter transactionAmount(BigDecimal value) { return this; }
+        LoanAdjustmentParameter paymentDetail(PaymentDetail value) { return this; }
+        LoanAdjustmentParameter transactionDate(LocalDate date) { return this; }
+        LoanAdjustmentParameter txnExternalId(ExternalId value) { return this; }
+        LoanAdjustmentParameter reversalTxnExternalId(ExternalId value) { return this; }
+        LoanAdjustmentParameter noteText(String value) { return this; }
+        LoanAdjustmentParameter build() { return this; }
+    }
+    static class Loans {
+        ExternalId create() { throw new AssertionError("unexpected loan reversal"); }
+        void adjustLoanTransaction(Loan loan, LoanTransaction tx, LoanAdjustmentParameter p, Object arg, Map<?,?> changes) {
+            throw new AssertionError("unexpected loan adjustment");
+        }
+    }
+
+    static class Repository {
+        final Map<Long, AccountTransferTransaction> rows = new HashMap<>();
+        Optional<AccountTransferTransaction> findById(Long id) { return Optional.ofNullable(rows.get(id)); }
+    }
+    record Call(Long account, Long movement, boolean authorized) {}
+    static class Savings {
+        final List<Call> calls = new ArrayList<>();
+        CommandProcessingResult undoTransaction(Long account, Long movement, boolean authorized) {
+            // Keep malformed and repeated requests observable even when the real
+            // platform service would reject them before the transfer returns.
+            var call = new Call(account, movement, authorized);
+            boolean first = !calls.contains(call);
+            calls.add(call);
+            if (first && authorized) {
+                for (var owner : List.of(source, destination)) {
+                    if (owner.getId().equals(account) && owner.transactions.stream().anyMatch(t -> t.getId().equals(movement)))
+                        owner.undoTransaction(movement);
+                }
+            }
+            return new CommandProcessingResult(movement);
+        }
+    }
+    static class Context {
+        void validateAccessRights(String hierarchy) {}
+    }
+    interface Undo { CommandProcessingResult undo(JsonCommand command); }
+    static class Service implements Undo {
+        final Repository accountTransferRepository = new Repository();
+        final Savings savingsAccountWritePlatformService = new Savings();
+        final Context context = new Context();
+        final Loans externalIdFactory = new Loans(), loanAdjustmentService = new Loans();
+        /*AccountTransfersWritePlatformServiceImpl*/
+    }
+
+    static final SavingsAccount source = new SavingsAccount(801L, new Office(".1."));
+    static final SavingsAccount destination = new SavingsAccount(802L, new Office(".1.2."));
+    static AccountTransferDetails instruction(Long id) {
+        var details = AccountTransferDetails.savingsToSavingsTransfer(source.office(), new Client(10L), source,
+                destination.office(), new Client(11L), destination, 1);
+        details.id = id;
+        details.updateAccountTransferStandingInstruction(new AccountTransferStandingInstruction(id + 1000));
+        return details;
+    }
+    record Run(String name, AccountTransferDetails details, AccountTransferStandingInstruction instruction,
+               AccountTransferTransaction row, SavingsAccountTransaction debit, SavingsAccountTransaction credit) {
+        boolean linked() {
+            return row.accountTransferDetails == details && details.accountTransferStandingInstruction == instruction
+                    && row.fromSavingsTransaction == debit && row.toSavingsTransaction == credit;
+        }
+    }
+    static Run post(Repository repository, String name, AccountTransferDetails details, Long id,
+                    Long withdrawal, Long deposit, LocalDate date) {
+        var debit = new SavingsAccountTransaction(withdrawal, source, date);
+        var credit = new SavingsAccountTransaction(deposit, destination, date);
+        var amount = new Money(new MonetaryCurrency("USD"), new BigDecimal("32.15"));
+        var row = AccountTransferTransaction.savingsToSavingsTransfer(details, debit, credit, date, amount, "recurring");
+        row.id = id;
+        details.addAccountTransferTransaction(row);
+        repository.rows.put(id, row);
+        return new Run(name, details, details.accountTransferStandingInstruction, row, debit, credit);
+    }
+    public static void main(String[] args) {
+        var service = new Service();
+        var repo = service.accountTransferRepository;
+        boolean shared = Boolean.parseBoolean(args[1]);
+        boolean sameDay = Boolean.parseBoolean(args[2]);
+        boolean descending = Boolean.parseBoolean(args[3]);
+        var date = LocalDate.of(2026, 1, 7);
+        var one = instruction(301L);
+        var two = shared ? one : instruction(309L);
+        Run first = post(repo, "first", one, descending ? 309L : 301L, 411L, 427L, date);
+        Run second = post(repo, "second", two, descending ? 301L : 309L, 413L, 429L, sameDay ? date : date.plusDays(1));
+        var runs = List.of(first, second);
+        Long id = runs.stream().filter(r -> r.name.equals(args[0])).findFirst().orElseThrow().row.getId();
+        service.undo(new JsonCommand(id));
+
+        var reversed = new ArrayList<String>();
+        var withdrawals = new ArrayList<String>();
+        var deposits = new ArrayList<String>();
+        var reversedWithdrawals = new ArrayList<String>();
+        var reversedDeposits = new ArrayList<String>();
+        var remaining = new ArrayList<>(service.savingsAccountWritePlatformService.calls);
+        boolean intact = true;
+        for (Run r : runs) {
+            String name = "\"" + r.name + "\"";
+            if (r.debit.reversed) reversedWithdrawals.add(name);
+            if (r.credit.reversed) reversedDeposits.add(name);
+            if (r.row.reversed) reversed.add(name);
+            if (remaining.remove(new Call(source.getId(), r.debit.getId(), true))) withdrawals.add(name);
+            if (remaining.remove(new Call(destination.getId(), r.credit.getId(), true))) deposits.add(name);
+            var members = r.details.getAccountTransferTransactions();
+            intact &= r.linked() && members.size() == (shared ? 2 : 1) && members.contains(r.row);
+        }
+        System.out.printf("{\"reversed\":%s,\"withdrawals\":%s,\"deposits\":%s"
+                + ",\"reversedWithdrawals\":%s,\"reversedDeposits\":%s,\"extra\":%b,\"intact\":%b}%n",
+                reversed, withdrawals, deposits, reversedWithdrawals, reversedDeposits, !remaining.isEmpty(), intact);
+    }
+}
