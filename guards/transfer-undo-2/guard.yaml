@@ -1,0 +1,66 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+format: 1
+binding: transfer-undo
+limits: { seconds: 300 }
+cases:
+  - case: undo the second run
+    steps:
+      - event: undo
+        params: { target: second, shared: true, sameDay: true, descending: true }
+        effect: { reversed: [second], withdrawals: [second], deposits: [second], reversedWithdrawals: [second], reversedDeposits: [second], extra: false, intact: true }
+  - case: undo the first run
+    steps:
+      - event: undo
+        params: { target: first, shared: true, sameDay: true, descending: true }
+        effect: { reversed: [first], withdrawals: [first], deposits: [first], reversedWithdrawals: [first], reversedDeposits: [first], extra: false, intact: true }
+  - case: separate instructions
+    steps:
+      - event: undo
+        params: { target: second, shared: false, sameDay: false, descending: false }
+        effect: { reversed: [second], withdrawals: [second], deposits: [second], reversedWithdrawals: [second], reversedDeposits: [second], extra: false, intact: true }
+  - case: sweep both runs
+    steps:
+      - event: undo
+        params: { target: second, shared: true, sameDay: true, descending: true }
+        effect: { reversed: [first, second], withdrawals: [first, second], deposits: [first, second], reversedWithdrawals: [first, second], reversedDeposits: [first, second], extra: false, intact: true }
+  - case: omit the deposit
+    steps:
+      - event: undo
+        params: { target: second, shared: true, sameDay: true, descending: true }
+        effect: { reversed: [second], withdrawals: [second], deposits: [], reversedWithdrawals: [second], reversedDeposits: [], extra: false, intact: true }
+  - case: cross the deposits
+    steps:
+      - event: undo
+        params: { target: second, shared: true, sameDay: true, descending: true }
+        effect: { reversed: [second], withdrawals: [second], deposits: [first], reversedWithdrawals: [second], reversedDeposits: [first], extra: false, intact: true }
+  - case: lose a link
+    steps:
+      - event: undo
+        params: { target: second, shared: true, sameDay: true, descending: true }
+        effect: { reversed: [second], withdrawals: [second], deposits: [second], reversedWithdrawals: [second], reversedDeposits: [second], extra: false, intact: false }
+  - case: request without reversal
+    steps:
+      - event: undo
+        params: { target: second, shared: true, sameDay: true, descending: true }
+        effect: { reversed: [second], withdrawals: [second], deposits: [second], reversedWithdrawals: [], reversedDeposits: [], extra: false, intact: true }
+  - case: same day collateral reversal
+    steps:
+      - event: undo
+        params: { target: second, shared: true, sameDay: true, descending: true }
+        effect: { reversed: [second], withdrawals: [second], deposits: [second], reversedWithdrawals: [first, second], reversedDeposits: [first, second], extra: false, intact: true }

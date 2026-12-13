@@ -1,0 +1,56 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+format: 1
+events:
+  # Each observation replays a fresh account and refreshes its summary.
+  # In date order: deposit 60, deposit 40 or 45, withdraw 30, pay a
+  # non-penalty PAY_CHARGE with a paid-by link, AMOUNT_HOLD 10 with
+  # savingsOnHoldAmount set via holdAmount(10). No other restrictions.
+  replay:
+    params:
+      pivot: bool # true uses the pivot path opening at 10, false full replay at zero
+      extra: bool # true for second deposit 45, false for 40
+      fee: 1..2 # live fee amount in units of five
+      corrected: bool # before live fee, include reversed fee 15 and its reversal record
+      view: 1..7 # 1..5 live rows in date order, 6 summary, 7 withdrawable without minimum
+    effect:
+      balance: -30..160 # selected stored running, summary or withdrawable amount in currency units
+files:
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountSummary.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountTransaction.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountTransactionComparator.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountTransactionSummaryWrapper.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountSummaryTotals.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountPivotSummaryTotals.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountChargePaidBy.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/SavingsAccountTransactionType.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/TransactionEntryType.java
+code:
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountSummary.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountTransaction.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountTransactionComparator.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountTransactionSummaryWrapper.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountSummaryTotals.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountPivotSummaryTotals.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountChargePaidBy.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/SavingsAccountTransactionType.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/TransactionEntryType.java
+commands:
+  - [java, guards/bindings/savings-replay/Build.java, guards/bindings/savings-replay]

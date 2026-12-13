@@ -1,0 +1,269 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+package worker;
+
+import java.lang.reflect.Proxy;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.concurrent.*;
+import org.h2.jdbcx.JdbcDataSource;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.ExitStatus;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.listener.StepExecutionListener;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.repository.support.ResourcelessJobRepository;
+import org.springframework.batch.core.scope.StepScope;
+import org.springframework.batch.core.step.Step;
+import org.springframework.batch.core.step.StepExecution;
+import org.springframework.batch.core.step.builder.StepBuilder;
+import org.springframework.batch.infrastructure.item.ExecutionContext;
+import org.springframework.context.annotation.*;
+import org.springframework.core.type.AnnotatedTypeMetadata;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+// One JVM and database per run. Only application-facing collaborators below
+// are test doubles. The step, scope, scan, skip and transactions are real.
+public class Run {
+    static final JdbcDataSource ds = new JdbcDataSource();
+    static final JdbcTemplate db = new JdbcTemplate(ds);
+    static final CountDownLatch initialized = new CountDownLatch(1);
+    static final CountDownLatch drained = new CountDownLatch(1);
+    static final ThreadLocal<Boolean> first = new ThreadLocal<>();
+    static final ThreadLocal<ResourcelessJobRepository> metadata =
+        ThreadLocal.withInitial(ResourcelessJobRepository::new);
+    static LocalDate date;
+    static boolean fails, skip;
+
+    static void await(CountDownLatch gate) {
+        try {
+            if (!gate.await(15, TimeUnit.SECONDS)) throw new IllegalStateException("Worker stalled");
+        } catch (InterruptedException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    // Stop the first worker after beforeStep and before the first read.
+    // Let the other worker initialize and drain before resuming it.
+    static class Gate extends DataSourceTransactionManager {
+        Gate() { super(ds); }
+        @Override protected void doBegin(Object tx, TransactionDefinition def) {
+            if (first.get()) {
+                initialized.countDown();
+                await(drained);
+            }
+            WorkingCapitalLoanRepository.managed.remove();
+            super.doBegin(tx, def);
+        }
+    }
+
+    static BatchStatus run(Step step, boolean large, boolean pause) throws Exception {
+        first.set(pause);
+        var repo = metadata.get();
+        var params = new JobParameters();
+        var ctx = new ExecutionContext();
+        ctx.putString(COBConstant.BUSINESS_DATE_PARAMETER_NAME, date.toString());
+        var job = repo.createJobExecution(repo.createJobInstance("scheduled", params), params, ctx);
+        var execution = repo.createStepExecution(large ? "large" : "small", job);
+        execution.getExecutionContext().put(COBConstant.COB_PARAMETER,
+            large ? new COBParameter(1L, 3L) : new COBParameter(4L, 4L));
+        execution.getExecutionContext().put(COBConstant.BUSINESS_STEPS, Set.of(new BusinessStepNameAndOrder("daily", 1L)));
+        // Batch requires a positive limit. Set the number of skips already
+        // consumed on entry to the assigned range to give a budget of 0 or 1.
+        execution.setWriteSkipCount(skip ? 0 : 1);
+        step.execute(execution);
+        if (Boolean.getBoolean("trace")) {
+            System.err.println(execution);
+            execution.getFailureExceptions().forEach(Throwable::printStackTrace);
+        }
+        return execution.getStatus();
+    }
+
+    public static void main(String[] args) throws Exception {
+        date = LocalDate.parse(args[0]);
+        fails = Boolean.parseBoolean(args[1]);
+        skip = Boolean.parseBoolean(args[2]);
+        boolean reverse = Boolean.parseBoolean(args[3]);
+        ds.setURL("jdbc:h2:mem:worker;DB_CLOSE_DELAY=-1");
+        db.execute("create table loans(id bigint primary key, closed date, locked boolean)");
+        db.execute("create table work(id bigint, worked date)");
+        for (long id=1; id<=4; id++) db.update("insert into loans values(?,?,true)", id, date.minusDays(1));
+        try (var ctx = new AnnotationConfigApplicationContext()) {
+            var beans = ctx.getBeanFactory();
+            beans.registerScope("step", new StepScope());
+            var tx = new Gate();
+            beans.registerSingleton("transactions", tx);
+            beans.registerSingleton("template", new TransactionTemplate(tx));
+            beans.registerSingleton("properties", new PropertyService());
+            for (var c : List.of(RemotePartitioningWorkerStepBuilderFactory.class, MessageChannel.class,
+                    LockingService.class, FineractProperties.class, WorkingCapitalLoanRetrieveIdService.class,
+                    WorkingCapitalLoanRepository.class, InitialisationTasklet.class, ResetContextTasklet.class,
+                    COBBusinessStepService.class, WorkingCapitalLoanModelProcessingService.class)) {
+                beans.registerSingleton(c.getSimpleName(), c.getDeclaredConstructor().newInstance());
+            }
+            ctx.register(WorkingCapitalLoanCOBWorkerConfiguration.class);
+            ctx.refresh();
+            var step = ctx.getBean(Step.class);
+            var future = new FutureTask<>(() -> run(step, !reverse, true));
+            new Thread(future).start();
+            BatchStatus other;
+            try {
+                await(initialized);
+                other = run(step, reverse, false);
+            } finally {
+                drained.countDown();
+            }
+            BatchStatus paused = future.get();
+            boolean completed = paused == BatchStatus.COMPLETED && other == BatchStatus.COMPLETED;
+            boolean worked = true, advanced = true, unlocked = true;
+            for (long id=1; id<=4; id++) {
+                if (id == 2 && fails) continue;
+                worked &= db.queryForObject("select count(*) from work where id=? and worked=?", Integer.class, id, date) > 0;
+                advanced &= date.equals(db.queryForObject("select closed from loans where id=?", LocalDate.class, id));
+                unlocked &= !db.queryForObject("select locked from loans where id=?", Boolean.class, id);
+            }
+            if (Boolean.getBoolean("trace")) {
+                System.err.println(db.queryForList("select * from loans"));
+                System.err.println(db.queryForList("select * from work"));
+            }
+            System.out.printf("{\"completed\":%b,\"worked\":%b,\"advanced\":%b,\"unlocked\":%b}%n",
+                completed, worked, advanced, unlocked);
+        }
+    }
+}
+
+// Replace remote message delivery by a local Spring Batch step builder.
+// Metadata stays local to the worker thread, unlike the shared loan database.
+class RemotePartitioningWorkerStepBuilderFactory {
+    RemotePartitioningWorkerStepBuilderFactory get(String name) { return this; }
+    StepBuilder inputChannel(MessageChannel ignored) {
+        var repo = (JobRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[]{JobRepository.class}, (proxy, method, args) -> method.invoke(Run.metadata.get(), args));
+        return new StepBuilder("worker", repo);
+    }
+}
+
+class AbstractPersistableCustom<T> { T id; T getId() { return id; } }
+class WorkingCapitalLoan extends AbstractPersistableCustom<Long> {
+    LocalDate closed;
+    WorkingCapitalLoan(Long id, LocalDate closed) { this.id = id; this.closed = closed; }
+    void setLastClosedBusinessDate(LocalDate date) { closed = date; }
+}
+interface JpaRepository<I,T> { Optional<I> findById(T id); void flush(); }
+class WorkingCapitalLoanRepository implements JpaRepository<WorkingCapitalLoan, Long> {
+    // A transaction begins with a fresh persistence context.
+    static final ThreadLocal<List<WorkingCapitalLoan>> managed = ThreadLocal.withInitial(ArrayList::new);
+    public Optional<WorkingCapitalLoan> findById(Long id) {
+        var loan = Run.db.queryForObject("select closed from loans where id=?",
+            (rs,n) -> new WorkingCapitalLoan(id,rs.getObject(1,LocalDate.class)), id);
+        managed.get().add(loan);
+        return Optional.of(loan);
+    }
+    public void flush() {
+        managed.get().forEach(l -> Run.db.update("update loans set closed=? where id=?", l.closed, l.id));
+    }
+}
+class COBBusinessStepService {
+    <I extends AbstractPersistableCustom<Long>> I run(SortedMap<Long,String> steps, I loan) {
+        for (String step : steps.values()) {
+            if (Run.fails && loan.getId() == 2L) throw new BusinessStepException("Loan 2 failed");
+            if (step.equals("daily")) {
+                Run.db.update("insert into work values(?,?)", loan.getId(), ThreadLocalContextUtil.getBusinessDate());
+            }
+        }
+        return loan;
+    }
+}
+enum LockOwner { LOAN_COB_CHUNK_PROCESSING }
+class LockingService {
+    List<Long> findLockIdsByLoanIdInAndLockOwner(List<Long> ids, LockOwner owner) {
+        return ids.stream().filter(id -> Run.db.queryForObject("select locked from loans where id=?", Boolean.class, id)).toList();
+    }
+    void deleteByLoanIdInAndLockOwner(List<Long> ids, LockOwner owner) {
+        if (owner == LockOwner.LOAN_COB_CHUNK_PROCESSING)
+            ids.forEach(id -> Run.db.update("update loans set locked=false where id=?", id));
+    }
+}
+record COBParameter(Long getMinAccountId, Long getMaxAccountId) {}
+class COBParameterConverter { static COBParameter convert(Object x) { return (COBParameter)x; } }
+class CatchUpFlagResolver { static boolean resolve(StepExecution execution) { return false; } }
+class RetrieveIdService {
+    List<Long> retrieveAllNonClosedLoansByLastClosedBusinessDateAndMinAndMaxLoanId(COBParameter p, boolean catchUp) {
+        return Run.db.queryForList("select id from loans where closed<? and id between ? and ? order by id",
+            Long.class, Run.date, p.getMinAccountId(), p.getMaxAccountId());
+    }
+}
+class WorkingCapitalLoanRetrieveIdService extends RetrieveIdService {}
+class WorkingCapitalLoanModelProcessingService {
+    boolean requiresModelRecalculation(Long id) { return false; }
+    void recalculateModelAndSave(Long id) { throw new UnsupportedOperationException(); }
+}
+class WorkingCapitalLoanCOBConstant {
+    static final String WORKING_CAPITAL_JOB_NAME="daily", WORKING_CAPITAL_LOAN_COB_WORKER_STEP="worker";
+}
+class COBConstant {
+    static final String BUSINESS_STEPS="steps", BUSINESS_DATE_PARAMETER_NAME="date", COB_PARAMETER="range";
+}
+class PropertyService {
+    int getChunkSize(String name) { return 3; }
+    int getSkipLimit(String name) { return 1; }
+}
+class BusinessStepException extends RuntimeException { BusinessStepException(String s) { super(s); } }
+class COBAccountFailedException extends RuntimeException { COBAccountFailedException(Long id, Throwable t) { super(t); } }
+class BatchWorkerCondition implements Condition {
+    public boolean matches(ConditionContext c, AnnotatedTypeMetadata m) { return true; }
+}
+class AfterTransactionWork { static void runReadyWork() {} }
+class InitialisationTasklet {}
+class ResetContextTasklet {}
+class MessageChannel {}
+class FineractProperties {}
+class ApplyWorkingCapitalLoanLockTasklet { ApplyWorkingCapitalLoanLockTasklet(Object... args) {} }
+// The scheduled InitialisationTasklet captures both dates once per worker.
+// Business steps run with ActionContext.COB, independently of the writer's date.
+enum BusinessDateType { COB_DATE, BUSINESS_DATE }
+class ThreadLocalContextUtil {
+    private static final ThreadLocal<Map<BusinessDateType, LocalDate>> dates = new ThreadLocal<>();
+    static void setBusinessDates(Map<BusinessDateType, LocalDate> value) { dates.set(value); }
+    static Map<BusinessDateType, LocalDate> getBusinessDates() { return Objects.requireNonNull(dates.get()); }
+    static LocalDate getBusinessDate() { return Objects.requireNonNull(getBusinessDates().get(BusinessDateType.COB_DATE)); }
+    static void reset() { dates.remove(); }
+}
+class CobWorkerStepListener implements StepExecutionListener {
+    CobWorkerStepListener(Object... args) {}
+    @Override public void beforeStep(StepExecution execution) {
+        var context = execution.getJobExecution().getExecutionContext();
+        var day = LocalDate.parse(context.getString(COBConstant.BUSINESS_DATE_PARAMETER_NAME));
+        var dates = new EnumMap<BusinessDateType, LocalDate>(BusinessDateType.class);
+        dates.put(BusinessDateType.COB_DATE, day);
+        dates.put(BusinessDateType.BUSINESS_DATE, day.plusDays(1));
+        ThreadLocalContextUtil.setBusinessDates(dates);
+    }
+    @Override public ExitStatus afterStep(StepExecution execution) {
+        ThreadLocalContextUtil.reset();
+        return execution.getExitStatus();
+    }
+}
+class WorkingCapitalLoanCOBWorkerItemListener implements StepExecutionListener {
+    WorkingCapitalLoanCOBWorkerItemListener(Object... args) {}
+}

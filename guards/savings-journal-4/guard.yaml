@@ -1,0 +1,81 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+format: 1
+binding: savings-journal
+limits: { seconds: 300 }
+cases:
+  - case: cash closure
+    steps:
+      - event: close
+        params: { interest: false }
+        effect: { payout: 1, credit: 0, other: false }
+  - case: closing interest
+    steps:
+      - event: close
+        params: { interest: true }
+        effect: { payout: 1, credit: 1, other: false }
+  - case: missing payout
+    steps:
+      - event: close
+        params: { interest: false }
+        effect: { payout: 0, credit: 0, other: false }
+  - case: two balanced payouts
+    steps:
+      - event: close
+        params: { interest: false }
+        effect: { payout: 2, credit: 0, other: false }
+  - case: forgotten interest
+    steps:
+      - event: close
+        params: { interest: true }
+        effect: { payout: 1, credit: 0, other: false }
+  - case: split credit
+    steps:
+      - event: reconcile
+        params: { split: true, stage: 0 }
+        effect: { regular: 0, debt: 1, remainder: 1, other: false }
+  - case: unchanged credit
+    steps:
+      - event: reconcile
+        params: { split: true, stage: 1 }
+        effect: { regular: 0, debt: 0, remainder: 0, other: false }
+  - case: reverse both portions
+    steps:
+      - event: reconcile
+        params: { split: true, stage: 2 }
+        effect: { regular: 0, debt: 1, remainder: 1, other: false }
+  - case: reversal replay
+    steps:
+      - event: reconcile
+        params: { split: true, stage: 3 }
+        effect: { regular: 0, debt: 0, remainder: 0, other: false }
+  - case: missing portion
+    steps:
+      - event: reconcile
+        params: { split: true, stage: 0 }
+        effect: { regular: 0, debt: 1, remainder: 0, other: false }
+  - case: repeat credit
+    steps:
+      - event: reconcile
+        params: { split: false, stage: 1 }
+        effect: { regular: 1, debt: 0, remainder: 0, other: false }
+  - case: lost reversal
+    steps:
+      - event: reconcile
+        params: { split: true, stage: 2 }
+        effect: { regular: 0, debt: 0, remainder: 0, other: false }

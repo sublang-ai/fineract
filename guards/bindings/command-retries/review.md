@@ -1,0 +1,98 @@
+# Reviewing command-retries-2
+
+The rule counts execution from business commit. The receipt is separate evidence.
+A successful result flush and the handler's write currently share one transaction.
+A failure after commit therefore means the caller loses the acknowledgement of
+both writes. A flush failure inside the transaction rolls back both. The old
+split between business commit and a separate successful result save described
+for FINERACT-2304 is absent from this checkout.
+
+## What runs
+
+Run `spex verify --full command-retries-2` with a JDK and curl. To run offline set
+`RETRY_JARS` to a directory containing the artifacts listed in `jars.sha256`,
+by jar basename. Without that variable, the build reuses jars in
+`$XDG_CACHE_HOME/fineract-guards/maven` (default `~/.cache/fineract-guards/maven`).
+Missing or corrupt entries are downloaded from Maven Central, SHA-256 checked
+and atomically renamed into place. The build checks even cached and offline
+jars on every run. It uses only copied Java sources, those jars,
+and fixture sources generated in the copy. The child JVM loads classes and
+dependencies from the same copy. No prior Gradle outputs are used.
+
+* `build.mjs` compiles the command processing and command source services,
+  retry assembler, command entity, status enum and repository interface intact.
+  It also compiles Fineract's wrapper, key resolver, generator and interfaces
+  used to construct calls. The fixture always supplies a key on the wrapper.
+  The resolver's fallback paths are outside this check.
+* The surrounding authorization, JSON inputs, configuration properties, request
+  attributes, domain exceptions, audit fields and result serialization are
+  small typed fixtures. Maker-checker, enclosing batch, hooks with a body and
+  recoverable-error key release are inactive. The fixture treats replay
+  exceptions as non-recoverable, maps them to themselves and supplies a generic
+  failure body. No HTTP response or hook delivery is asserted.
+* `Attempt.java` supplies an authorized command handler that inserts a row for
+  100 in an unconstrained business table. Repetition is observable. Spring
+  applies the service's own transactional annotation via TransactionInterceptor.
+  A JDBC adapter implements the repository's lookup, insert and merge operations
+  against file-backed H2. It supplies the unique scope constraint, detached
+  reads and version checks, as assumed for the production repository. The
+  fixture represents tenant selection by a tenant column. It exercises neither
+  tenant routing nor JPA, the production schema, dialect or full server.
+* The module sends every sequence to four independent databases. The original
+  tuple is north, CREATE, CLIENT, one. In each database the other tuple changes
+  just one coordinate to south, UPDATE, GROUP or two, respectively. Different
+  observations across databases fail the binding. A reset joins requests and
+  truncates all tables with identity restart before each sequence.
+
+## Attempts and observations
+
+`submit` starts a new request with a fresh context and calls
+SynchronousCommandProcessingService.executeCommand. The caller supplies the
+tuple and storage fault at entry. Each database has one active thread at most
+for command execution. Resilience4j uses RetryConfigurationAssembler with two
+attempts, zero wait and only StorageFailure eligible. The onRetry listener
+pauses the real call between attempts. A `retry` releases that listener.
+A new submit instead interrupts the paused request at backoff, before the next
+attempt, and joins it. This represents an abandoned call. The original
+under-processing row can survive that interruption. Serialization here is
+imposed by the driver. It is not a claim about all server requests.
+
+The handler records entry before inserting. At the retry boundary or after the
+call returns or refuses, the observer compares business row counts before and
+after using a distinct autocommit connection, then reads the command row by
+ID on that connection. A receipt means processed status, HTTP 200 and the
+serialized success body. Reading by ID also sees a saved receipt whose key
+was incorrectly freed. The receipt alone cannot demonstrate execution. These
+observations expose a second invocation even if it rolls back, a second
+durable write, and failure to persist the successful result.
+
+## Reading the branches
+
+* Every fresh or internal attempt is a trigger. A prior business commit in
+  that tuple activates command-retries-1, which forbids either handler entry
+  or a new write. The rule leaves the receipt unconstrained. The expected
+  receipt is still compared with the observed one.
+* On a new tuple, executeCommandAttempt calls saveInitial. The independent
+  initial row remains under processing until processCommandAndSaveResult
+  runs the handler, checks approval, calls updateSuccessfulResult and saves.
+  A normal commit leaves a processed row and no pending retry.
+* Mode one raises StorageFailure after the transaction manager's real JDBC
+  commit. The write and receipt survive. On retry the processed branch of
+  exceptionWhenTheRequestAlreadyProcessed throws before handler selection.
+  The attempted final error save conflicts with the stale version.
+  throwIfCommitted reads the processed row and reports stored success.
+* Mode two raises StorageFailure after SQL updates the receipt but before
+  commit. Spring rolls back the business and result changes. The retry
+  retrieves the command by ID and the stored previous exception permits the
+  under-processing branch to proceed. The next transaction commits normally.
+* On a fresh request an existing processed row or an under-processing row
+  without a previous exception short-circuits before the handler. No storage
+  failure is injected on a transaction never entered. No retry remains.
+* The two patches separately bypass the processed check on internal retry
+  and free a successful key as though it had failed recoverably. Each can
+  cause a second business commit in the same scope.
+
+The histories exclude overlapping attempts, cleanup of old command rows,
+nontransactional handler effects, checker actions, enclosing batch work,
+the typed dispatcher, and arbitrary storage or process failures. They do
+not establish guarantees for those paths.

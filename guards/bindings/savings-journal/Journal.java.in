@@ -1,0 +1,405 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+import java.math.*;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+
+class Journal {
+    // Keep annotated source verbatim in these stand-alone classes.
+    @interface Transactional {}
+    @interface Override {}
+    static final LocalDate DATE = LocalDate.of(2026, 4, 1);
+    static final BigDecimal SEVEN = BigDecimal.valueOf(7);
+    static final Office OFFICE = new Office(9L);
+    static final long ACCOUNT = 23L;
+    static final String USD = "USD";
+
+    enum CashAccountsForSavings {
+        SAVINGS_REFERENCE(1), SAVINGS_CONTROL(2), INTEREST_ON_SAVINGS(3), INCOME_FROM_FEES(4),
+        INCOME_FROM_PENALTIES(5), TRANSFERS_SUSPENSE(10), OVERDRAFT_PORTFOLIO_CONTROL(11),
+        INCOME_FROM_INTEREST(12), LOSSES_WRITTEN_OFF(13), ESCHEAT_LIABILITY(14);
+        final int id;
+        CashAccountsForSavings(int id) { this.id = id; }
+        int getValue() { return id; }
+    }
+    enum AccrualAccountsForSavings {
+        INTEREST_PAYABLE, OVERDRAFT_PORTFOLIO_CONTROL, SAVINGS_CONTROL;
+        int getValue() { throw new AssertionError(); }
+    }
+    enum FinancialActivity {
+        LIABILITY_TRANSFER, PAYABLE_DIVIDENDS;
+        int getValue() { throw new AssertionError(); }
+    }
+    static class MathUtil {
+        static boolean isGreaterThanZero(BigDecimal n) { return n != null && n.signum() > 0; }
+    }
+    @SavingsInterestPostingLegs.Leg@
+    static class SavingsInterestPostingLegs {
+        @SavingsInterestPostingLegs.legsFor/3@
+    }
+    record Office(Long id) {}
+    record GLAccount(int id) {}
+    record PaymentDetail() {}
+    record GLClosure() {}
+    enum JournalEntryType { DEBIT, CREDIT }
+    enum PortfolioProductType {
+        SAVING, WORKING_CAPITAL_LOAN;
+        Integer getValue() { return ordinal() + 2; }
+    }
+    enum PortfolioAccountType { SAVINGS }
+    static class StringUtils {
+        static boolean isNumeric(String s) { return !s.isEmpty() && s.chars().allMatch(Character::isDigit); }
+    }
+    static class DataAccessException extends RuntimeException {}
+    record JournalEntry(Office getOffice, PaymentDetail getPaymentDetail, GLAccount getGlAccount, String getCurrencyCode,
+                        String getTransactionId, boolean manual, LocalDate date, JournalEntryType side, BigDecimal getAmount,
+                        String getDescription, Integer getEntityType, Long getEntityId, String getReferenceNumber,
+                        Long getLoanTransactionId, Long getSavingsTransactionId, Long getClientTransactionId, Long getShareTransactionId) {
+        static JournalEntry createNew(Office office, PaymentDetail payment, GLAccount gl, String currency, String tx,
+                boolean manual, LocalDate date, JournalEntryType side, BigDecimal amount, String description, Integer entity,
+                Long id, String reference, Long loan, Long savings, Long client, Long share) {
+            return new JournalEntry(office, payment, gl, currency, tx, manual, date, side, amount.stripTrailingZeros(),
+                    description, entity, id, reference, loan, savings, client, share);
+        }
+        boolean isDebitEntry() { return side == JournalEntryType.DEBIT; }
+        boolean isNew() { return true; }
+    }
+    static class Ledger {
+        List<JournalEntry> rows = new ArrayList<>(), pending = new ArrayList<>();
+        JournalEntry save(JournalEntry entry) { pending.add(entry); return entry; }
+        void flush() { rows.addAll(pending); pending.clear(); }
+        JournalEntry saveAndFlush(JournalEntry entry) { save(entry); flush(); return entry; }
+        List<JournalEntry> findUnReversedSystemJournalEntriesByTransactionId(String id) {
+            return rows.stream().filter(r -> !r.manual && r.getTransactionId.equals(id)).toList();
+        }
+    }
+
+    record SavingsDTO(Long getSavingsId, Long getSavingsProductId, Long getOfficeId, String getCurrencyCode,
+                      boolean cash, boolean accrual, List<SavingsTransactionDTO> getNewSavingsTransactions) {}
+    record SavingsTransactionDTO(Long getOfficeId, Long getPaymentTypeId, String getTransactionId, LocalDate getTransactionDate,
+            SavingsAccountTransactionEnumData getTransactionType, BigDecimal getAmount, boolean isReversed,
+            List<ChargePaymentDTO> getFeePayments, List<ChargePaymentDTO> getPenaltyPayments, BigDecimal getOverdraftAmount,
+            boolean isAccountTransfer, List<TaxPaymentDTO> getTaxPayments) {
+        boolean isOverdraftTransaction() { return MathUtil.isGreaterThanZero(getOverdraftAmount); }
+    }
+    enum SavingsAccountTransactionEnumData {
+        WITHDRAWAL, INTEREST, DEPOSIT;
+        boolean isWithdrawal() { return this == WITHDRAWAL; }
+        boolean isInterestPosting() { return this == INTEREST; }
+        boolean isDeposit() { return this == DEPOSIT; }
+        boolean isDividendPayout() { return false; }
+        boolean isEscheat() { return false; }
+        boolean isWithholdTax() { return false; }
+        boolean isFeeDeduction() { return false; }
+        boolean isInitiateTransfer() { return false; }
+        boolean isWithdrawTransfer() { return false; }
+        boolean isApproveTransfer() { return false; }
+        boolean isOverdraftInterest() { return false; }
+        boolean isWrittenoff() { return false; }
+        boolean isOverdraftFee() { return false; }
+    }
+    record ChargePaymentDTO(Long id, BigDecimal amount, Long charge) {}
+    record TaxPaymentDTO(Long debit, Long credit, BigDecimal amount) {
+        static List<TaxPaymentDTO> share(Object... args) { throw new AssertionError(); }
+        static List<TaxPaymentDTO> remainder(Object... args) { throw new AssertionError(); }
+    }
+    record LoanJournalEntryCreatedBusinessEvent(JournalEntry entry) {}
+    record WorkingCapitalLoanJournalEntryCreatedBusinessEvent(JournalEntry entry) {}
+    static class Notifier { void notifyPostBusinessEvent(Object event) {} }
+    final Notifier businessEventNotifierService = new Notifier();
+    final Ledger glJournalEntryRepository = new Ledger();
+    class Helper {
+        final Ledger glJournalEntryRepository = Journal.this.glJournalEntryRepository;
+        final Helper clientTransactionRepository = this, accountTransfersReadPlatformService = this;
+        Set<Long> findFundingSavingsTransactionIds(List<Long> ids) { return Set.of(); }
+        boolean isAccountTransfer(Long id, PortfolioAccountType type) { return false; }
+        GLClosure getLatestClosureByBranch(Long id) { return null; }
+        Office getOfficeById(Long id) { return new Office(id); }
+        void checkForBranchClosures(GLClosure closure, LocalDate date) {}
+        GLAccount getLinkedGLAccountForSavingsProduct(Long product, int gl, Long payment) { return new GLAccount(gl); }
+        void createCashBasedJournalEntriesAndReversalsForSavingsTax(Object... args) { throw new AssertionError(); }
+        void createCashBasedJournalEntriesAndReversalsForSavingsCharges(Object... args) { throw new AssertionError(); }
+
+        @AccountingProcessorHelperImpl.SAVINGS_TRANSACTION_IDENTIFIER@
+        @AccountingProcessorHelperImpl.populateSavingsDtoFromMap/3@
+        @AccountingProcessorHelperImpl.createCashBasedJournalEntriesAndReversalsForSavings/11@
+        @AccountingProcessorHelperImpl.createJournalEntriesForSavings/10@
+        @AccountingProcessorHelperImpl.createDebitJournalEntryForSavings/7@
+        @AccountingProcessorHelperImpl.createCreditJournalEntryForSavings/7@
+        @AccountingProcessorHelperImpl.createJournalEntriesForReversedSavingsTransaction/2@
+        @AccountingProcessorHelperImpl.persistJournalEntry/1@
+        @AccountingProcessorHelperImpl.persistSavingsJournalEntry/1@
+    }
+    class AccountingProcessorForSavings {
+        final Helper helper = new Helper();
+        @CashBasedAccountingProcessorForSavings.createJournalEntriesForSavings/1@
+    }
+    class Writer {
+        final Ledger glJournalEntryRepository = Journal.this.glJournalEntryRepository;
+        final Helper helper = new Helper();
+        final Writer accountingProcessorForSavingsFactory = this;
+        AccountingProcessorForSavings determineProcessor(SavingsDTO dto) {
+            if (!dto.cash || dto.accrual) throw new AssertionError();
+            return new AccountingProcessorForSavings();
+        }
+        @JournalEntryWritePlatformServiceImpl.createJournalEntriesForSavings/1@
+    }
+    final Writer writer = new Writer();
+    record SavingsAccountTransactionDTO(DateTimeFormatter fmt, LocalDate date, OffsetTime time, BigDecimal amount,
+                                        PaymentDetail detail, Object extra, Integer type) {}
+    record SavingsTransactionBooleanValues(boolean isAccountTransfer, boolean isRegularTransaction, boolean isApplyWithdrawFee,
+                                           boolean isInterestTransfer, boolean isExceptionForBalanceCheck) {
+        boolean isForceWithdrawal() { return false; }
+    }
+    static class SavingsAccountTransaction {
+        Long id;
+        boolean reversed;
+        final SavingsAccountTransactionEnumData type;
+        final BigDecimal amount, overdraft;
+        SavingsAccountTransaction(SavingsAccountTransactionEnumData type, BigDecimal amount, int debt) {
+            this.type = type;
+            this.amount = amount;
+            overdraft = BigDecimal.valueOf(debt);
+        }
+        Long getId() { return id; }
+        boolean isReversed() { return reversed; }
+        boolean isReversalTransaction() { return false; }
+        Map<String,Object> toMapData(String currency) {
+            return Map.of("id", id, "officeId", OFFICE.id, "type", type, "date", DATE, "reversed", reversed,
+                    "currencyCode", currency, "amount", amount, "overdraftAmount", overdraft);
+        }
+    }
+    record Currency(String getCode) {}
+    static class SavingsAccount {
+        final List<SavingsAccountTransaction> transactions = new ArrayList<>();
+        SavingsAccountTransaction payout, interest;
+        BigDecimal getAccountBalance() { return BigDecimal.valueOf(interest == null ? 100 : 107); }
+        SavingsAccountTransaction withdraw(SavingsAccountTransactionDTO dto, boolean fee, boolean pivot, Long days,
+                String ref, boolean force) {
+            if (fee || pivot || force) throw new AssertionError();
+            payout = new SavingsAccountTransaction(SavingsAccountTransactionEnumData.WITHDRAWAL, dto.amount, 0);
+            transactions.add(payout);
+            return payout;
+        }
+        void addInterest(int debt) {
+            interest = new SavingsAccountTransaction(SavingsAccountTransactionEnumData.INTEREST, SEVEN, debt);
+            transactions.add(interest);
+        }
+        List<SavingsAccountTransaction> getTransactions() { return transactions; }
+        List<SavingsAccountTransaction> getSavingsAccountTransactionsWithPivotConfig() { throw new AssertionError(); }
+        Currency getCurrency() { return new Currency(USD); }
+        Long getId() { return ACCOUNT; }
+        Long productId() { return 32L; }
+        Long officeId() { return OFFICE.id; }
+        boolean isCashBasedAccountingEnabledOnSavingsProduct() { return true; }
+        boolean isAccrualBasedAccountingEnabledOnSavingsProduct() { return false; }
+        boolean allowWithdrawal() { return true; }
+        Integer depositAccountType() { return 1; }
+        void validateForAccountBlock() {}
+        void validateForDebitBlock() {}
+        BigDecimal getOnHoldFunds() { return BigDecimal.ZERO; }
+        boolean isBeforeLastPostingPeriod(LocalDate day, boolean pivot) { return false; }
+        void validateAccountBalanceConstraints(Object... args) {}
+        List<Object> getTransactionReplacements() { return List.of(); }
+        @SavingsAccount.deriveAccountingBridgeData/5@
+        @SavingsAccount.deriveAccountingBridgeData/6@
+        @SavingsAccount.findExistingTransactionIds/0@
+        @SavingsAccount.findExistingReversedTransactionIds/0@
+    }
+    static class FixedDepositAccount extends SavingsAccount {
+        void prematureClosure(AppUser user, JsonCommand command, Map<String,Object> changes) {}
+        void updateSavingsAccountSummary(Object summary) {}
+    }
+    static class Transactions {
+        long next = 42L;
+        void saveAndFlush(SavingsAccountTransaction tx) { if (tx.id == null) tx.id = next++; }
+        void saveAndFlush(SavingsAccount account) { account.transactions.forEach(this::saveAndFlush); }
+        void save(SavingsAccount account) {}
+    }
+    static class Config {
+        boolean isSavingsInterestPostingAtCurrentPeriodEnd() { return false; }
+        Integer retrieveFinancialYearBeginningMonth() { return 1; }
+        Long retrieveRelaxingDaysConfigForPivotDate() { return 0L; }
+        boolean isReversalTransactionAllowed() { return false; }
+        boolean isForceWithdrawalOnSavingsAccountEnabled() { return false; }
+        BigDecimal getForceWithdrawalOnSavingsAccountLimit() { return BigDecimal.ZERO; }
+    }
+    final Transactions transactions = new Transactions();
+    class Services {
+        final Transactions savingsAccountRepository = transactions, savingsAccountTransactionRepository = transactions;
+        final Config configurationDomainService = new Config();
+        final Writer journalEntryWritePlatformService = writer;
+    }
+    record DepositAccountOnHoldTransaction() {}
+    record SavingsAccountForceWithdrawalBusinessEvent(SavingsAccountTransaction tx) {}
+    record SavingsWithdrawalBusinessEvent(SavingsAccountTransaction tx) {}
+    static class DepositAccountTransactionNotAllowedException extends RuntimeException {
+        DepositAccountTransactionNotAllowedException(Object... args) {}
+    }
+    static class DateUtils { static LocalDate getBusinessLocalDate() { return DATE; } }
+    class Savings extends Services {
+        final Savings context = this, savingsAccountTransfersService = this, savingsAccountPostInterestService = this,
+                savingsAccountInterestCalculationService = this, depositAccountOnHoldTransactionRepository = this;
+        void authenticatedUser() {}
+        void postInterest(Object... args) { throw new AssertionError(); }
+        void calculateInterestUsing(Object... args) {}
+        List<DepositAccountOnHoldTransaction> findBySavingsAccountAndReversedFalseOrderByCreatedDateAsc(SavingsAccount a) {
+            throw new AssertionError();
+        }
+        void updateTransactionDetailsWithPivotConfig(Object... args) { throw new AssertionError(); }
+        void saveUpdatedTransactionsOfSavingsAccount(Object... args) { throw new AssertionError(); }
+        Set<Long> findTransferTransactionIds(List<Object> replacements) { return Set.of(); }
+        void updateSavingsTransactionReferences(List<Object> replacements) {}
+
+        @SavingsAccountDomainServiceJpa.handleWithdrawal/7@
+        @SavingsAccountDomainServiceJpa.handleWithdrawal/8@
+        @SavingsAccountDomainServiceJpa.updateExistingTransactionsDetails/3@
+        @SavingsAccountDomainServiceJpa.saveTransactionToGenerateTransactionId/1@
+        @SavingsAccountDomainServiceJpa.postJournalEntries/5@
+    }
+
+    record AppUser() {}
+    record JsonCommand() {
+        LocalDate localDateValueOfParameterNamed(String key) { return DATE; }
+        Locale extractLocale() { return Locale.US; }
+        String dateFormat() { return "yyyy-MM-dd"; }
+        Integer integerValueOfParameterNamed(String key) { return 100; }
+        Long longValueOfParameterNamed(String key) { throw new AssertionError(); }
+        String stringValueOfParameterNamed(String key) { throw new AssertionError(); }
+    }
+    static class SavingsApiConstants { static String closedOnDateParamName = "closedOnDate"; }
+    static class DepositsApiConstants { static String onAccountClosureIdParamName = "onAccountClosureId"; }
+    enum DepositAccountOnClosureType {
+        WITHDRAW, TRANSFER_TO_SAVINGS;
+        static DepositAccountOnClosureType fromInt(int type) {
+            if (type != 100) throw new AssertionError();
+            return WITHDRAW;
+        }
+    }
+    enum DepositAccountType { SAVINGS_DEPOSIT }
+    enum AccountTransferType {
+        ACCOUNT_TRANSFER;
+        int getValue() { throw new AssertionError(); }
+    }
+    static class ExternalId { static String empty() { throw new AssertionError(); } }
+    static class AccountTransferDTO { AccountTransferDTO(Object... args) { throw new AssertionError(); } }
+    static class SavingsAccountTransactionSummaryWrapper {
+        static Object calculateSummaryTotals(Object... args) { return null; }
+    }
+    class Closure extends Services {
+        final Savings savingsAccountDomainService = new Savings();
+        final Closure depositAccountInterestCalculationService = this, depositAccountAssembler = this,
+                accountTransfersWritePlatformService = this;
+        final String toSavingsAccountIdParamName = "", transferDescriptionParamName = "";
+        boolean withInterest;
+        void postPreMaturityInterest(FixedDepositAccount account, LocalDate day, boolean early, boolean end, Integer month) {
+            if (withInterest) account.addInterest(0);
+        }
+        SavingsAccount assembleFrom(Object... args) { throw new AssertionError(); }
+        void transferFunds(Object... args) { throw new AssertionError(); }
+        void updateAlreadyPostedTransactions(Object... args) { throw new AssertionError(); }
+
+        @DepositAccountDomainServiceJpa.handleFDAccountPreMatureClosure/5@
+        @DepositAccountDomainServiceJpa.handleClosureWithdrawal/8@
+        @DepositAccountDomainServiceJpa.handleWithdrawal/7@
+        @DepositAccountDomainServiceJpa.updateExistingTransactionsDetails/3@
+        @DepositAccountDomainServiceJpa.postJournalEntries/4@
+    }
+    // Seed historical rows independently of production code, including any planted fault.
+    JournalEntry row(long tx, int gl, JournalEntryType side, int amount) {
+        return JournalEntry.createNew(OFFICE, null, new GLAccount(gl), USD, "S" + tx, false, DATE, side,
+                BigDecimal.valueOf(amount), null, 2, ACCOUNT, null, null, tx, null, null);
+    }
+    void seed(long id, int debit, int credit, int amount) {
+        glJournalEntryRepository.rows.add(row(id, debit, JournalEntryType.DEBIT, amount));
+        glJournalEntryRepository.rows.add(row(id, credit, JournalEntryType.CREDIT, amount));
+    }
+    // Historical GL accounts differ from the product's current mapping.
+    static final int OLD_EXPENSE = 103, OLD_OVERDRAFT = 111, OLD_SAVINGS = 102;
+    void seedCredit(long id, boolean split, boolean mirror) {
+        if (split) seed(id, mirror ? OLD_OVERDRAFT : OLD_EXPENSE, mirror ? OLD_EXPENSE : OLD_OVERDRAFT, 5);
+        seed(id, mirror ? OLD_SAVINGS : OLD_EXPENSE, mirror ? OLD_EXPENSE : OLD_SAVINGS, split ? 2 : 7);
+    }
+    class Delta {
+        final List<JournalEntry> before = List.copyOf(glJournalEntryRepository.rows);
+        List<JournalEntry> added;
+        boolean missing;
+        void observe() {
+            added = new ArrayList<>(glJournalEntryRepository.rows);
+            for (var old : before) if (!added.remove(old)) missing = true;
+        }
+        int pairs(SavingsAccountTransaction movement, int debit, int credit, int amount) {
+            if (movement == null || movement.id == null) return 0;
+            var d = row(movement.id, debit, JournalEntryType.DEBIT, amount);
+            var c = row(movement.id, credit, JournalEntryType.CREDIT, amount);
+            int count = 0;
+            while (added.contains(d) && added.contains(c)) {
+                added.remove(d);
+                added.remove(c);
+                count++;
+            }
+            return Math.min(count, 2);
+        }
+        boolean other() { return missing || !added.isEmpty(); }
+    }
+    void close(boolean interest) {
+        var account = new FixedDepositAccount();
+        var opening = new SavingsAccountTransaction(SavingsAccountTransactionEnumData.DEPOSIT, BigDecimal.valueOf(100), 0);
+        account.transactions.add(opening);
+        transactions.saveAndFlush(account);
+        seed(opening.id, 1, 2, 100);
+        var delta = new Delta();
+        var closure = new Closure();
+        closure.withInterest = interest;
+        closure.handleFDAccountPreMatureClosure(account, null, new AppUser(), new JsonCommand(), new HashMap<>());
+        delta.observe();
+        System.out.printf("{\"payout\":%d,\"credit\":%d,\"other\":%b}%n",
+                delta.pairs(account.payout, 2, 1, interest ? 107 : 100),
+                delta.pairs(account.interest, 3, 2, 7), delta.other());
+    }
+    void reconcile(boolean split, int stage) {
+        var account = new SavingsAccount();
+        account.addInterest(split ? 5 : 0);
+        transactions.saveAndFlush(account);
+        var credit = account.interest;
+        if (stage > 0) seedCredit(credit.id, split, false);
+        if (stage == 3) seedCredit(credit.id, split, true);
+        Set<Long> oldIds = stage == 0 ? Set.of() : Set.of(credit.id);
+        Set<Long> reversed = stage == 3 ? Set.of(credit.id) : Set.of();
+        credit.reversed = stage >= 2;
+        var delta = new Delta();
+        writer.createJournalEntriesForSavings(account.deriveAccountingBridgeData(USD, oldIds, reversed, false, false));
+        delta.observe();
+        boolean mirror = stage >= 2;
+        System.out.printf("{\"regular\":%d,\"debt\":%d,\"remainder\":%d,\"other\":%b}%n",
+                delta.pairs(credit, mirror ? OLD_SAVINGS : 3, mirror ? OLD_EXPENSE : 2, 7),
+                delta.pairs(credit, mirror ? OLD_OVERDRAFT : 3, mirror ? OLD_EXPENSE : 11, 5),
+                delta.pairs(credit, mirror ? OLD_SAVINGS : 3, mirror ? OLD_EXPENSE : 2, 2), delta.other());
+    }
+    public static void main(String[] args) {
+        var fixture = new Journal();
+        switch (args[0]) {
+            case "close" -> fixture.close(Boolean.parseBoolean(args[1]));
+            case "reconcile" -> fixture.reconcile(Boolean.parseBoolean(args[1]), Integer.parseInt(args[2]));
+            default -> throw new IllegalArgumentException();
+        }
+    }
+}

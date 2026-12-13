@@ -1,0 +1,176 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+
+class Replay {
+    static final LocalDate DAY = LocalDate.of(2025, 1, 1);
+    static Money units(int n) { return new Money(BigDecimal.valueOf(n)); }
+
+    static SavingsAccountTransaction fee(SavingsAccount account, int day, int amount) {
+        var row = SavingsAccountTransaction.charge(account, null, DAY.plusDays(day), units(amount));
+        row.getSavingsAccountChargesPaid().add(SavingsAccountChargePaidBy.instance(row, new SavingsAccountCharge(), row.getAmount()));
+        return row;
+    }
+
+    public static void main(String[] args) {
+        boolean pivot = Boolean.parseBoolean(args[0]);
+        boolean extra = Boolean.parseBoolean(args[1]);
+        int amount = 5 * Integer.parseInt(args[2]);
+        boolean corrected = Boolean.parseBoolean(args[3]);
+        int view = Integer.parseInt(args[4]);
+        var account = new SavingsAccount();
+        var opening = units(pivot ? 10 : 0);
+        var rows = pivot ? account.savingsAccountTransactions : account.transactions;
+        var live = List.of(
+            SavingsAccountTransaction.deposit(account, null, null, DAY, units(60), null),
+            SavingsAccountTransaction.deposit(account, null, null, DAY.plusDays(1), units(extra ? 45 : 40), null),
+            SavingsAccountTransaction.withdrawal(account, null, null, DAY.plusDays(2), units(30), null),
+            fee(account, 4, amount),
+            SavingsAccountTransaction.holdAmount(account, null, null, DAY.plusDays(5), units(10), false));
+        account.holdAmount(live.get(4).getAmount());
+        rows.addAll(live);
+        if (corrected) {
+            var old = fee(account, 3, 15);
+            old.reverse();
+            rows.add(old);
+            rows.add(SavingsAccountTransaction.reversal(old));
+        }
+        Collections.reverse(rows);
+        account.recalculateDailyBalances(opening, DAY.plusDays(6), pivot, true);
+        if (pivot) {
+            account.summary.updateSummaryWithPivotConfig(SavingsAccountTransactionSummaryWrapper
+                .calculatePivotSummaryTotals(account.currency, rows, opening.getAmount()));
+        } else {
+            account.updateSavingsAccountSummary(SavingsAccountTransactionSummaryWrapper.calculateSummaryTotals(account.currency, rows));
+        }
+        // An old reference may still carry a plausible balance after removal or reversal.
+        var after = pivot ? account.savingsAccountTransactions : account.transactions;
+        var effective = after.stream().filter(row -> !row.isReversed() && !row.isReversalTransaction()).toList();
+        if (effective.size() != live.size()
+                || live.stream().anyMatch(original -> effective.stream().noneMatch(row -> row == original))) {
+            throw new AssertionError("replay changed the live movements");
+        }
+        BigDecimal result = switch (view) {
+            case 6 -> account.summary.getAccountBalance();
+            case 7 -> account.getWithdrawableBalanceWithoutMinimumBalance();
+            default -> live.get(view - 1).getRunningBalance();
+        };
+        System.out.println(result.intValueExact());
+    }
+
+    // TYPES
+    static class SavingsAccount {
+        MonetaryCurrency currency = new MonetaryCurrency();
+        SavingsAccountSummary summary = new SavingsAccountSummary();
+        List<SavingsAccountTransaction> transactions = new ArrayList<>(), savingsAccountTransactions = new ArrayList<>();
+        List<SavingsAccountTransactionReplacement> transactionReplacements = new ArrayList<>();
+        BigDecimal savingsOnHoldAmount, onHoldFunds, nominalAnnualInterestRate, nominalAnnualInterestRateOverdraft, overdraftLimit;
+        boolean allowOverdraft;
+        void addTransaction(SavingsAccountTransaction row) { throw new AssertionError("interest replacement"); }
+        void addTransactionToExisting(SavingsAccountTransaction row) { throw new AssertionError("interest replacement"); }
+        // ACCOUNT
+    }
+
+    static class SavingsAccountSummary {
+        BigDecimal totalDeposits, totalWithdrawals, totalInterestPosted, totalWithdrawalFees, totalAnnualFees,
+            totalFeeCharge, totalPenaltyCharge, totalFeeChargesWaived, totalPenaltyChargesWaived,
+            totalOverdraftInterestDerived, totalWithholdTax, accountBalance = BigDecimal.ZERO;
+        LocalDate interestPostedTillDate;
+        // SUMMARY
+    }
+
+    static class SavingsAccountTransaction {
+        SavingsAccount savingsAccount;
+        Office office;
+        PaymentDetail paymentDetail;
+        Integer typeOf, transactionTimeOffset, balanceNumberOfDays;
+        LocalDate dateOf, balanceEndDate, submittedOnDate;
+        LocalDateTime createdDateToRemove;
+        LocalTime transactionTime;
+        BigDecimal amount, runningBalance, cumulativeBalance, overdraftAmount;
+        boolean reversed, reversalTransaction, forceTransaction, isManualTransaction;
+        Boolean lienTransaction;
+        String refNo;
+        Long originalTxnId;
+        Set<SavingsAccountChargePaidBy> savingsAccountChargesPaid = new HashSet<>();
+        Long getId() { return null; }
+        LocalDateTime getCreatedDate() { return DAY.atStartOfDay(); }
+        // ROW
+    }
+
+    static class SavingsAccountChargePaidBy {
+        SavingsAccountTransaction savingsAccountTransaction;
+        SavingsAccountCharge savingsAccountCharge;
+        BigDecimal amount;
+        // LINK
+    }
+
+    // Typed dependencies for a single currency, whole amounts, no interest.
+    record SavingsAccountCharge() {
+        boolean isFeeCharge() { return true; }
+        boolean isPenaltyCharge() { return false; }
+    }
+    record SavingsAccountTransactionReplacement(SavingsAccountTransaction original, SavingsAccountTransaction replacement) {}
+    record MonetaryCurrency() {}
+    record Office() {}
+    record PaymentDetail() {}
+    record Money(BigDecimal getAmount) {
+        static Money zero(MonetaryCurrency currency) { return units(0); }
+        static Money of(MonetaryCurrency currency, BigDecimal n) { return n == null ? zero(currency) : new Money(n); }
+        boolean isZero() { return getAmount.signum() == 0; }
+        boolean isLessThanZero() { return getAmount.signum() < 0; }
+        boolean isGreaterThanZero() { return getAmount.signum() > 0; }
+        BigDecimal getAmountDefaultedToNullIfZero() { return isZero() ? null : getAmount; }
+        Money plus(Money n) { return plus(n.getAmount); }
+        Money minus(Money n) { return minus(n.getAmount); }
+        Money plus(BigDecimal n) { return n == null ? this : new Money(getAmount.add(n)); }
+        Money minus(BigDecimal n) { return n == null ? this : new Money(getAmount.subtract(n)); }
+        Money multipliedBy(int n) { return new Money(getAmount.multiply(BigDecimal.valueOf(n))); }
+        Money negated() { return new Money(getAmount.negate()); }
+    }
+    static class MathUtil {
+        static boolean isEmpty(BigDecimal n) { return n == null || n.signum() == 0; }
+        static boolean isEmpty(Money n) { return n == null || n.isZero(); }
+        static boolean isEqualTo(Money x, Money y) { return x.equals(y); }
+        static boolean isGreaterThanZero(Money n) { return n.isGreaterThanZero(); }
+    }
+    static class DateUtils {
+        static LocalDate getBusinessLocalDate() { return DAY.plusDays(6); }
+        static int compare(LocalDate x, LocalDate y) { return x.compareTo(y); }
+        static boolean isBefore(LocalDate x, LocalDate y) { return x.isBefore(y); }
+        static int compareWithNullsLast(LocalDateTime x, LocalDateTime y) {
+            return Comparator.nullsLast(LocalDateTime::compareTo).compare(x, y);
+        }
+    }
+    record LocalDateInterval(int daysInPeriodInclusiveOfEndDate) {
+        static LocalDateInterval create(LocalDate from, LocalDate to) {
+            return new LocalDateInterval(Math.toIntExact(to.toEpochDay() - from.toEpochDay() + 1));
+        }
+    }
+    static class CollectionUtils { static boolean isEmpty(Collection<?> c) { return c == null || c.isEmpty(); } }
+    @interface Getter {}
+    @interface NotNull {}
+    record EnumOptionData(long id, String code, String description) {}
+    record StringEnumOptionData(String name, String code, String description) {}
+}

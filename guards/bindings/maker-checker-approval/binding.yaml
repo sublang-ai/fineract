@@ -1,0 +1,135 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# The submission and approval of one change to a task that requires
+# maker-checker approval: the maker-checker setting is enabled and the
+# task's permission has maker-checker enabled in every sequence. The
+# change is one update of one client, under the task permission
+# UPDATE_CLIENT; its checker permission is UPDATE_CLIENT_CHECKER, and the
+# checker super-user permission is CHECKER_SUPER_USER. Each sequence
+# follows that one change from a fresh start (review.md).
+format: 1
+values:
+  # A user of Fineract, who may make the change or approve it. Two users
+  # are the same user exactly when their names are equal; Fineract tells
+  # them apart by their user id (AppUser.getId()).
+  user:
+    declared: [ana, ben]
+  # The status of the change's row in the command source table
+  # (CommandSource.status, read as CommandProcessingResultType):
+  # `awaiting` AWAITING_APPROVAL, `error` ERROR, `processed` PROCESSED,
+  # `processing` UNDER_PROCESSING, `rejected` REJECTED.
+  status:
+    declared: [awaiting, error, processed, processing, rejected]
+events:
+  # `maker` submits the change through the ordinary command entry
+  # (logCommandSource), holding the task's own permission UPDATE_CLIENT.
+  # `superUser`: whether `maker` also holds the checker super-user
+  # permission while submitting. A sequence has at most one submission:
+  # it is the change the sequence follows.
+  submit:
+    params: { maker: user, superUser: bool }
+    # `refused`: the call ended with an error that the API answers as a
+    # failure. The exception that reports a change as waiting for approval,
+    # RollbackTransactionNotApprovedException, is no refusal: the API
+    # answers it as a success that carries the command's id
+    # (RollbackTransactionNotApprovedExceptionMapper).
+    # `dispatched`: the change's command handler ran during the call, the
+    # step that performs the change's write.
+    # `applied`: after the call, the change's write is committed: a fresh
+    # read of the client outside any transaction shows the update.
+    # `state`: after the call, the status of the change's row as committed;
+    # missing where no row for the change is committed.
+    # `checker`: after the call, the user the committed row records as the
+    # change's checker (CommandSource.checker); missing where none.
+    effect: { refused: bool, dispatched: bool, applied: bool, state: status?, checker: user? }
+  # `approver` approves the change submitted earlier in the sequence.
+  # `resend`: how the approval reaches Fineract. false: the user approves
+  # the waiting change by its id from the approval inbox, the
+  # maker-checker API's approve action (approveEntry). true: the user sends
+  # the same change again, the same task on the same client with the same
+  # body, through the ordinary command entry (logCommandSource). At this
+  # approval `approver` holds no permission for the task
+  # itself, holds the task's checker permission UPDATE_CLIENT_CHECKER
+  # exactly where `taskChecker`, and the checker super-user permission
+  # CHECKER_SUPER_USER exactly where `superUser`. `sameMaker`: whether the
+  # same-maker-checker setting (the global configuration
+  # enable-same-maker-checker) is enabled at this approval. Read the
+  # approval through PortfolioCommandSourceWritePlatformServiceImpl and on
+  # into SynchronousCommandProcessingService and CommandSourceService.
+  approve:
+    params: { approver: user, resend: bool, taskChecker: bool, superUser: bool, sameMaker: bool }
+    # The same fields, with the same meanings, as for `submit`:
+    # `refused`, `dispatched`, `applied`, `state`, `checker`.
+    effect: { refused: bool, dispatched: bool, applied: bool, state: status?, checker: user? }
+# Every Fineract source the binding's build reads (java/Build.java).
+files:
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandProcessingResultType.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandSource.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandWrapper.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandWrapperConstants.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/exception/CommandNotAwaitingApprovalException.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/exception/CommandNotFoundException.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/exception/MakerCheckerCheckerOnlyInitiationException.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/exception/MakerCheckerDuplicatePendingSubmissionException.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/exception/RollbackTransactionNotApprovedException.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/exception/UnsupportedCommandException.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandProcessingService.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandSourceService.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/IdempotencyKeyResolver.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/PortfolioCommandSourceWritePlatformService.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/PortfolioCommandSourceWritePlatformServiceImpl.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/SynchronousCommandProcessingService.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/configuration/api/GlobalConfigurationConstants.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/data/CommandProcessingResult.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/data/CommandProcessingResultBuilder.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/data/CommandProcessingSubResourceResult.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/domain/AbstractPersistableCustom.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/exception/AbstractIdempotentCommandException.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/exception/AbstractPlatformDomainRuleException.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/exception/AbstractPlatformException.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/exception/AbstractPlatformResourceNotFoundException.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/exception/GeneralPlatformDomainRuleException.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/exception/IdempotentCommandProcessFailedException.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/exception/IdempotentCommandProcessSucceedException.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/exception/IdempotentCommandProcessUnderProcessingException.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/security/exception/NoAuthorizationException.java
+  - fineract-core/src/main/java/org/apache/fineract/useradministration/api/PasswordPreferencesApiConstants.java
+  - fineract-core/src/main/java/org/apache/fineract/useradministration/domain/AppUser.java
+  - fineract-core/src/main/java/org/apache/fineract/useradministration/domain/Permission.java
+  - fineract-core/src/main/java/org/apache/fineract/useradministration/domain/Role.java
+  - fineract-provider/src/main/java/org/apache/fineract/infrastructure/configuration/domain/ConfigurationDomainServiceJpa.java
+  - fineract-provider/src/main/java/org/apache/fineract/useradministration/exception/PermissionNotFoundException.java
+# The code the rule depends on: the submission and approval entry points,
+# command execution and its transaction, the command row's status and
+# checker, the wrapper that names the task, the user's permission checks
+# and the reading of the maker-checker settings (review.md).
+code:
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/PortfolioCommandSourceWritePlatformServiceImpl.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/SynchronousCommandProcessingService.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandSourceService.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandSource.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandWrapper.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandProcessingResultType.java
+  - fineract-core/src/main/java/org/apache/fineract/useradministration/domain/AppUser.java
+  - fineract-core/src/main/java/org/apache/fineract/useradministration/domain/Role.java
+  - fineract-core/src/main/java/org/apache/fineract/useradministration/domain/Permission.java
+  - fineract-provider/src/main/java/org/apache/fineract/infrastructure/configuration/domain/ConfigurationDomainServiceJpa.java
+# Compiles those sources whole, unchanged, with the binding's stand-ins for
+# their collaborators and its driver, into build/ of the copy (review.md).
+commands:
+  - [java, guards/bindings/maker-checker-approval/java/Build.java, ., build/guard-maker-checker, guards/bindings/maker-checker-approval/java]
