@@ -1,0 +1,94 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# The guard of savings-journal-routing-2: each part of a savings movement is
+# booked to the GL account its product prescribes, through the binding
+# savings-journal-routing. Contra codes are those of binding.yaml.
+format: 1
+binding: savings-journal-routing
+limits: { seconds: 1200 }
+cases:
+  - case: interest pays down part of an overdraft
+    steps:
+      - event: postInterest
+        params: { accrual: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: -5, savingsControl: -2, contra: 4, contraAmount: 7 }
+  - case: all interest credited to savings control
+    steps:
+      - event: postInterest
+        params: { accrual: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: 0, savingsControl: -7, contra: 4, contraAmount: 7 }
+  - case: accrued interest expensed again
+    steps:
+      - event: postInterest
+        params: { accrual: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: -5, savingsControl: -2, contra: 3, contraAmount: 7 }
+  - case: a cash product's interest pays down part of an overdraft
+    steps:
+      - event: postInterest
+        params: { accrual: false, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: -5, savingsControl: -2, contra: 3, contraAmount: 7 }
+  - case: interest that leaves the account overdrawn
+    steps:
+      - event: postInterest
+        params: { accrual: false, amount: 3, overdrawn: 3 }
+        effect: { overdraftControl: -3, savingsControl: 0, contra: 3, contraAmount: 3 }
+  - case: interest on an account in credit
+    steps:
+      - event: postInterest
+        params: { accrual: true, amount: 7, overdrawn: 0 }
+        effect: { overdraftControl: 0, savingsControl: -7, contra: 4, contraAmount: 7 }
+  - case: a transfer in pays down part of an overdraft
+    steps:
+      - event: deposit
+        params: { accrual: true, transfer: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: -5, savingsControl: -2, contra: 2, contraAmount: 7 }
+  - case: a transfer in debited to savings reference
+    steps:
+      - event: deposit
+        params: { accrual: true, transfer: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: -5, savingsControl: -2, contra: 1, contraAmount: 7 }
+  - case: a deposit pays down part of an overdraft
+    steps:
+      - event: deposit
+        params: { accrual: false, transfer: false, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: -5, savingsControl: -2, contra: 1, contraAmount: 7 }
+  - case: a transfer out overdraws the account
+    steps:
+      - event: withdraw
+        params: { accrual: false, transfer: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: 5, savingsControl: 2, contra: 2, contraAmount: -7 }
+  - case: a transfer out booked as money coming in
+    steps:
+      - event: withdraw
+        params: { accrual: false, transfer: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: -5, savingsControl: -2, contra: 2, contraAmount: 7 }
+  - case: a withdrawal from an overdrawn account
+    steps:
+      - event: withdraw
+        params: { accrual: true, transfer: false, amount: 4, overdrawn: 4 }
+        effect: { overdraftControl: 4, savingsControl: 0, contra: 1, contraAmount: -4 }
+  - case: overdraft interest partly paid from the balance
+    steps:
+      - event: chargeOverdraftInterest
+        params: { accrual: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: 5, savingsControl: 2, contra: 5, contraAmount: -7 }
+  - case: overdraft interest debited to savings reference
+    steps:
+      - event: chargeOverdraftInterest
+        params: { accrual: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: 0, savingsControl: 0, contra: 7, contraAmount: 0 }
