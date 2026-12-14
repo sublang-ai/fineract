@@ -22,6 +22,9 @@ apply plugin: 'org.openapi.generator'
 
 apply from: 'dependencies.gradle'
 
+// enable when all tests are migrated
+tasks.cucumber.onlyIf {false}
+
 // TODO: @vidakovic we should publish this lib to Maven Central; do in separate PR
 
 openApiMeta {
@@ -31,7 +34,7 @@ openApiMeta {
 }
 
 openApiValidate {
-    inputSpec = "file://$swaggerFile"
+    inputSpec = "file:///$swaggerFile"
     recommend = true
 }
 
@@ -40,7 +43,7 @@ task buildJavaSdk(type: org.openapitools.generator.gradle.plugin.tasks.GenerateT
     verbose = false
     validateSpec = false
     skipValidateSpec = true
-    inputSpec = "file://$swaggerFile"
+    inputSpec = "file:///$swaggerFile"
     outputDir = "$buildDir/generated/java".toString()
     templateDir = "$rootDir/fineract-client/src/main/resources/java/template/"
     groupId = 'org.apache.fineract'
@@ -73,7 +76,7 @@ task buildTypescriptAngularSdk(type: org.openapitools.generator.gradle.plugin.ta
     verbose = false
     validateSpec = false
     skipValidateSpec = true
-    inputSpec = "file://$swaggerFile"
+    inputSpec = "file:///$swaggerFile"
     outputDir = "$buildDir/generated/typescript".toString()
     apiPackage = 'org.apache.fineract.client.services'
     invokerPackage = 'org.apache.fineract.client'
@@ -102,7 +105,7 @@ sourceSets {
 }
 
 java {
-    // keep this at Java 8, not 11; see https://issues.apache.org/jira/browse/FINERACT-1214
+    // keep this at Java 8, not 17; see https://issues.apache.org/jira/browse/FINERACT-1214
     sourceCompatibility = JavaVersion.VERSION_1_8
     targetCompatibility = JavaVersion.VERSION_1_8
 }
