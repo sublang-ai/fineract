@@ -171,7 +171,7 @@ Not replayed:
 
 ## Spex issues met on the way
 
-1. **A tree that already breaks the rule.** Spex credits every kept fault as caught at that same violation and credits forbidden cases to unrelated faults. It names only the first violation, so a second defect of the same tree stays out of sight. Seen in 2993, 3347, 2909, 2957, 2855, 3030, 1449, 1450, 2304 and 1977. A fix is in review as [sublang-ai/spex#482](https://github.com/sublang-ai/spex/pull/482). Run on the 1450 before stage, that build names "equality skips first date" as done by the code as it stands, where the released one printed only the FINERACT-1449 sequence.
+1. **A tree that already breaks the rule.** Spex credits every kept fault as caught at that same violation and credits forbidden cases to unrelated faults. It names only the first violation, so a second defect of the same tree stays out of sight. Seen in 2993, 3347, 2909, 2957, 2855, 3030, 1449, 1450, 2304 and 1977. A fix is in review as [sublang-ai/spex#484](https://github.com/sublang-ai/spex/pull/484). Run on the 1450 before stage, that build names "equality skips first date" as done by the code as it stands, where the released one printed only the FINERACT-1449 sequence.
 2. **The check record's model digest covers the whole binding file.** A path-only edit therefore forces the model check and proofs to run again.
 3. **A failing guard test prints only its last line.** In 2995 that hid which assertion failed.
 4. **`Check record: written, commit …` is printed on a violated run.** The line records what was checked and approves nothing.

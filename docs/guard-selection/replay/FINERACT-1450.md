@@ -145,7 +145,7 @@ Not visible:
 - A January 3 step that matches the model after the fix. The two cases fail at both stages.
 - The forbidden case “equality skips first date” on the unfaulted before-stage code. The agent's direct driver run `1 1 0 → first:3` is not stored.
 
-The reason is that Spex prints only the first violation. Twelve steps are forbidden before the fix and one sequence is printed, the one FINERACT-1449 owns. A Spex improvement is in review as [sublang-ai/spex#482](https://github.com/sublang-ai/spex/pull/482); run on this before stage, that build reports "equality skips first date" as done by the code as it stands. See [../replay.md](../replay.md).
+The reason is that Spex prints only the first violation. Twelve steps are forbidden before the fix and one sequence is printed, the one FINERACT-1449 owns. A Spex improvement is in review as [sublang-ai/spex#484](https://github.com/sublang-ai/spex/pull/484); run on this before stage, that build reports "equality skips first date" as done by the code as it stands. See [../replay.md](../replay.md).
 
 An adversarial verifier read the branch and refused this replay as a detection of FINERACT-1450, for the first two reasons above. It did confirm, by reading the code at `42e034eb6d`, that the February 3 symptom comes from the line the fix changes and that the fixture is the same file at both stages.
 
