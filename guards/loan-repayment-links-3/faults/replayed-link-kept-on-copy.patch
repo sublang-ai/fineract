@@ -1,0 +1,36 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+When a replay merges its links into a repayment that has none on that installment, the repayment keeps
+the replay's own link object, which names the replay's copy of the transaction instead of the repayment.
+
+diff --git a/fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransaction.java b/fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransaction.java
+index 8879232..72cab2a 100644
+--- a/fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransaction.java
++++ b/fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransaction.java
+@@ -1009,9 +1009,9 @@ public class LoanTransaction extends AbstractAuditableWithUTCDateTimeCustom<Long
+                     updatedInstallment, null, null, null, null);
+             newMapping.setComponents(updatedMapping.getPrincipalPortion(), updatedMapping.getInterestPortion(),
+                     updatedMapping.getFeeChargesPortion(), updatedMapping.getPenaltyChargesPortion());
+-            this.loanTransactionToRepaymentScheduleMappings.add(newMapping);
++            this.loanTransactionToRepaymentScheduleMappings.add(updatedMapping);
+             if (retainMappings != null) {
+-                retainMappings.add(newMapping);
++                retainMappings.add(updatedMapping);
+             }
+         }
+ 
