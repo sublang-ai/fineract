@@ -84,8 +84,8 @@ public final class RetryHistoryTest {
         var replay = new Attempt.Effect(false, false, true);
 
         check(submit(Scope.original, 2), unreceipted);
-        // The business write is committed. The retry must not run the handler again.
-        check(retry(), refused);
+        // The business write is committed. The retry saves the result without running the handler again.
+        check(retry(), replay);
         check(submit(Scope.south, 2), unreceipted);
         // Abandon the failed call. Its under-processing row now coexists with committed receipts.
         check(submit(Scope.update, 1), committed);
@@ -93,8 +93,7 @@ public final class RetryHistoryTest {
         check(submit(Scope.group, 0), committed);
         check(submit(Scope.other, 0), committed);
         check(submit(Scope.south, 0), refused);
-        check(submit(Scope.original, 0), refused);
-        for (Scope scope : new Scope[]{Scope.update, Scope.group, Scope.other}) {
+        for (Scope scope : new Scope[]{Scope.original, Scope.update, Scope.group, Scope.other}) {
             check(submit(scope, 0), replay);
         }
         if (attempt.count("select count(*) from entries") != 5 || attempt.count("select count(*) from receipts") != 5) {

@@ -7,52 +7,55 @@ both writes. A flush failure inside the transaction rolls back both. The old
 split between business commit and a separate successful result save described
 for FINERACT-2304 is absent from this checkout.
 
-## At this revision (parent of FINERACT-2304)
+## At this revision (FINERACT-2304 merged on its parent)
 
 The sections after this one describe develop's code and are kept for
 comparison. Where they disagree with this section, this section holds here.
 
-Here the handler's business write and the successful result commit in
-separate transactions: `CommandSourceService.processCommand` commits the
-write, then `saveResultSameTransaction` opens its own transaction because
-`executeCommand` holds none. Both run inside the supplier that
-`retryWrapper` retries. Mode one therefore fires after the commit of the
-transaction that saved the result, not after the first commit of any
-transaction. Mode two fails that result flush, and only the result rolls back;
-the business write stays. `CommandSource` has no version attribute yet, so the
-adapter merges by ID without a version check. The tasklet compiles against
-Spring Batch 5.2.2, the line this revision builds with.
+The handler's business write and the successful result commit in separate
+transactions: `CommandSourceService.processCommand` commits the write, then
+`saveResultSameTransaction` opens its own transaction because `executeCommand`
+holds none. Mode one therefore fires after the commit of the transaction that
+saved the result, not after the first commit of any transaction. Mode two
+fails that result flush, and only the result rolls back; the business write
+stays. `CommandSource` has no version attribute yet, so the adapter merges by
+ID without a version check. The tasklet compiles against Spring Batch 5.2.2,
+the line this revision builds with.
 
-The model was revised for this step structure; the rule command-retries-1 is
-develop's, unchanged. A fresh submit with mode two gives a committed write
-without a receipt and leaves the row under processing. The model keeps such
-scopes in a set of their own, and the rule's While clause holds in them as
-it does where a processed row exists: a business write is committed there.
-A fresh request in such a scope finds the under-processing row with no last
-exception and is refused. The internal retry of the driver's call finds
-`COMMAND_SOURCE_ID` and the injected failure as last exception on the request,
-passes the under-processing branch of `exceptionWhenTheRequestAlreadyProcessed`
-and calls `processCommand` again.
+With the fix the result save runs under a retry of its own,
+`getRetryConfigurationForCommandResultPersistence`, after the handler call
+and inside the supplier that `retryWrapper` retries. Both injected failures are
+taken by that inner retry, so the outer one sees no exception. The driver
+pauses the real call at the backoff of either retry, and `retry` releases it;
+it does not choose which retry runs. An abandoned call leaves the row under
+processing with its write committed.
 
-Two cases were restated, because a result failure can no longer roll the
-business write back: "rolled back save" now ends with a fresh request that
-is refused, and "replay after failed save" is the forbidden internal retry
-after a failed result save. A person has not approved these words.
+The model has the rule command-retries-1 as develop has it. It keeps the
+scopes with a committed write and no receipt in a set of their own, and the
+rule's While clause holds in them as where a processed row exists. A fresh
+request there is refused at the under-processing row. The released retry
+saves the result and does not enter the handler.
 
-`RetryHistoryTest` keeps its caller without request attributes. There the
-retry after a failed result save reads no last exception and is refused, so
-its histories do not reach the replay; only the driver's calls, whose
-request keeps attributes, do. The test's expectations were restated for the
-separate transactions.
+Two cases were restated, because a result failure cannot roll the business
+write back at this revision: "rolled back save" ends with a fresh request
+that is refused, and "replay after failed save" is the forbidden internal
+retry after a failed result save. A person has not approved these words.
 
-With a model that follows the code at that retry, TLC reports Rule broken
-on the model and Spex runs no code (`before-model-follows-code.txt` under
-`docs/guard-replay/FINERACT-2304`). The translations kept here differ from
-that model in one arm: the retry effect in a scope with a committed write and
-no receipt states what the rule requires, a refusal. They are marked so. This
-is the only place where the model is not taken from the code, and it is there
-so that the driver runs the real call against the rule
-(`before-model-keeps-rule.txt`).
+Before the fix the handler call and the result save shared the retried
+supplier, and the under-processing branch of
+`exceptionWhenTheRequestAlreadyProcessed` passed on the recorded failure, so
+the released retry ran the handler again. The reports of that stage are under
+`docs/guard-replay/FINERACT-2304`. The kept fault
+`result-save-in-retried-supplier` is the reverse of the fix in the service.
+`retry-skips-status` needs the same reverse besides its own change, because a
+lost acknowledgement no longer reaches the status check on a retry.
+`free-success-key` renames the key on success directly; this tree has no key
+release to borrow.
+
+`RetryHistoryTest` keeps its caller without request attributes. Before the
+fix that caller's outer retry read no last exception and was refused, so the
+replay needed a request that keeps attributes, as the driver's does. The
+test's expectations were restated for the separate transactions.
 
 The translations were drafted by one agent, not independently.
 

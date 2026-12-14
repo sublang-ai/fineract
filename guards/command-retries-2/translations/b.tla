@@ -18,9 +18,8 @@
 \* under the License.
 \* Translation of command-retries-2 over the rule command-retries-1, from
 \* SynchronousCommandProcessingService, CommandSourceService,
-\* CommandSourceRepository and PurgeProcessedCommandsTasklet as they stand at
-\* e77f783609, the parent of FINERACT-2304. One step is not taken from that
-\* code: the retry effect in a scope left open, which is written from the rule.
+\* CommandSourceRepository, RetryConfigurationAssembler and
+\* PurgeProcessedCommandsTasklet as they stand with FINERACT-2304 merged.
 EXTENDS Declaration
 
 \* The model state. Each scope holds at most one command row, found by
@@ -32,7 +31,8 @@ EXTENDS Declaration
 \*   open    - scopes whose row saveInitialNewTransaction committed
 \*             UNDER_PROCESSING, whose handler transaction (processCommand)
 \*             committed, and whose result transaction rolled back
-\*   pending - the scope of the executeCommand paused at backoff, or Missing
+\*   pending - the scope of the executeCommand paused at the backoff of
+\*             persistenceRetry, or Missing
 Start == [young |-> {}, old |-> {}, open |-> {}, pending |-> Missing]
 
 \* Rows that hold a successful persisted result.
@@ -67,18 +67,19 @@ Effect(s, e) ==
          \* No row: three transactions in turn, the initial row, the handler
          \* with its write, the result. Failures touch only the third:
          \* 1 commits it and loses the acknowledgement, 2 rolls it back.
+         \* The third runs under persistenceRetry, which retries on either.
          ELSE [invoked |-> TRUE, wrote |-> TRUE, receipt |-> (e.failure # 2)]
     [] e.event = "retry" ->
-         \* The supplier runs again with the command id kept in the request.
-         \* PROCESSED (lost acknowledgement): succeed exception, not retried.
+         \* The retried supplier is the result save alone: it sets the
+         \* PROCESSED result on the row and calls saveResultSameTransaction.
+         \* The handler call precedes persistenceRetry and is not repeated.
+         \* PROCESSED (lost acknowledgement): stored again, still a receipt.
          IF s.pending \in Processed(s)
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> TRUE]
-         \* UNDER_PROCESSING after a committed handler transaction. Stated
-         \* from command-retries-1 and not from this revision's code: the
-         \* handler must not run again, so the retry ends as a refused fresh
-         \* request does, with no result stored.
+         \* UNDER_PROCESSING after the rolled back save: with no further
+         \* storage failure the result commits now.
          ELSE IF s.pending \in s.open
-         THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> FALSE]
+         THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> TRUE]
          \* No row: unreachable, as only the failed submit precedes a retry.
          ELSE [invoked |-> FALSE, wrote |-> FALSE, receipt |-> FALSE]
     [] OTHER -> <<>>
@@ -98,7 +99,11 @@ After(s, e) ==
     [] e.event = "retry" ->
          IF s.pending \in Processed(s)
          THEN [s EXCEPT !.pending = Missing]
-         \* Refused retries change no row.
+         \* The row keeps its original madeOnDate; no time has passed.
+         ELSE IF s.pending \in s.open
+         THEN [s EXCEPT !.open = s.open \ {s.pending},
+                        !.young = s.young \cup {s.pending},
+                        !.pending = Missing]
          ELSE [s EXCEPT !.pending = Missing]
     \* elapse: the audit clock moves by exactly the retention period; the
     \* paused call is abandoned.

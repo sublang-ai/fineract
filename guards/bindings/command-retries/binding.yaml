@@ -60,6 +60,7 @@ files:
   - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandSource.java
   - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandSourceRepository.java
   - fineract-core/src/main/java/org/apache/fineract/commands/configuration/RetryConfigurationAssembler.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/exception/CommandResultPersistenceException.java
   - lombok.config
   - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandProcessingService.java
   - fineract-core/src/main/java/org/apache/fineract/commands/handler/NewCommandSourceHandler.java

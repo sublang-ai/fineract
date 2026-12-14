@@ -18,7 +18,7 @@
 EXTENDS SpexStatements_b, TLAPS
 
 \* A fresh request is refused at a processed or an open row, and the retry
-\* is refused whatever row it finds.
+\* only saves the result whatever row it finds.
 LEMMA RuleAnyState == \A s : RuleAt(s)
 BY DEF RuleAt, T!When, T!While, T!AttemptScope, T!Written, T!Processed, T!Shall, T!Effect
 

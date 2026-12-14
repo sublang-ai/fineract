@@ -202,15 +202,20 @@ public class Attempt {
             try {
                 begin();
                 var policy = new RetryConfigurationAssembler(RetryRegistry.ofDefaults(), new FineractProperties(StorageFailure.class), context);
-                policy.getRetryConfigurationForExecuteCommand().getEventPublisher().onRetry(event -> {
-                    try {
-                        waiting = true;
-                        observe();
-                        if (!resume.take()) throw new Abandoned();
-                        waiting = false;
-                        begin();
-                    } catch (Exception ex) { throw new AssertionError(ex); }
-                });
+                // Pause the real call at the backoff of either retry it has: the one around the
+                // whole command and the one around the result save alone.
+                for (var retry : List.of(policy.getRetryConfigurationForExecuteCommand(),
+                        policy.getRetryConfigurationForCommandResultPersistence())) {
+                    retry.getEventPublisher().onRetry(event -> {
+                        try {
+                            waiting = true;
+                            observe();
+                            if (!resume.take()) throw new Abandoned();
+                            waiting = false;
+                            begin();
+                        } catch (Exception ex) { throw new AssertionError(ex); }
+                    });
+                }
                 var service = new SynchronousCommandProcessingService(new PlatformSecurityContext(), null, null, result -> "success",
                     task -> false, (obj, op) -> command -> {
                         invoked = true;

@@ -16,12 +16,9 @@
 \* KIND, either express or implied. See the License for the
 \* specific language governing permissions and limitations
 \* under the License.
-\* Revised for the parent of FINERACT-2304 (e77f783609): at this revision the
-\* handler's business write and the result of the command commit in separate
-\* transactions, and both run inside the retried supplier of executeCommand.
-\* The model follows that code at every step but one: the internal retry after
-\* a failed result save, where it states what the rule requires instead, so
-\* that the code is run against the rule there.
+\* Revised for FINERACT-2304 (2c77f6a277) merged on its parent: the handler's
+\* business write and the result of the command commit in separate
+\* transactions, and the result save has a retry of its own inside the call.
 EXTENDS Declaration
 
 \* The state of the model: the command rows of the fixture, by scope, and the
@@ -32,9 +29,10 @@ EXTENDS Declaration
 \*          period or more before the current audit instant;
 \*   stuck  scopes whose command row is UNDER_PROCESSING although the handler's
 \*          business write is committed: the result save failed and rolled
-\*          back on its own;
-\*   pend   the scope of the executeCommand call paused at backoff after an
-\*          injected failure, or Missing when no call is paused.
+\*          back on its own, and its retry has not run or was abandoned;
+\*   pend   the scope of the executeCommand call paused at the backoff of
+\*          its result save after an injected failure, or Missing when no
+\*          call is paused.
 \* A scope holds one command row at most: findCommandSource looks it up by
 \* action, entity and idempotency key, and saveInitial refuses a second one.
 \* The scope tuple carries the tenant, and the purge runs in each tenant.
@@ -47,8 +45,9 @@ Processed(s) == s.young \cup s.old
 Taken(s) == Processed(s) \cup s.stuck
 
 \* retry resumes the call paused at backoff, which exists only right after a
-\* submit whose result save met an injected failure; the policy allows one
-\* retry. submit, elapse and purge can always happen: calls are serialized.
+\* submit whose result save met an injected failure; the policy of the result
+\* save allows one retry. submit, elapse and purge can always happen: calls
+\* are serialized.
 Legal(s, e) ==
   IF e.event = "retry" THEN s.pend # Missing ELSE TRUE
 
@@ -66,26 +65,27 @@ Effect(s, e) ==
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> FALSE]
          \* No row: saveInitialNewTransaction commits it UNDER_PROCESSING, then
          \* CommandSourceService.processCommand runs the handler and commits
-         \* the business write in its own transaction, and only then
-         \* saveResultSameTransaction opens another one for the PROCESSED
-         \* result. Failure 1 loses the acknowledgement after that commit;
-         \* failure 2 fails the flush of the result, which rolls back alone:
-         \* the business write is already committed.
+         \* the business write in its own transaction. The private
+         \* executeCommand then saves the PROCESSED result under
+         \* getRetryConfigurationForCommandResultPersistence, where
+         \* saveResultSameTransaction opens another transaction. Failure 1
+         \* loses the acknowledgement after that commit; failure 2 fails the
+         \* flush of the result, which rolls back alone: the business write is
+         \* already committed. Either failure is a RuntimeException that the
+         \* result save's own retry takes, and the call pauses at its backoff.
          ELSE [invoked |-> TRUE, wrote |-> TRUE, receipt |-> e.failure # 2]
     [] e.event = "retry" ->
-         \* executeCommand, second run of the supplier: COMMAND_SOURCE_ID is
-         \* set, so isRetry. After a lost acknowledgement the row is PROCESSED
-         \* and the attempt throws IdempotentCommandProcessSucceedException
-         \* before the handler.
+         \* Second attempt of persistenceRetry.executeSupplier: only the
+         \* result is set and saved again; processCommand is outside this
+         \* supplier, so the handler is not entered. After a lost
+         \* acknowledgement the PROCESSED row is saved once more.
          IF s.pend \in Processed(s)
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> TRUE]
          \* After the failed result save the row is UNDER_PROCESSING and the
-         \* business write is committed. This arm states what command-retries-1
-         \* requires there and not what the code of this revision does: the
-         \* retry is refused before the handler, as a fresh request is, and
-         \* nothing is stored. (The code lets the attempt go on, see the commit
-         \* before this one.)
-         ELSE [invoked |-> FALSE, wrote |-> FALSE, receipt |-> FALSE]
+         \* business write is committed: the repeated save stores the
+         \* PROCESSED result, and the call returns without an exception, so
+         \* retryWrapper runs its supplier once only.
+         ELSE [invoked |-> FALSE, wrote |-> FALSE, receipt |-> TRUE]
     \* elapse and purge report nothing.
     [] e.event = "elapse" -> <<>>
     [] e.event = "purge" -> <<>>
@@ -106,11 +106,11 @@ After(s, e) ==
          \* UNDER_PROCESSING and the call waits for its retry.
          ELSE [s EXCEPT !.stuck = @ \cup {e.target}, !.pend = e.target]
     [] e.event = "retry" ->
-         \* Rejected as processed: the row is left as it was.
+         \* Saved again: the row is PROCESSED as before.
          IF s.pend \in Processed(s)
          THEN [s EXCEPT !.pend = Missing]
-         \* Refused, as required: the row stays UNDER_PROCESSING.
-         ELSE [s EXCEPT !.pend = Missing]
+         \* The same row turns PROCESSED; it was made at this same instant.
+         ELSE [s EXCEPT !.young = @ \cup {s.pend}, !.stuck = @ \ {s.pend}, !.pend = Missing]
     \* The audit clock moves by exactly the 30 days of the period: every
     \* PROCESSED row is now at least one period old. A paused call is dropped.
     [] e.event = "elapse" ->

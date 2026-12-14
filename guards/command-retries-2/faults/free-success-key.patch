@@ -14,16 +14,15 @@
 # KIND, either express or implied. See the License for the
 # specific language governing permissions and limitations
 # under the License.
-
 Rename the idempotency key of a successful result, allowing another request to claim the key.
 
 --- a/fineract-core/src/main/java/org/apache/fineract/commands/service/SynchronousCommandProcessingService.java
 +++ b/fineract-core/src/main/java/org/apache/fineract/commands/service/SynchronousCommandProcessingService.java
-@@ -158,6 +158,7 @@ public class SynchronousCommandProcessingService implements CommandProcessingSer
-             commandSource.updateForAudit(result);
-             commandSource.setResult(toApiResultJsonSerializer.serializeResult(result));
-             commandSource.setStatus(PROCESSED);
-+            commandSource.setIdempotencyKey(commandSource.getIdempotencyKey() + "-" + commandSource.getId());
-             commandSource = commandSourceService.saveResultSameTransaction(commandSource);
-             storeCommandIdInContext(commandSource); // Store command id as a request attribute
+@@ -182,6 +182,7 @@ public class SynchronousCommandProcessingService implements CommandProcessingSer
+                 currentSource.updateForAudit(result);
+                 currentSource.setResult(toApiResultJsonSerializer.serializeResult(result));
+                 currentSource.setStatus(PROCESSED);
++                currentSource.setIdempotencyKey(finalCommandSource.getIdempotencyKey() + "-" + finalCommandSource.getId());
  
+                 // Return saved command source
+                 return commandSourceService.saveResultSameTransaction(currentSource);
