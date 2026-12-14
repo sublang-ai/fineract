@@ -18,6 +18,7 @@
  */
 package org.apache.fineract.portfolio.loanaccount.domain.transactionprocessor.impl;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -46,6 +47,8 @@ import org.apache.fineract.portfolio.loanaccount.domain.LoanCharge;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanRepaymentScheduleInstallment;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanTransaction;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanTransactionToRepaymentScheduleMapping;
+import org.apache.fineract.portfolio.loanaccount.domain.transactionprocessor.MoneyHolder;
+import org.apache.fineract.portfolio.loanaccount.domain.transactionprocessor.TransactionCtx;
 import org.apache.fineract.portfolio.loanaccount.serialization.LoanChargeValidator;
 import org.apache.fineract.portfolio.loanaccount.service.LoanBalanceService;
 import org.junit.jupiter.api.AfterAll;
@@ -105,6 +108,74 @@ public class RBILoanRepaymentScheduleTransactionProcessorTest {
     @AfterEach
     public void tearDown() {
         ThreadLocalContextUtil.reset();
+    }
+
+    @Test
+    public void lateRepaymentReachesFuturePrincipalBeforeFutureFees() {
+        assertRepaymentMappings(installmentWithFee(1, installment1DueDate), installmentWithFee(2, installment2DueDate), 3, 0);
+    }
+
+    @Test
+    public void payingFutureFeesPreservesPrincipalFromTheLatePayment() {
+        assertRepaymentMappings(installmentWithFee(1, installment1DueDate), installmentWithFee(2, installment2DueDate), 4, 0);
+    }
+
+    @Test
+    public void installmentsWithTheSameDueDateKeepSeparateMappings() {
+        assertRepaymentMappings(installmentWithFee(1, installment1DueDate), installmentWithFee(2, installment1DueDate), 4, 0);
+    }
+
+    private LoanRepaymentScheduleInstallment installmentWithFee(int number, LocalDate dueDate) {
+        return new LoanRepaymentScheduleInstallment(loan, number, number == 1 ? LocalDate.of(2023, 7, 1) : installment1DueDate, dueDate,
+                BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ONE, BigDecimal.ZERO, false, null, BigDecimal.ZERO);
+    }
+
+    @Test
+    public void payingFutureInterestPreservesPrincipalFromTheLatePayment() {
+        final var overdue = new LoanRepaymentScheduleInstallment(loan, 1, LocalDate.of(2023, 7, 1), installment1DueDate,
+                BigDecimal.valueOf(100), BigDecimal.valueOf(20), BigDecimal.valueOf(15), BigDecimal.valueOf(5), false, null,
+                BigDecimal.ZERO);
+        final var future = new LoanRepaymentScheduleInstallment(loan, 2, installment1DueDate, installment2DueDate, BigDecimal.valueOf(100),
+                BigDecimal.valueOf(20), BigDecimal.ZERO, BigDecimal.ZERO, false, null, BigDecimal.ZERO);
+
+        assertRepaymentMappings(overdue, future, 300, 40);
+    }
+
+    private void assertRepaymentMappings(LoanRepaymentScheduleInstallment first, LoanRepaymentScheduleInstallment second, int amount,
+            int expectedExcess) {
+        // Saved installments have IDs, so rebuilding the transaction replaces mappings for the same installment.
+        first.setId(1L);
+        second.setId(2L);
+        final var payment = LoanTransaction.repayment(office, Money.of(MONETARY_CURRENCY, BigDecimal.valueOf(amount)), null,
+                transactionDate, ExternalId.empty());
+        payment.updateLoan(loan);
+
+        underTest.processLatestTransaction(payment, new TransactionCtx(MONETARY_CURRENCY, List.of(first, second), Set.of(),
+                new MoneyHolder(Money.zero(MONETARY_CURRENCY)), null, List.of()));
+
+        assertEquals(BigDecimal.valueOf(expectedExcess).setScale(2), payment.getOverPaymentPortion(MONETARY_CURRENCY).getAmount(),
+                "All remaining charges should be paid before recording excess");
+        final var mappings = payment.getLoanTransactionToRepaymentScheduleMappings();
+        assertEquals(2, mappings.size(), "One mapping per installment");
+        final var mappedPrincipal = mappings.stream().map(m -> m.getPrincipalPortion(MONETARY_CURRENCY))
+                .reduce(Money.zero(MONETARY_CURRENCY), Money::plus);
+        assertAll(() -> assertMappedComponents(payment, first), () -> assertMappedComponents(payment, second),
+                () -> assertEquals(payment.getPrincipalPortion(MONETARY_CURRENCY).getAmount(), mappedPrincipal.getAmount(),
+                        "Total mapped principal must match the repayment"));
+    }
+
+    private void assertMappedComponents(LoanTransaction payment, LoanRepaymentScheduleInstallment installment) {
+        final var mapping = payment.getLoanTransactionToRepaymentScheduleMappings().stream()
+                .filter(m -> m.getLoanRepaymentScheduleInstallment() == installment).findFirst().orElseThrow();
+        final var paidPrincipal = installment.getPrincipalCompleted(MONETARY_CURRENCY).getAmount();
+        assertEquals(installment.getPrincipal(MONETARY_CURRENCY).getAmount(), paidPrincipal, "Principal should be fully paid");
+        assertEquals(installment.getFeeChargesPaid(MONETARY_CURRENCY).getAmount(),
+                mapping.getFeeChargesPortion(MONETARY_CURRENCY).getAmount());
+        assertEquals(installment.getPenaltyChargesPaid(MONETARY_CURRENCY).getAmount(),
+                mapping.getPenaltyChargesPortion(MONETARY_CURRENCY).getAmount());
+        assertEquals(installment.getInterestPaid(MONETARY_CURRENCY).getAmount(), mapping.getInterestPortion(MONETARY_CURRENCY).getAmount());
+        assertEquals(paidPrincipal, mapping.getPrincipalPortion(MONETARY_CURRENCY).getAmount(),
+                "Mapped principal must match paid principal on installment " + installment.getInstallmentNumber());
     }
 
     @Test
