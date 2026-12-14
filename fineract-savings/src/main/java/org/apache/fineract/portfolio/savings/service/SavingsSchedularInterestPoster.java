@@ -244,7 +244,8 @@ public class SavingsSchedularInterestPoster {
     }
 
     private static boolean isNewPosting(final SavingsAccountTransactionData transaction) {
-        return transaction.getId() == null && !MathUtil.isZero(transaction.getAmount());
+        // Recalculating the overdraft portion can create a copy that a later interest correction cancels in this batch.
+        return transaction.getId() == null && !transaction.isReversed() && !MathUtil.isZero(transaction.getAmount());
     }
 
     // The posting service snapshots both ID sets before recalculation. A later job may load the same reversed row.
