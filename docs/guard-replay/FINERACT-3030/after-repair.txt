@@ -7,12 +7,7 @@ savings-journal-4 — checks the rule savings-journal-3:
   movement [savings-journal-1] and precisely the rows due for each previously booked movement
   [savings-journal-2], preserving all earlier rows.
   Approval: approved
-  Check record: written, commit guards/savings-journal-4/checked.json
-  Cases, without the code: each of 2 translations allows the 6 permitted cases and forbids the 6 forbidden cases
-  Translations against each other: 2 translations, in agreement at every step TLC reached
-  On the model: TLC 2.19 checked every state the model of translation a reaches: 1 state, 10 steps; the rule applied at 10 steps
-    TLC's own estimate of the chance it missed a state: 6.0E-18
-  Proofs: accepted — the proof system 3d9a552 proved, for any values, that each model keeps the rule and b agrees with a
+  Not run again: the model check and the proofs, as the check record holds them.
   On the code: 10 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
     the 6 permitted cases went as their steps state
     the project's tests ran with the probes on: 7 sequences of records, each whole
@@ -25,9 +20,10 @@ savings-journal-4 — checks the rule savings-journal-3:
              the proof system 3d9a552 and its solvers are sound: not checked
              the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
              the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
     Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
     its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
-    revision 05e181329e with changes, copied files sha256 a8bbbd569e0b
+    revision 78b6bb2020 with changes, copied files sha256 126428c7a969
     limits: 300 seconds for each run of a tool and each command
   Kept fault double-payout: caught at step 1 of the permitted case "cash closure"
     1. close interest=false
@@ -44,7 +40,7 @@ savings-journal-4 — checks the rule savings-journal-3:
        the model gives payout=1 credit=0 other=false
        the code gave   payout=2 credit=0 other=false
        forbidden by the rule
-  Kept fault first-reversal-only: caught at record 1 of the sequence "reverseAfterDepositCancellation" (48874.jsonl, seq "6")
+  Kept fault first-reversal-only: caught at record 1 of the sequence "reverseAfterDepositCancellation" (79034.jsonl, seq "6")
     1. reconcile split=false stage=2
        the model gives regular=1 debt=0 remainder=0 other=false
        the code gave   regular=0 debt=0 remainder=0 other=false
@@ -64,17 +60,17 @@ savings-journal-4 — checks the rule savings-journal-3:
        the model gives payout=1 credit=0 other=false
        the code gave   payout=2 credit=0 other=true
        forbidden by the rule
-  Kept fault scheduled-no-insert: caught at record 1 of the sequence "scheduledCorrectionRegular" (50503.jsonl, seq "1")
+  Kept fault scheduled-no-insert: caught at record 1 of the sequence "scheduledCorrectionRegular" (83890.jsonl, seq "1")
     1. reconcile split=false stage=2
        the model gives regular=1 debt=0 remainder=0 other=false
        the code gave   regular=0 debt=0 remainder=0 other=false
        forbidden by the rule
-  Kept fault scheduled-replay: caught at record 1 of the sequence "scheduledRerunRegular" (50883.jsonl, seq "3")
+  Kept fault scheduled-replay: caught at record 1 of the sequence "scheduledRerunRegular" (85332.jsonl, seq "3")
     1. reconcile split=false stage=3
        the model gives regular=0 debt=0 remainder=0 other=false
        the code gave   regular=1 debt=0 remainder=0 other=true
        forbidden by the rule
-  Kept fault scheduled-transient-copy: caught at record 1 of the sequence "scheduledReversedTransientCopy" (51263.jsonl, seq "5")
+  Kept fault scheduled-transient-copy: caught at record 1 of the sequence "scheduledReversedTransientCopy" (87441.jsonl, seq "5")
     1. reconcile split=true stage=2
        the model gives regular=0 debt=1 remainder=1 other=false
        the code gave   regular=0 debt=1 remainder=1 other=true
@@ -96,8 +92,9 @@ savings-journal-4 — checks the rule savings-journal-3:
        forbidden by the rule
   Forbidden case "missing payout": reproduced by kept fault skip-nested
     skip-nested: the module, the forbidden case "missing payout"
-  Forbidden case "two balanced payouts": reproduced by kept fault double-payout
+  Forbidden case "two balanced payouts": reproduced by kept faults double-payout, duplicate-closure-payout
     double-payout: the module, the forbidden case "two balanced payouts"
+    duplicate-closure-payout: the module, the forbidden case "two balanced payouts"
   Forbidden case "forgotten interest": reproduced by kept fault swallow-interest
     swallow-interest: the module, the forbidden case "forgotten interest"
   Forbidden case "missing portion": reproduced by kept fault drop-remainder
@@ -105,8 +102,8 @@ savings-journal-4 — checks the rule savings-journal-3:
   Forbidden case "repeat credit": reproduced by kept fault replay
     replay: the module, the forbidden case "repeat credit"
   Forbidden case "lost reversal": reproduced by kept faults first-reversal-only, scheduled-no-insert, skip-reversal
-    first-reversal-only: "reverseSplitAfterDepositCancellation" (48874.jsonl, seq "7")
-    scheduled-no-insert: "scheduledCorrectionSplit" (50503.jsonl, seq "2")
+    first-reversal-only: "reverseSplitAfterDepositCancellation" (79034.jsonl, seq "7")
+    scheduled-no-insert: "scheduledCorrectionSplit" (83890.jsonl, seq "2")
     skip-reversal: the module, the forbidden case "lost reversal"
   Passes
 
