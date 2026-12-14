@@ -1,0 +1,92 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+Plants a defect: an interest posting no longer pays down the overdraft first, so all of it is credited to savings control, under either accounting.
+
+diff --git a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+index 142d32bd1a..29c2b00f3d 100644
+--- a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
++++ b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+@@ -132,22 +132,25 @@ public class SavingsSchedularInterestPoster {
+                     if (savingsAccountData.getGlAccountIdForSavingsControl() != 0
+                             && savingsAccountData.getGlAccountIdForInterestOnSavings() != 0) {
+                         OffsetDateTime auditDatetime = DateUtils.getAuditOffsetDateTime();
+-                        BigDecimal amount = savingsAccountTransactionData.getAmount();
+-                        // interest posted to an overdrawn account pays down the overdraft first, as in the accounting
+-                        // processors; the debit side is the same for both parts
+-                        final BigDecimal overdraftAmount = savingsAccountTransactionData.getTransactionType().isInterestPosting()
+-                                ? savingsAccountTransactionData.getOverdraftAmount()
+-                                : null;
+-                        if (MathUtil.isGreaterThanZero(overdraftAmount)) {
+-                            addJournalEntryPair(paramsForGLInsertion, savingsAccountData, savingsAccountTransactionData,
+-                                    savingsAccountData.getGlAccountIdForOverdraftPorfolio(), overdraftAmount, currencyCode, userId,
+-                                    auditDatetime);
+-                            amount = amount.subtract(overdraftAmount);
+-                        }
+-                        if (MathUtil.isGreaterThanZero(amount)) {
+-                            addJournalEntryPair(paramsForGLInsertion, savingsAccountData, savingsAccountTransactionData,
+-                                    savingsAccountTransactionData.getAccountCredit(), amount, currencyCode, userId, auditDatetime);
+-                        }
++                        paramsForGLInsertion.add(
++                                new Object[] { savingsAccountTransactionData.getAccountCredit(), savingsAccountData.getOfficeId(), null,
++                                        currencyCode, SAVINGS_TRANSACTION_IDENTIFIER + savingsAccountTransactionData.getId().toString(),
++                                        savingsAccountTransactionData.getId(), null, false, null, false,
++                                        savingsAccountTransactionData.getTransactionDate(), JournalEntryType.CREDIT.getValue().longValue(),
++                                        savingsAccountTransactionData.getAmount(), null, JournalEntryType.CREDIT.getValue().longValue(),
++                                        savingsAccountData.getId(), auditDatetime, auditDatetime, false, BigDecimal.ZERO, BigDecimal.ZERO,
++                                        null, savingsAccountTransactionData.getTransactionDate(), null, userId, userId,
++                                        DateUtils.getBusinessLocalDate() });
++
++                        paramsForGLInsertion
++                                .add(new Object[] { savingsAccountTransactionData.getAccountDebit(), savingsAccountData.getOfficeId(), null,
++                                        currencyCode, SAVINGS_TRANSACTION_IDENTIFIER + savingsAccountTransactionData.getId().toString(),
++                                        savingsAccountTransactionData.getId(), null, false, null, false,
++                                        savingsAccountTransactionData.getTransactionDate(), JournalEntryType.DEBIT.getValue().longValue(),
++                                        savingsAccountTransactionData.getAmount(), null, JournalEntryType.DEBIT.getValue().longValue(),
++                                        savingsAccountData.getId(), auditDatetime, auditDatetime, false, BigDecimal.ZERO, BigDecimal.ZERO,
++                                        null, savingsAccountTransactionData.getTransactionDate(), null, userId, userId,
++                                        DateUtils.getBusinessLocalDate() });
+                     }
+ 
+                 }
+@@ -159,26 +162,6 @@ public class SavingsSchedularInterestPoster {
+         }
+     }
+ 
+-    private void addJournalEntryPair(final List<Object[]> paramsForGLInsertion, final SavingsAccountData savingsAccountData,
+-            final SavingsAccountTransactionData savingsAccountTransactionData, final Long creditAccountId, final BigDecimal amount,
+-            final String currencyCode, final Long userId, final OffsetDateTime auditDatetime) {
+-        paramsForGLInsertion.add(journalEntryParams(savingsAccountData, savingsAccountTransactionData, creditAccountId,
+-                JournalEntryType.CREDIT, amount, currencyCode, userId, auditDatetime));
+-        paramsForGLInsertion.add(journalEntryParams(savingsAccountData, savingsAccountTransactionData,
+-                savingsAccountTransactionData.getAccountDebit(), JournalEntryType.DEBIT, amount, currencyCode, userId, auditDatetime));
+-    }
+-
+-    private Object[] journalEntryParams(final SavingsAccountData savingsAccountData,
+-            final SavingsAccountTransactionData savingsAccountTransactionData, final Long accountId, final JournalEntryType type,
+-            final BigDecimal amount, final String currencyCode, final Long userId, final OffsetDateTime auditDatetime) {
+-        return new Object[] { accountId, savingsAccountData.getOfficeId(), null, currencyCode,
+-                SAVINGS_TRANSACTION_IDENTIFIER + savingsAccountTransactionData.getId().toString(), savingsAccountTransactionData.getId(),
+-                null, false, null, false, savingsAccountTransactionData.getTransactionDate(), type.getValue().longValue(), amount, null,
+-                type.getValue().longValue(), savingsAccountData.getId(), auditDatetime, auditDatetime, false, BigDecimal.ZERO,
+-                BigDecimal.ZERO, null, savingsAccountTransactionData.getTransactionDate(), null, userId, userId,
+-                DateUtils.getBusinessLocalDate() };
+-    }
+-
+     private String batchQueryForJournalEntries() {
+         return "INSERT INTO acc_gl_journal_entry(account_id,office_id,reversal_id,currency_code,transaction_id,"
+                 + "savings_transaction_id,client_transaction_id,reversed,ref_num,manual_entry,entry_date,type_enum,"
