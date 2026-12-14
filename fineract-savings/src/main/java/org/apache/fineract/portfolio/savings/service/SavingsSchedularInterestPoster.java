@@ -152,9 +152,8 @@ public class SavingsSchedularInterestPoster {
                                         auditDatetime);
                             }
                         } else if (savingsAccountTransactionData.getTransactionType().isOverDraftInterestPosting()) {
-                            addJournalEntryPair(paramsForGLInsertion, savingsAccountData, savingsAccountTransactionData,
-                                    savingsAccountTransactionData.getAccountDebit(), savingsAccountTransactionData.getAccountCredit(),
-                                    savingsAccountTransactionData.getAmount(), currencyCode, userId, auditDatetime);
+                            addOverdraftInterestJournalEntries(paramsForGLInsertion, savingsAccountData, savingsAccountTransactionData,
+                                    currencyCode, userId, auditDatetime);
                         } else {
                             // the job only has GL rules for the transactions it posts; another type would otherwise be
                             // booked without accounts and fail the whole batch insert with a less obvious error
@@ -185,6 +184,23 @@ public class SavingsSchedularInterestPoster {
             case OVERDRAFT_PORTFOLIO_CONTROL -> savingsAccountData.getGlAccountIdForOverdraftPorfolio();
             default -> throw new IllegalStateException("The job does not load the GL account for savings mapping type " + accountType);
         };
+    }
+
+    // The closing balance alone cannot distinguish a charge funded entirely by overdraft from one that
+    // crosses zero. Use the portion recorded by the balance calculation, keeping the selected counteraccount.
+    private void addOverdraftInterestJournalEntries(final List<Object[]> entries, final SavingsAccountData account,
+            final SavingsAccountTransactionData charge, final String currencyCode, final Long userId, final OffsetDateTime auditTime) {
+        final BigDecimal overdraft = charge.getOverdraftAmount();
+        BigDecimal covered = charge.getAmount();
+        if (MathUtil.isGreaterThanZero(overdraft)) {
+            addJournalEntryPair(entries, account, charge, account.getGlAccountIdForOverdraftPorfolio(), charge.getAccountCredit(),
+                    overdraft, currencyCode, userId, auditTime);
+            covered = covered.subtract(overdraft);
+        }
+        if (MathUtil.isGreaterThanZero(covered)) {
+            addJournalEntryPair(entries, account, charge, account.getGlAccountIdForSavingsControl(), charge.getAccountCredit(), covered,
+                    currencyCode, userId, auditTime);
+        }
     }
 
     private void addJournalEntryPair(final List<Object[]> paramsForGLInsertion, final SavingsAccountData savingsAccountData,
