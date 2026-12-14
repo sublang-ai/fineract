@@ -60,6 +60,14 @@ public final class ScheduledChargeTest {
         }
     }
 
+    /** Interest the job posts to an account that was overdrawn by {@code overdrawn} before it. */
+    record Interest(boolean accrual, int amount, int overdrawn) {
+
+        String params() {
+            return "{\"accrual\":" + accrual + ",\"amount\":" + amount + ",\"overdrawn\":" + overdrawn + "}";
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         // Opening balances +2, +6.
         check("scheduled settlement crosses zero", new Charge(true, 7, 5, -5), new Charge(false, 4, 0, 2));
@@ -67,6 +75,57 @@ public final class ScheduledChargeTest {
         check("scheduled charges exhaust savings", new Charge(false, 7, 0, 0), new Charge(true, 4, 0, 0));
         // Opening balances +2, -5.
         check("scheduled cash charges cross or stay below zero", new Charge(false, 7, 5, -5), new Charge(false, 3, 3, -8));
+        // The job's own writer for the interest it posts. Opening balances -5, +1.
+        checkInterest("scheduled accrual interest pays down part of an overdraft", new Interest(true, 7, 5), new Interest(true, 7, 0));
+        // Opening balances -5, -3.
+        checkInterest("scheduled cash interest pays down part of an overdraft", new Interest(false, 7, 5), new Interest(false, 3, 3));
+    }
+
+    private static void checkInterest(String test, Interest... postings) throws Exception {
+        final Driver driver = new Driver();
+        driver.wire();
+        try (var trace = new ProbeRecords(test)) {
+            final List<String> effects = postInterest(driver, postings);
+            for (int i = 0; i < postings.length; i++) {
+                trace.record("postInterest", postings[i].params(), effects.get(i));
+            }
+        }
+    }
+
+    static List<String> postInterest(Driver driver, Interest... postings) throws Exception {
+        final var selector = new SavingsAccountWritePlatformServiceJpaRepositoryImpl();
+        final List<SavingsAccountData> accounts = new ArrayList<>();
+        final Map<String, SavingsAccountTransactionData> fetched = new LinkedHashMap<>();
+        final Map<Long, List<JournalEntry>> entries = new LinkedHashMap<>();
+        for (int i = 0; i < postings.length; i++) {
+            final Interest posting = postings[i];
+            final long accountId = Driver.SAVINGS_ACCOUNT + i;
+            final long transactionId = Driver.TRANSACTION + i;
+            final var mapped = driver.productAccounts.get(posting.accrual() ? Driver.ACCRUAL_PRODUCT : Driver.CASH_PRODUCT);
+            // SavingsAccountInterestPostingServiceImpl.recalculateDailyBalances sets the part that pays down the overdraft
+            // and leaves it null where there is none; the closing balance is the opening one plus the interest
+            final var tx = new SavingsAccountTransactionData("interest-" + transactionId,
+                    SavingsEnumerations.transactionType(SavingsAccountTransactionType.INTEREST_POSTING), Driver.DATE,
+                    Driver.money(posting.amount()), posting.overdrawn() == 0 ? null : Driver.money(posting.overdrawn()),
+                    Driver.money(posting.overdrawn() == 0 ? posting.amount() + 1 : posting.amount() - posting.overdrawn()));
+            final var account = new SavingsAccountData(accountId, Driver.OFFICE, new SavingsAccountData.CurrencyData(Driver.CURRENCY),
+                    !posting.accrual(), id(mapped, SAVINGS_CONTROL), id(mapped, OVERDRAFT_PORTFOLIO_CONTROL),
+                    id(mapped, INTEREST_ON_SAVINGS), id(mapped, INTEREST_PAYABLE), id(mapped, INCOME_FROM_INTEREST),
+                    id(mapped, INTEREST_RECEIVABLE), List.of(tx));
+            selector.selectAccountId(tx, account);
+            accounts.add(account);
+            final var inserted = new SavingsAccountTransactionData(tx.getRefNo(), null, null, null, null, null);
+            inserted.setId(transactionId);
+            fetched.put(tx.getRefNo(), inserted);
+            entries.put(transactionId, new ArrayList<>());
+        }
+        write(driver, accounts, fetched, entries);
+        final List<String> effects = new ArrayList<>();
+        for (int i = 0; i < postings.length; i++) {
+            effects.add(driver.effect(postings[i].accrual() ? Driver.ACCRUAL_PRODUCT : Driver.CASH_PRODUCT,
+                    entries.get(Driver.TRANSACTION + i), false));
+        }
+        return effects;
     }
 
     private static void check(String test, Charge... charges) throws Exception {
@@ -110,6 +169,17 @@ public final class ScheduledChargeTest {
             fetched.put(tx.getRefNo(), inserted);
             entries.put(transactionId, new ArrayList<>());
         }
+        write(driver, accounts, fetched, entries);
+        final List<String> effects = new ArrayList<>();
+        for (int i = 0; i < charges.length; i++) {
+            effects.add(driver.effect(charges[i].product(), entries.get(Driver.TRANSACTION + i), true));
+        }
+        return effects;
+    }
+
+    /** Runs the job's journal writer of the copy over the accounts and collects every row it inserts by transaction. */
+    private static void write(Driver driver, List<SavingsAccountData> accounts, Map<String, SavingsAccountTransactionData> fetched,
+            Map<Long, List<JournalEntry>> entries) throws Exception {
         final JdbcTemplate jdbc = (sql, rows) -> {
             if (!sql.startsWith("INSERT INTO acc_gl_journal_entry(")) {
                 throw new IllegalArgumentException("unexpected statement " + sql);
@@ -140,11 +210,6 @@ public final class ScheduledChargeTest {
                 HashMap.class);
         batch.setAccessible(true);
         batch.invoke(poster, accounts, fetched);
-        final List<String> effects = new ArrayList<>();
-        for (int i = 0; i < charges.length; i++) {
-            effects.add(driver.effect(charges[i].product(), entries.get(Driver.TRANSACTION + i), true));
-        }
-        return effects;
     }
 
     private static Long id(Map<Integer, GLAccount> mapped, AccrualAccountsForSavings type) {

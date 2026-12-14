@@ -49,6 +49,13 @@ For `settlement=true`, the driver first books an `ACCRUAL` through the accrual p
 | scheduled charges exhaust savings | Cash 7 and accrued 4 each land exactly at zero. Both debit only savings control. |
 | scheduled cash charges cross or stay below zero | Cash 7 against 2 splits 5 and 2. Charging 3 against −5 debits only overdraft. Both credit income (role 5). |
 
+The same probe also observes the job's writer for positive interest, as `postInterest`. It builds an `INTEREST_POSTING` transaction per account with the overdrawn part as its `overdraftAmount` (null where there is none), calls the copy's `selectAccountId` and `batchUpdateJournalEntries`, and reads the inserted rows with the reader the charges use.
+
+| Test | JDBC observations |
+| --- | --- |
+| scheduled accrual interest pays down part of an overdraft | Accrual interest of 7 with 5 overdrawn, then 7 with none. |
+| scheduled cash interest pays down part of an overdraft | Cash interest of 7 with 5 overdrawn, then 3 with 3 overdrawn. |
+
 With the earlier writer, all four crossing or exact-zero charges debited overdraft in full. The bridge alone missed the [scheduled debit defect](https://issues.apache.org/jira/browse/FINERACT-3393). The isolated fixture reproduced it before the fix.
 
 ## Observation
@@ -82,7 +89,7 @@ Splitting one positive amount into several same-side entries with the same total
 ## Not covered
 
 - The job selects receivable by product and never reads the prior entries in this path. The fixture establishes full recognition. It does not test the job when interest was never accrued, partially accrued, reversed or already used, or the [manual settlement defect](https://issues.apache.org/jira/browse/FINERACT-3418). A product flag alone cannot establish recognition. The accrual query requires a positive nominal savings rate, and the accrual service skips overdraft savings without a receivable mapping.
-- The scheduled positive-interest writer, SQL mapping lookup, interest calculation, transaction insertion and database commit are outside this check. Scheduled account and transaction DTOs are stand-ins.
+- The SQL mapping lookup, interest calculation, transaction insertion and database commit are outside this check. The overdrawn part of scheduled interest is given, not derived. Scheduled account and transaction DTOs are stand-ins.
 - How `overdraftAmount` is computed from the balance (savings-journal-routing-1): the param is given, not derived; reversals, payment-type fund sources, branch closures, and the other transaction types.
 - Database queries are stand-ins with the real signatures; the `JournalEntry` entity is a stand-in that keeps account, currency, side and amount.
 - One movement per call; batches of several transactions in one bridge call are not tried.
