@@ -131,7 +131,7 @@ public class SavingsSchedularInterestPoster {
 
             List<SavingsAccountTransactionData> savingsAccountTransactionDataList = savingsAccountData.getSavingsAccountTransactionData();
             for (SavingsAccountTransactionData savingsAccountTransactionData : savingsAccountTransactionDataList) {
-                if (savingsAccountTransactionData.getId() == null && !MathUtil.isZero(savingsAccountTransactionData.getAmount())) {
+                if (isNewPosting(savingsAccountTransactionData)) {
                     final String key = savingsAccountTransactionData.getRefNo();
                     final SavingsAccountTransactionData dataFromFetch = savingsAccountTransactionDataHashMap.get(key);
                     savingsAccountTransactionData.setId(dataFromFetch.getId());
@@ -163,6 +163,8 @@ public class SavingsSchedularInterestPoster {
                                     + savingsAccountData.getId());
                         }
                     }
+                } else if (isNewlyReversedInterest(savingsAccountData, savingsAccountTransactionData)) {
+                    addJournalEntryReversalsForInterest(paramsForGLInsertion, savingsAccountTransactionData, userId);
                 } else if (savingsAccountTransactionData.getId() != null && savingsAccountTransactionData.isWithHoldTaxAndReversed()) {
                     addJournalEntryReversalsForWithholdTax(paramsForGLInsertion, savingsAccountData, savingsAccountTransactionData,
                             currencyCode, userId);
@@ -225,6 +227,39 @@ public class SavingsSchedularInterestPoster {
         }
     }
 
+    private static boolean isNewPosting(final SavingsAccountTransactionData transaction) {
+        return transaction.getId() == null && !MathUtil.isZero(transaction.getAmount());
+    }
+
+    // The posting service snapshots both ID sets before recalculation. A later job may load the same reversed row.
+    private static boolean isNewlyReversedInterest(final SavingsAccountData account, final SavingsAccountTransactionData transaction) {
+        final Long id = transaction.getId();
+        return id != null && transaction.isReversed() && !transaction.isReversalTransaction() && transaction.isInterestPosting()
+                && account.getExistingTransactionIds().contains(id) && !account.getExistingReversedTransactionIds().contains(id);
+    }
+
+    private void addJournalEntryReversalsForInterest(final List<Object[]> entries, final SavingsAccountTransactionData transaction,
+            final Long userId) {
+        // Use the original accounts even if product mappings changed. A split posting can debit the same expense
+        // account twice, so each stored row needs its own opposite entry, as in the savings accounting processors.
+        final List<Map<String, Object>> originals = this.jdbcTemplate.queryForList("""
+                SELECT account_id, office_id, currency_code, transaction_id, savings_transaction_id, type_enum, amount,
+                       description, entity_type_enum, entity_id, ref_num, payment_details_id
+                FROM acc_gl_journal_entry WHERE transaction_id = ? AND reversed = false AND manual_entry = false
+                """, SAVINGS_TRANSACTION_IDENTIFIER + transaction.getId());
+        final OffsetDateTime auditTime = DateUtils.getAuditOffsetDateTime();
+        for (final Map<String, Object> original : originals) {
+            final JournalEntryType type = JournalEntryType.fromInt(((Number) original.get("type_enum")).intValue());
+            final JournalEntryType opposite = type.isDebitType() ? JournalEntryType.CREDIT : JournalEntryType.DEBIT;
+            entries.add(new Object[] { original.get("account_id"), original.get("office_id"), null, original.get("currency_code"),
+                    original.get("transaction_id"), original.get("savings_transaction_id"), null, false, original.get("ref_num"), false,
+                    transaction.getTransactionDate(), opposite.getValue().longValue(), original.get("amount"), original.get("description"),
+                    original.get("entity_type_enum"), original.get("entity_id"), auditTime, auditTime, false, BigDecimal.ZERO,
+                    BigDecimal.ZERO, original.get("payment_details_id"), transaction.getTransactionDate(), null, userId, userId,
+                    DateUtils.getBusinessLocalDate() });
+        }
+    }
+
     // A withhold tax transaction reversed in the update batch above keeps the journal entries it booked
     // when it was posted, so its tax would stay credited in the GL on top of the corrected transaction.
     // The accounting processors reverse such a transaction by booking entries with the debit and credit
@@ -284,8 +319,16 @@ public class SavingsSchedularInterestPoster {
         return this.savingsAccountReadPlatformService.retrieveAllTransactionData(refNo);
     }
 
-    @SuppressWarnings("unused")
-    private void batchUpdate(final List<SavingsAccountData> savingsAccountDataList) throws DataAccessException {
+    private void batchUpdate(final List<SavingsAccountData> accounts) throws DataAccessException {
+        // A correction to zero can reverse a posting without inserting one. Only lock accounts with work in this run.
+        final List<SavingsAccountData> savingsAccountDataList = accounts.stream()
+                .filter(account -> account.getSavingsAccountTransactionData().stream()
+                        .anyMatch(transaction -> isNewPosting(transaction) || isNewlyReversedInterest(account, transaction)))
+                .toList();
+        if (savingsAccountDataList.isEmpty()) {
+            return;
+        }
+
         String queryForSavingsUpdate = batchQueryForSavingsSummaryUpdate();
         String queryForTransactionInsertion = batchQueryForTransactionInsertion();
         String queryForTransactionUpdate = batchQueryForTransactionsUpdate();
@@ -318,7 +361,7 @@ public class SavingsSchedularInterestPoster {
 
             List<SavingsAccountTransactionData> savingsAccountTransactionDataList = savingsAccountData.getSavingsAccountTransactionData();
             for (SavingsAccountTransactionData savingsAccountTransactionData : savingsAccountTransactionDataList) {
-                if (savingsAccountTransactionData.getId() == null && !MathUtil.isZero(savingsAccountTransactionData.getAmount())) {
+                if (isNewPosting(savingsAccountTransactionData)) {
                     UUID uuid = UUID.randomUUID();
                     savingsAccountTransactionData.setRefNo(uuid.toString());
                     transRefNo.add(uuid.toString());
@@ -334,7 +377,7 @@ public class SavingsSchedularInterestPoster {
                             savingsAccountTransactionData.isManualTransaction(), savingsAccountTransactionData.getRefNo(),
                             savingsAccountTransactionData.isReversalTransaction(), savingsAccountTransactionData.isForceTransaction(),
                             savingsAccountTransactionData.getOverdraftAmount(), currentDate });
-                } else {
+                } else if (savingsAccountTransactionData.getId() != null) {
                     updateParams.add(new Object[] { savingsAccountTransactionData.isReversed(), savingsAccountTransactionData.getAmount(),
                             savingsAccountTransactionData.getOverdraftAmount(), savingsAccountTransactionData.getBalanceEndDate(),
                             savingsAccountTransactionData.getBalanceNumberOfDays(), savingsAccountTransactionData.getRunningBalance(),
@@ -347,11 +390,6 @@ public class SavingsSchedularInterestPoster {
             perAccountRefNos.add(transRefNo);
             perAccountInsertionParams.add(insertionParams);
             perAccountUpdateParams.add(updateParams);
-        }
-
-        boolean anyNewTransactions = perAccountRefNos.stream().anyMatch(list -> !list.isEmpty());
-        if (!anyNewTransactions) {
-            return;
         }
 
         int[] updateCounts = this.jdbcTemplate.batchUpdate(queryForSavingsUpdate, paramsForSavingsSummary);
@@ -373,14 +411,20 @@ public class SavingsSchedularInterestPoster {
             successfulAccounts.add(savingsAccountDataList.get(i));
         }
 
-        if (!allTransRefNo.isEmpty()) {
+        if (successfulAccounts.isEmpty()) {
+            return;
+        }
+        if (!allInsertionParams.isEmpty()) {
             this.jdbcTemplate.batchUpdate(queryForTransactionInsertion, allInsertionParams);
-            this.jdbcTemplate.batchUpdate(queryForTransactionUpdate, allUpdateParams);
+        }
+        this.jdbcTemplate.batchUpdate(queryForTransactionUpdate, allUpdateParams);
+
+        final Map<String, SavingsAccountTransactionData> savingsAccountTransactionMap = new HashMap<>();
+        if (!allTransRefNo.isEmpty()) {
             log.debug("`Total No Of Interest Posting:` {}", allTransRefNo.size());
             List<SavingsAccountTransactionData> fetchedTransactions = fetchTransactionsFromIds(allTransRefNo);
             log.debug("Fetched Transactions from DB: {}", fetchedTransactions.size());
 
-            HashMap<String, SavingsAccountTransactionData> savingsAccountTransactionMap = new HashMap<>();
             for (SavingsAccountTransactionData savingsAccountTransactionData : fetchedTransactions) {
                 final String key = savingsAccountTransactionData.getRefNo();
                 savingsAccountTransactionMap.put(key, savingsAccountTransactionData);
@@ -388,8 +432,8 @@ public class SavingsSchedularInterestPoster {
             // tax details go first: batchUpdateJournalEntries assigns the fetched ids to the new
             // transactions, and the tax details insert below still needs to recognise them as new (id null)
             batchInsertTaxDetails(successfulAccounts, savingsAccountTransactionMap);
-            batchUpdateJournalEntries(successfulAccounts, savingsAccountTransactionMap);
         }
+        batchUpdateJournalEntries(successfulAccounts, savingsAccountTransactionMap);
     }
 
     private void batchInsertTaxDetails(final List<SavingsAccountData> savingsAccountDataList,
