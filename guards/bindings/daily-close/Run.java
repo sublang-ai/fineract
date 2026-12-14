@@ -54,6 +54,7 @@ public class Run {
     static final ThreadLocal<ResourcelessJobRepository> metadata =
         ThreadLocal.withInitial(ResourcelessJobRepository::new);
     static LocalDate date;
+    static DataSourceTransactionManager txm;
     static boolean fails, skip;
 
     static void await(CountDownLatch gate) {
@@ -125,7 +126,7 @@ public class Run {
         try (var ctx = new AnnotationConfigApplicationContext()) {
             var beans = ctx.getBeanFactory();
             beans.registerScope("step", new StepScope());
-            var tx = new Gate();
+            var tx = new Gate(); txm = tx;
             beans.registerSingleton("transactions", tx);
             beans.registerSingleton("template", new TransactionTemplate(tx));
             beans.registerSingleton("properties", new PropertyService());
@@ -216,7 +217,11 @@ class WorkingCapitalLoanRepository implements CrudRepository<WorkingCapitalLoan,
 class LoanNotFoundException extends RuntimeException { LoanNotFoundException(Long id) { super("Loan " + id); } }
 class LockedReadException extends RuntimeException { LockedReadException(Long id, Throwable t) { super(t); } }
 class COBBusinessStepService {
+    // Stands in for @Transactional (REQUIRED) on COBBusinessStepServiceImpl.run: a failure marks the chunk transaction rollback-only.
     <I extends AbstractPersistableCustom<Long>> I run(SortedMap<Long,String> steps, I loan) {
+        return new TransactionTemplate(Run.txm).execute(s -> run0(steps, loan));
+    }
+    <I extends AbstractPersistableCustom<Long>> I run0(SortedMap<Long,String> steps, I loan) {
         for (String step : steps.values()) {
             if (Run.fails && loan.getId() == 2L && step.equals("daily")) throw new BusinessStepException("Loan 2 failed");
             Run.db.update("insert into work values(?,?,?)", loan.getId(), ThreadLocalContextUtil.getBusinessDate(), step);

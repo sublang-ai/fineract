@@ -1,5 +1,15 @@
 # Scheduled working-capital close
 
+> **Replay note (`guard-history/FINERACT-2995`).**
+> The text below is `develop`'s review note, unchanged. On this branch, up to the stage that merges `85a3b134df`, it differs as follows.
+>
+> * The structure is processor-based. There is no `AbstractCOBItemWriter` or `RemainingDataFilter`: `AbstractItemProcessor` runs the business steps in the chunk transaction, and a `RepositoryItemWriter` saves the chunk and deletes the locks. The step retries a failed process up to the default limit of 5; there is no writer scan.
+> * The binding copies eleven production Java files (see `files` in `binding.yaml`), not ten.
+> * The stubbed `COBBusinessStepService.run` runs in a REQUIRED transaction, standing in for `@Transactional` on `COBBusinessStepServiceImpl.run`. `WorkingCapitalLoanCOBWorkerItemListener` is a no-op stub, so the real listener's error write on a failed process is not exercised.
+> * Before the fix no fault is kept. After it one fault is kept, `shared-reader`, the reverse of `85a3b134df`. The other six `develop` faults patch the later writer structure, so "work omitted", "stale progress" and "stranded lock" have no kept fault.
+> * `CloseRecoveryTest` fails at both stages. Before the fix the paused partition's loans are never read. After it, loan 2's failure marks the chunk transaction rollback-only and loans 1 and 3 roll back with it and stay locked while the step reports completion (FINERACT-3004, fixed later by `da0714fe5e`).
+> * No `checked.json` is committed, so every run is a full run.
+
 ## daily-close-2
 
 One `closeDay` drives a fresh pair of scheduled worker partitions through the shared Spring step bean.
