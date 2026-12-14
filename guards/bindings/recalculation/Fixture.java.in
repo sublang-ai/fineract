@@ -187,6 +187,7 @@ class Fixture {
         PeriodFrequencyType getRepaymentPeriodFrequencyType(){return PeriodFrequencyType.MONTHS;}
         PeriodFrequencyType getLoanTermPeriodFrequencyType(){return PeriodFrequencyType.MONTHS;}
         void updateLoanEndDate(LocalDate d){}
+        void setNewScheduledDueDateStart(LocalDate d){}
         Object getRestCalendarInstance(){return null;}
         Calendar getLoanCalendar(){return null;}
         CalendarHistoryDataWrapper getCalendarHistoryDataWrapper(){throw outside();}
@@ -223,6 +224,7 @@ class Fixture {
         void setCurrentPeriodFixedPrincipalAmount(BigDecimal amount){throw outside();}
         void updateAnnualNominalInterestRate(Object... args){throw outside();}
         void setTotalPrincipalAccounted(Object... args){throw outside();}
+        void setTotalPrincipalAccountedForInterestCalculation(Object... args){throw outside();}
         void updateExcludePeriodsForCalculation(Object... args){throw outside();}
         void updateNumberOfRepayments(Object... args){throw outside();}
         void updateAccountedTillPeriod(Object... args){throw outside();}
@@ -427,12 +429,15 @@ class Fixture {
         Money getTotalOutstandingInterestPaymentDueToGrace(){return ZERO;}
         void setTotalOutstandingInterestPaymentDueToGrace(Money m){}
     }
-    static class ScheduleDateException extends RuntimeException {ScheduleDateException(Object... args){throw outside();}}
+    // The generator's own refusal, as in production: no schedule is returned.
+    static class ScheduleDateException extends RuntimeException {ScheduleDateException(String message, LocalDate date){super(message + ": " + date);}}
     static class MultiDisbursementEmiAmountException extends RuntimeException {MultiDisbursementEmiAmountException(Object... args){throw outside();}}
     static class PaymentPeriodsInOneYearCalculator {
         double calculatePortionOfRepaymentPeriodInterestChargingGrace(Object... args){return 0;}
     }
-    record PrincipalInterest(Money principal, Money interest,Money interestPaymentDueToGrace){}
+    record PrincipalInterest(Money principal, Money interest,Money interestPaymentDueToGrace){
+        Money getRescheduleInterestPortion(){return null;}
+    }
     PrincipalInterest calculatePrincipalInterestComponentsForPeriod(Object... args){
         return new PrincipalInterest(new Money(100),new Money(1),ZERO);
     }
