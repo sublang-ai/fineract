@@ -123,3 +123,6 @@ date, amount, reversal and the manual marker. `Build.java` fails if the
 mapper has no single such call or no single `tr.is_manual` alias. The SQL
 filter, paging, other columns, charges and the persistence of a posting's
 marker by the job's writer are assumed, not checked.
+The driver always calls the engine with `isSavingsInterestPostingAtCurrentPeriodEnd`
+set, so only period-end dating runs; Fineract's default configuration, where
+manual postings are dated the day after their period, is not exercised.

@@ -15,7 +15,7 @@
 # specific language governing permissions and limitations
 # under the License.
 
-Reverse FINERACT-2957: the batch reader drops the manual marker and period-end manual dates are not shifted.
+Reverse the reader half of FINERACT-2957: the batch reader and its factory drop the manual marker.
 
 diff --git a/fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountTransactionData.java b/fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountTransactionData.java
 index bf569039ff..772823c250 100644
@@ -99,18 +99,3 @@ index e731f9e51d..b64ccdd6ce 100644
                      savingsAccountTransactionData.setOverdraftAmount(overdraftAmount);
  
                      transMap.put("id", transactionId);
-diff --git a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
-index 4f25d067c3..09a72d831d 100644
---- a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
-+++ b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
-@@ -284,10 +284,6 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
-                 .fromInt(savingsAccountData.getInterestCalculationDaysInYearTypeId());
- 
-         List<LocalDate> postedAsOnDates = getManualPostingDates(savingsAccountData);
--        if (isSavingsInterestPostingAtCurrentPeriodEnd) {
--            // With this configuration manual postings are dated on their period end, not on the day after it
--            postedAsOnDates.replaceAll(postedAsOnDate -> postedAsOnDate.plusDays(1));
--        }
-         if (postInterestOnDate != null) {
-             postedAsOnDates.add(postInterestOnDate);
-         }
