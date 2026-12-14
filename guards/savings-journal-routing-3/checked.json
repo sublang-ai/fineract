@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "model": {
+    "proofs": "3d9a552",
+    "sha256": "bfc1761032846ce03e5d56ff783115425375a057cf1d40cd93287cbca8cd8f40",
+    "spex": "8.0.0-beta.2",
+    "tlc": "2.19"
+  }
+}

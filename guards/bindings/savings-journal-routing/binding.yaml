@@ -1,0 +1,189 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# The journal entries a savings product's accounting books for one movement
+# on one of its savings accounts, through the accounting bridge
+# JournalEntryWritePlatformServiceImpl.createJournalEntriesForSavings: the
+# helper's AccountingProcessorHelperImpl.populateSavingsDtoFromMap, the
+# processor factory, the cash and accrual processors for savings and the GL
+# account lookup and entry creation of AccountingProcessorHelperImpl
+# (review.md). The scheduled writer also books overdraft interest at its
+# JDBC insert. Each effect covers one movement. The product has no
+# payment-type mapping and the office no accounting closure.
+format: 1
+events:
+  # Interest the account earned is posted to it, as a transaction of type
+  # interest posting: money moves to the saver.
+  postInterest:
+    params:
+      # The savings product books with accrual accounting (accrual periodic);
+      # false: it books with cash accounting.
+      accrual: bool
+      # The amount of the transaction, in whole currency units.
+      amount: 1..7
+      # The overdrawn part of the amount, as the transaction records it in
+      # its overdraft amount (overdraftAmount): for this credit, the part of the
+      # amount that pays down an overdraft the account had before it.
+      overdrawn: 0..7
+    effect:
+      # What the transaction's journal entries debit to the product's
+      # overdraft portfolio control GL account, less what they credit to
+      # it: a debit counts positive, a credit negative.
+      overdraftControl: -7..7
+      # The same for the product's savings control GL account.
+      savingsControl: -7..7
+      # Which GL account the entries book besides those two: 0 none;
+      # 1 the product's savings reference; 2 the account mapped to the
+      # liability transfer activity; 3 the product's interest on savings;
+      # 4 the product's interest payable; 5 the product's income from
+      # interest; 6 one other GL account; 7 two or more GL accounts.
+      contra: 0..7
+      # What the entries debit, less what they credit, to every GL account
+      # other than overdraft portfolio control and savings control taken
+      # together: a debit counts positive, a credit negative.
+      contraAmount: -7..7
+  # The account is charged overdraft interest, as a transaction of type
+  # overdraft interest: money moves from the saver.
+  chargeOverdraftInterest:
+    params:
+      # The savings product books with accrual accounting; false: cash.
+      accrual: bool
+      # True when the charge settles interest already recognized in full
+      # on an accrual product. False for direct recognition, including cash.
+      settlement: bool
+      # The amount of the transaction, in whole currency units.
+      amount: 1..7
+      # The overdrawn part of the amount, as the transaction records it in
+      # its overdraft amount (overdraftAmount): for this debit, the part of the
+      # amount that takes or keeps the balance below zero.
+      overdrawn: 0..7
+    effect:
+      # As for postInterest: net debit to overdraft portfolio control.
+      overdraftControl: -7..7
+      # As for postInterest: net debit to savings control.
+      savingsControl: -7..7
+      # As for postInterest, with 8 for the product's interest receivable.
+      contra: 0..8
+      # As for postInterest: net debit to every other GL account together.
+      contraAmount: -7..7
+  # Money is paid into the account, as a transaction of type deposit.
+  deposit:
+    params:
+      # The savings product books with accrual accounting; false: cash.
+      accrual: bool
+      # The deposit is the receiving side of an account transfer between
+      # two savings accounts; false: an ordinary deposit.
+      transfer: bool
+      # The amount of the transaction, in whole currency units.
+      amount: 1..7
+      # The overdrawn part of the amount, as the transaction records it in
+      # its overdraft amount (overdraftAmount): for this credit, the part of the
+      # amount that pays down an overdraft the account had before it.
+      overdrawn: 0..7
+    effect:
+      # As for postInterest: net debit to overdraft portfolio control.
+      overdraftControl: -7..7
+      # As for postInterest: net debit to savings control.
+      savingsControl: -7..7
+      # As for postInterest: which other GL account the entries book.
+      contra: 0..7
+      # As for postInterest: net debit to every other GL account together.
+      contraAmount: -7..7
+  # Money is paid out of the account, as a transaction of type withdrawal.
+  withdraw:
+    params:
+      # The savings product books with accrual accounting; false: cash.
+      accrual: bool
+      # The withdrawal is the paying side of an account transfer between
+      # two savings accounts; false: an ordinary withdrawal.
+      transfer: bool
+      # The amount of the transaction, in whole currency units.
+      amount: 1..7
+      # The overdrawn part of the amount, as the transaction records it in
+      # its overdraft amount (overdraftAmount): for this debit, the part of the
+      # amount that takes or keeps the balance below zero.
+      overdrawn: 0..7
+    effect:
+      # As for postInterest: net debit to overdraft portfolio control.
+      overdraftControl: -7..7
+      # As for postInterest: net debit to savings control.
+      savingsControl: -7..7
+      # As for postInterest: which other GL account the entries book.
+      contra: 0..7
+      # As for postInterest: net debit to every other GL account together.
+      contraAmount: -7..7
+files:
+  - guard-tests/spex/ProbeRecords.java
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountWritePlatformServiceJpaRepositoryImpl.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+  - lombok.config
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccrualBasedAccountingProcessorForSavings.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/CashBasedAccountingProcessorForSavings.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccountingProcessorForSavingsFactory.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccountingProcessorHelperImpl.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/JournalEntryWritePlatformServiceImpl.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccountingProcessorForSavings.java
+  - fineract-accounting/src/main/java/org/apache/fineract/accounting/journalentry/service/AccountingProcessorHelper.java
+  - fineract-accounting/src/main/java/org/apache/fineract/accounting/journalentry/data/SavingsTransactionDTO.java
+  - fineract-accounting/src/main/java/org/apache/fineract/accounting/journalentry/data/SavingsDTO.java
+  - fineract-accounting/src/main/java/org/apache/fineract/accounting/journalentry/data/ChargePaymentDTO.java
+  - fineract-accounting/src/main/java/org/apache/fineract/accounting/journalentry/data/TaxPaymentDTO.java
+  - fineract-core/src/main/java/org/apache/fineract/accounting/common/SavingsInterestPostingLegs.java
+  - fineract-core/src/main/java/org/apache/fineract/accounting/common/AccountingConstants.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/service/MathUtil.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/PortfolioProductType.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/TransactionEntryType.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/account/PortfolioAccountType.java
+  - fineract-core/src/main/java/org/apache/fineract/accounting/journalentry/domain/JournalEntryType.java
+  - fineract-core/src/main/java/org/apache/fineract/accounting/glaccount/domain/GLAccountType.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/SavingsAccountTransactionType.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountTransactionEnumData.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsEnumerations.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountTransaction.java
+# The code the rule depends on: the accounting bridge, the processor factory,
+# the cash and accrual processors for savings, the shared interest posting
+# legs, the helper that builds the transaction data and looks up and books
+# the GL accounts, the mapping types, the transaction data the processors
+# read, and the scheduled job's GL selector and JDBC writer (review.md).
+code:
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountWritePlatformServiceJpaRepositoryImpl.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccrualBasedAccountingProcessorForSavings.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/CashBasedAccountingProcessorForSavings.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccountingProcessorForSavingsFactory.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccountingProcessorHelperImpl.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/JournalEntryWritePlatformServiceImpl.java
+  - fineract-core/src/main/java/org/apache/fineract/accounting/common/SavingsInterestPostingLegs.java
+  - fineract-core/src/main/java/org/apache/fineract/accounting/common/AccountingConstants.java
+  - fineract-accounting/src/main/java/org/apache/fineract/accounting/journalentry/data/SavingsTransactionDTO.java
+  - fineract-accounting/src/main/java/org/apache/fineract/accounting/journalentry/data/SavingsDTO.java
+commands:
+  # Parses the copy's sources with the JDK's compiler, cuts out the methods the
+  # guard reaches and compiles them with the stand-ins under harness/stubs into
+  # build/spex-guard-savings-journal-routing (harness/Build.java, review.md).
+  - [java, guards/bindings/savings-journal-routing/harness/Build.java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  - guards/bindings/savings-journal-routing/harness/ScheduledChargeTest.java
+  - guards/bindings/savings-journal-routing/harness/Driver.java
+  - guards/bindings/savings-journal-routing/harness/stubs/org/springframework/jdbc/core/JdbcTemplate.java
+  - guards/bindings/savings-journal-routing/harness/stubs/org/apache/fineract/accounting/glaccount/domain/GLAccount.java
+  - guards/bindings/savings-journal-routing/harness/stubs/org/apache/fineract/accounting/journalentry/domain/JournalEntry.java
+  - guards/bindings/savings-journal-routing/harness/stubs/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
+  - guards/bindings/savings-journal-routing/harness/stubs/org/apache/fineract/portfolio/savings/data/SavingsAccountTransactionData.java
+tests: [java, -cp, "build/spex-guard-savings-journal-routing/classes:build/spex-guard-savings-journal-routing/*", ScheduledChargeTest]
