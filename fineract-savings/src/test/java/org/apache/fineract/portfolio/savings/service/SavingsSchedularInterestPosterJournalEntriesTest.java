@@ -29,6 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -42,10 +43,13 @@ import org.apache.fineract.infrastructure.jobs.exception.JobExecutionException;
 import org.apache.fineract.infrastructure.security.service.PlatformSecurityContext;
 import org.apache.fineract.organisation.monetary.data.CurrencyData;
 import org.apache.fineract.organisation.monetary.domain.MonetaryCurrency;
+import org.apache.fineract.organisation.monetary.domain.Money;
+import org.apache.fineract.organisation.monetary.domain.MoneyHelper;
 import org.apache.fineract.portfolio.savings.SavingsAccountTransactionType;
 import org.apache.fineract.portfolio.savings.data.SavingsAccountData;
 import org.apache.fineract.portfolio.savings.data.SavingsAccountSummaryData;
 import org.apache.fineract.portfolio.savings.data.SavingsAccountTransactionData;
+import org.apache.fineract.portfolio.savings.domain.SavingsHelper;
 import org.apache.fineract.useradministration.domain.AppUser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,14 +64,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 class SavingsSchedularInterestPosterJournalEntriesTest {
 
+    private static final String TENANT = "scheduled-journal";
     private static final Long SAVINGS_ACCOUNT_ID = 1L;
     private static final Long TRANSACTION_ID = 7L;
     private static final Long INTEREST_ON_SAVINGS_GL_ACCOUNT_ID = 101L;
     private static final Long SAVINGS_CONTROL_GL_ACCOUNT_ID = 102L;
     private static final Long INTEREST_PAYABLE_GL_ACCOUNT_ID = 103L;
+    private static final Long INTEREST_RECEIVABLE_GL_ACCOUNT_ID = 104L;
     private static final Long INCOME_FROM_INTEREST_GL_ACCOUNT_ID = 105L;
     private static final Long OVERDRAFT_PORTFOLIO_GL_ACCOUNT_ID = 106L;
-    private static final CurrencyData CURRENCY = new MonetaryCurrency("USD", 2, null).toData();
+    private static final CurrencyData CURRENCY = new MonetaryCurrency("USD", 4, null).toData();
     private static final LocalDate POSTING_DATE = LocalDate.of(2026, 9, 30);
     private static final boolean CASH_BASED = true;
     private static final boolean ACCRUAL = false;
@@ -81,7 +87,8 @@ class SavingsSchedularInterestPosterJournalEntriesTest {
 
     @BeforeEach
     void setUp() {
-        ThreadLocalContextUtil.setTenant(new FineractPlatformTenant(1L, "default", "Default", "Asia/Kolkata", null));
+        ThreadLocalContextUtil.setTenant(new FineractPlatformTenant(1L, TENANT, "Default", "Asia/Kolkata", null));
+        MoneyHelper.initializeTenantRoundingMode(TENANT, RoundingMode.HALF_EVEN.ordinal());
         ThreadLocalContextUtil.setActionContext(ActionContext.DEFAULT);
         ThreadLocalContextUtil.setBusinessDates(new HashMap<>(Map.of(BusinessDateType.BUSINESS_DATE, POSTING_DATE.plusDays(1))));
 
@@ -102,6 +109,7 @@ class SavingsSchedularInterestPosterJournalEntriesTest {
 
     @AfterEach
     void tearDown() {
+        MoneyHelper.clearCacheForTenant(TENANT);
         ThreadLocalContextUtil.reset();
     }
 
@@ -143,11 +151,25 @@ class SavingsSchedularInterestPosterJournalEntriesTest {
     }
 
     @Test
-    void overdraftInterestIsNotSplit() throws Exception {
-        final SavingsAccountTransactionData overdraftInterest = transaction(SavingsAccountTransactionType.OVERDRAFT_INTEREST, "5", "5",
-                OVERDRAFT_PORTFOLIO_GL_ACCOUNT_ID, INCOME_FROM_INTEREST_GL_ACCOUNT_ID);
+    void overdraftInterestEntirelyInOverdraftDebitsOnlyOverdraftPortfolio() throws Exception {
+        assertThat(journalEntriesForCharge("-1", "5", CASH_BASED)).containsExactly("CREDIT 105 5", "DEBIT 106 5");
+    }
 
-        assertThat(journalEntriesWrittenFor(overdraftInterest, CASH_BASED)).containsExactly("CREDIT 105 5", "DEBIT 106 5");
+    @Test
+    void overdraftInterestThatCrossesZeroDebitsOnlyTheShortfallToOverdraftPortfolio() throws Exception {
+        assertThat(journalEntriesForCharge("4", "9.863", CASH_BASED)).containsExactlyInAnyOrder("CREDIT 105 5.863", "DEBIT 106 5.863",
+                "CREDIT 105 4", "DEBIT 102 4");
+    }
+
+    @Test
+    void overdraftInterestThatUsesTheExactBalanceDebitsOnlySavingsControl() throws Exception {
+        assertThat(journalEntriesForCharge("7", "7", CASH_BASED)).containsExactly("CREDIT 105 7", "DEBIT 102 7");
+    }
+
+    @Test
+    void settlingAccruedOverdraftInterestSplitsTheDebitsAndCreditsReceivableForBothParts() throws Exception {
+        assertThat(journalEntriesForCharge("2", "7", ACCRUAL)).containsExactlyInAnyOrder("CREDIT 104 5", "DEBIT 106 5", "CREDIT 104 2",
+                "DEBIT 102 2");
     }
 
     @Test
@@ -164,9 +186,25 @@ class SavingsSchedularInterestPosterJournalEntriesTest {
         verify(jdbcTemplate, never()).batchUpdate(startsWith("INSERT INTO acc_gl_journal_entry"), anyList());
     }
 
+    private List<String> journalEntriesForCharge(final String openingBalance, final String amount, final boolean cashBasedAccounting)
+            throws Exception {
+        // These charges all close at or below zero, where the provider selects a single overdraft debit account.
+        // The writer needs the portion computed from the balance to distinguish a split or a fully funded charge.
+        final Long credit = cashBasedAccounting ? INCOME_FROM_INTEREST_GL_ACCOUNT_ID : INTEREST_RECEIVABLE_GL_ACCOUNT_ID;
+        final SavingsAccountTransactionData charge = transaction(SavingsAccountTransactionType.OVERDRAFT_INTEREST, amount, null,
+                OVERDRAFT_PORTFOLIO_GL_ACCOUNT_ID, credit);
+        final SavingsAccountData account = accountWith(charge, cashBasedAccounting);
+        final SavingsAccountInterestPostingServiceImpl service = new SavingsAccountInterestPostingServiceImpl(mock(SavingsHelper.class));
+        service.recalculateDailyBalances(Money.of(CURRENCY, new BigDecimal(openingBalance)), POSTING_DATE, false, account);
+        return journalEntriesWrittenFor(account);
+    }
+
     private List<String> journalEntriesWrittenFor(final SavingsAccountTransactionData transaction, final boolean cashBasedAccounting)
             throws Exception {
-        final SavingsAccountData account = accountWith(transaction, cashBasedAccounting);
+        return journalEntriesWrittenFor(accountWith(transaction, cashBasedAccounting));
+    }
+
+    private List<String> journalEntriesWrittenFor(final SavingsAccountData account) throws Exception {
         when(savingsAccountWritePlatformService.postInterest(account, false, null, false)).thenReturn(account);
         poster.setSavingAccounts(List.of(account));
 
