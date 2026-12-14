@@ -9,7 +9,7 @@ npx @sublang/spex@8.0.0-beta.2 lint
 npx @sublang/spex@8.0.0-beta.2 verify maker-checker-2
 ```
 
-Compare the [rule and cases](../specs/packages/maker-checker.md) with the [steps](maker-checker-2/guard.yaml) and [Java observations](bindings/maker-checker-approval/review.md). The proof covers the model. The Java checks cover the exercised scenarios. See [which rules passed and what they cover](../docs/guard-selection/implementations.md).
+Compare the [rule and cases](../specs/packages/maker-checker.md) with the [steps](maker-checker-2/guard.yaml) and [Java observations](bindings/maker-checker-approval/review.md). The proof covers the model. The Java checks cover the exercised scenarios. See [which rules passed and what they cover](../docs/guard-selection/implementations.md). For a real defect caught during drafting, see [the repayment example](../docs/guard-selection/implementations.md#what-the-repayment-guard-caught).
 
 ## Add one
 

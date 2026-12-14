@@ -40,3 +40,4 @@ meta.md       The spec of specs
 | [savings-journal](packages/savings-journal.md) | Cash accounting for savings payouts and interest |
 | [interest](packages/interest.md) | Monthly savings interest |
 | [transfer-undo](packages/transfer-undo.md) | Transfer undo |
+| [loan-repayment-links](packages/loan-repayment-links.md) | Repayment links to installments |

@@ -1,0 +1,81 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+Restore RBI mapping as it was before FINERACT-2993 (c4ac96e904).
+The principal pass copies the last fee into a new link. For a payment
+of 3 this repeats the first fee on the second installment. Use the
+historical advance handler too. With the new additive handler the
+spurious fee and the real one sum to 2 on a payment of 4, outside
+the fixture's one-fee domain. The separate principal-replaced-by-fee
+fault isolates the advance overwrite without the earlier fee leak.
+
+diff --git a/fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/impl/RBILoanRepaymentScheduleTransactionProcessor.java b/fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/impl/RBILoanRepaymentScheduleTransactionProcessor.java
+--- a/fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/impl/RBILoanRepaymentScheduleTransactionProcessor.java
++++ b/fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/impl/RBILoanRepaymentScheduleTransactionProcessor.java
+@@ -145,10 +145,21 @@
+                     final Money principalPortion = installment.payPrincipalComponent(transactionDate, transactionAmountRemaining);
+                     transactionAmountRemaining = transactionAmountRemaining.minus(principalPortion);
+ 
+-                    final Money zero = Money.zero(currency);
+-                    loanTransaction.updateComponents(principalPortion, zero, zero, zero);
+-                    if (principalPortion.isGreaterThanZero()) {
+-                        addToMapping(transactionMappings, loanTransaction, installment, principalPortion, zero, zero, zero);
++                    final Money interestPortion = Money.zero(currency);
++                    loanTransaction.updateComponents(principalPortion, interestPortion, Money.zero(currency), Money.zero(currency));
++                    boolean isMappingUpdated = false;
++                    for (LoanTransactionToRepaymentScheduleMapping repaymentScheduleMapping : transactionMappings) {
++                        if (repaymentScheduleMapping.getLoanRepaymentScheduleInstallment().getDueDate().equals(installment.getDueDate())) {
++                            repaymentScheduleMapping.updateComponents(principalPortion, principalPortion.zero(), principalPortion.zero(),
++                                    principalPortion.zero());
++                            isMappingUpdated = true;
++                            break;
++                        }
++                    }
++                    if (!isMappingUpdated && principalPortion.plus(interestPortion).plus(feeChargesPortion).plus(penaltyChargesPortion)
++                            .isGreaterThanZero()) {
++                        transactionMappings.add(LoanTransactionToRepaymentScheduleMapping.createFrom(loanTransaction, installment,
++                                principalPortion, interestPortion, feeChargesPortion, penaltyChargesPortion));
+                     }
+                 }
+             }
+@@ -223,24 +234,10 @@
+ 
+         loanTransaction.updateComponents(principalPortion, interestPortion, feeChargesPortion, penaltyChargesPortion);
+         if (principalPortion.plus(interestPortion).plus(feeChargesPortion).plus(penaltyChargesPortion).isGreaterThanZero()) {
+-            addToMapping(transactionMappings, loanTransaction, currentInstallment, principalPortion, interestPortion, feeChargesPortion,
+-                    penaltyChargesPortion);
++            transactionMappings.add(LoanTransactionToRepaymentScheduleMapping.createFrom(loanTransaction, currentInstallment,
++                    principalPortion, interestPortion, feeChargesPortion, penaltyChargesPortion));
+         }
+         return transactionAmountRemaining;
+-    }
+-
+-    private void addToMapping(final List<LoanTransactionToRepaymentScheduleMapping> transactionMappings,
+-            final LoanTransaction loanTransaction, final LoanRepaymentScheduleInstallment installment, final Money principal,
+-            final Money interest, final Money fee, final Money penalty) {
+-        // The late payment can cover a future installment's principal before the advance payment covers its charges.
+-        for (final LoanTransactionToRepaymentScheduleMapping mapping : transactionMappings) {
+-            if (mapping.getLoanRepaymentScheduleInstallment() == installment) {
+-                mapping.updateComponents(principal, interest, fee, penalty);
+-                return;
+-            }
+-        }
+-        transactionMappings
+-                .add(LoanTransactionToRepaymentScheduleMapping.createFrom(loanTransaction, installment, principal, interest, fee, penalty));
+     }
+ 
+     @Override
