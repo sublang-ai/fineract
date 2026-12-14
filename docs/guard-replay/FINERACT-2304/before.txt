@@ -1,0 +1,62 @@
+Protect critical behavior on every change
+
+command-retries-2 — checks the rule command-retries-1:
+  While a standalone legacy synchronous command has committed a business write, when another attempt
+  starts for the same tenant, action, entity and idempotency key, Fineract shall neither invoke its
+  handler nor commit another business write, even on an internal retry after a lost commit
+  acknowledgement. This protection ends only when cleanup commits deletion of the processed record
+  at or after the configured number of days from its original UTC creation time.
+  Approval: approved
+  Check record: written, commit guards/command-retries-2/checked.json
+  Cases, without the code: each of 2 translations allows the 4 permitted cases and forbids the 3 forbidden cases
+  Translations against each other: 2 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 32 states, 272 steps; the rule applied at 104 steps
+    TLC's own estimate of the chance it missed a state: 4.0E-15
+  Proofs: accepted — the proof system 3d9a552 proved, for any values, that each model keeps the rule and b agrees with a
+  On the code: 272 steps tested, each after a shortest sequence from a fresh start: 118 gave the model's effect, 0 an effect the rule forbids, 8 another effect, 146 not reached
+    3 of 4 permitted cases went as their steps state
+    the project's tests ran with the probes on: 2 sequences of records, each whole
+    858 records in 281 sequences: 446 matched, 0 gave an effect the rule forbids, 157 not the model's, 255 not judged; the rule applied at 81; they reached 118 of the model's 272 steps
+    Code differs from the model — found at step 1 of this sequence
+      1. submit target=original failure=2
+         the model gives invoked=true wrote=false receipt=false
+         the code gave   invoked=true wrote=true receipt=false
+         not forbidden by the rule
+    Case failed — case "rolled back save", step 1, field wrote: stated false, observed true
+  Result: Code differs from the model
+    the tests ended with status 1: Suppressed: java.lang.AssertionError: Expected Effect[invoked=true, wrote=false, receipt=false], saw Effect[invoked=true, wrote=true, receipt=false]
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision e77f783609 with changes, copied files sha256 5b53e55502e3
+    limits: 300 seconds for each run of a tool and each command
+  Kept fault premature-purge: caught at step 6 of the permitted case "retention boundary"
+    1. submit target=original failure=0 -> invoked=true wrote=true receipt=true
+    2. elapse
+    3. submit target=original failure=0 -> invoked=false wrote=false receipt=true
+    4. submit target=other failure=0 -> invoked=true wrote=true receipt=true
+    5. purge
+    6. submit target=other failure=0
+       the model gives invoked=false wrote=false receipt=true
+       the code gave   invoked=true wrote=true receipt=true
+       forbidden by the rule
+  Kept fault retry-skips-status: caught at step 2 of the permitted case "lost acknowledgement"
+    1. submit target=original failure=1 -> invoked=true wrote=true receipt=true
+    2. retry
+       the model gives invoked=false wrote=false receipt=true
+       the code gave   invoked=true wrote=true receipt=true
+       forbidden by the rule
+  Forbidden case "internal replay": reproduced by kept fault retry-skips-status
+    retry-skips-status: the module, the forbidden case "internal replay"
+  Forbidden case "external replay": reproduced by no kept fault
+  Forbidden case "premature reuse": reproduced by kept fault premature-purge
+    premature-purge: the module, the forbidden case "premature reuse"
+  Does not pass — the result is Code differs from the model; forbidden case "external replay" reproduced by no kept fault
+
+0 of 1 guards pass.

@@ -1,0 +1,95 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+format: 1
+binding: command-retries
+limits: { seconds: 300 }
+cases:
+  - case: lost acknowledgement
+    steps:
+      - event: submit
+        params: { target: original, failure: 1 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: retry
+        effect: { invoked: false, wrote: false, receipt: true }
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: false, wrote: false, receipt: true }
+  - case: rolled back save
+    steps:
+      - event: submit
+        params: { target: original, failure: 2 }
+        effect: { invoked: true, wrote: false, receipt: false }
+      - event: retry
+        effect: { invoked: true, wrote: true, receipt: true }
+  - case: independent scope
+    steps:
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: submit
+        params: { target: other, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: false, wrote: false, receipt: true }
+  - case: retention boundary
+    steps:
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: elapse
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: false, wrote: false, receipt: true }
+      - event: submit
+        params: { target: other, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: purge
+      - event: submit
+        params: { target: other, failure: 0 }
+        effect: { invoked: false, wrote: false, receipt: true }
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: false, wrote: false, receipt: true }
+  - case: internal replay
+    steps:
+      - event: submit
+        params: { target: original, failure: 1 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: retry
+        effect: { invoked: true, wrote: true, receipt: true }
+  - case: external replay
+    steps:
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+  - case: premature reuse
+    steps:
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: purge
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
