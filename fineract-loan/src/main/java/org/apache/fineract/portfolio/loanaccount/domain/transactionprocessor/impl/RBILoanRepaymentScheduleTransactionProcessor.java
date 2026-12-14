@@ -158,20 +158,10 @@ public class RBILoanRepaymentScheduleTransactionProcessor extends AbstractLoanRe
                     final Money principalPortion = installment.payPrincipalComponent(transactionDate, transactionAmountRemaining);
                     transactionAmountRemaining = transactionAmountRemaining.minus(principalPortion);
 
-                    final Money interestPortion = Money.zero(currency);
-                    loanTransaction.updateComponents(principalPortion, interestPortion, Money.zero(currency), Money.zero(currency));
-                    boolean isMappingUpdated = false;
-                    for (LoanTransactionToRepaymentScheduleMapping repaymentScheduleMapping : transactionMappings) {
-                        if (repaymentScheduleMapping.getLoanRepaymentScheduleInstallment().getDueDate().equals(installment.getDueDate())) {
-                            repaymentScheduleMapping.updateComponents(principalPortion, principalPortion.zero(), principalPortion.zero(),
-                                    principalPortion.zero());
-                            isMappingUpdated = true;
-                            break;
-                        }
-                    }
-                    if (!isMappingUpdated && principalPortion.isGreaterThanZero()) {
-                        transactionMappings.add(LoanTransactionToRepaymentScheduleMapping.createFrom(loanTransaction, installment,
-                                principalPortion, interestPortion, Money.zero(currency), Money.zero(currency)));
+                    final Money zero = Money.zero(currency);
+                    loanTransaction.updateComponents(principalPortion, zero, zero, zero);
+                    if (principalPortion.isGreaterThanZero()) {
+                        addToMapping(transactionMappings, loanTransaction, installment, principalPortion, zero, zero, zero);
                     }
                 }
             }
@@ -246,10 +236,24 @@ public class RBILoanRepaymentScheduleTransactionProcessor extends AbstractLoanRe
 
         loanTransaction.updateComponents(principalPortion, interestPortion, feeChargesPortion, penaltyChargesPortion);
         if (principalPortion.plus(interestPortion).plus(feeChargesPortion).plus(penaltyChargesPortion).isGreaterThanZero()) {
-            transactionMappings.add(LoanTransactionToRepaymentScheduleMapping.createFrom(loanTransaction, currentInstallment,
-                    principalPortion, interestPortion, feeChargesPortion, penaltyChargesPortion));
+            addToMapping(transactionMappings, loanTransaction, currentInstallment, principalPortion, interestPortion, feeChargesPortion,
+                    penaltyChargesPortion);
         }
         return transactionAmountRemaining;
+    }
+
+    private void addToMapping(final List<LoanTransactionToRepaymentScheduleMapping> transactionMappings,
+            final LoanTransaction loanTransaction, final LoanRepaymentScheduleInstallment installment, final Money principal,
+            final Money interest, final Money fee, final Money penalty) {
+        // The late payment can cover a future installment's principal before the advance payment covers its charges.
+        for (final LoanTransactionToRepaymentScheduleMapping mapping : transactionMappings) {
+            if (mapping.getLoanRepaymentScheduleInstallment() == installment) {
+                mapping.updateComponents(principal, interest, fee, penalty);
+                return;
+            }
+        }
+        transactionMappings
+                .add(LoanTransactionToRepaymentScheduleMapping.createFrom(loanTransaction, installment, principal, interest, fee, penalty));
     }
 
     @Override
