@@ -1,0 +1,47 @@
+Protect critical behavior on every change
+
+daily-close-2 — checks the rule daily-close-1:
+  When all partitions of a scheduled working-capital loan close report successful completion,
+  Fineract shall have committed the configured work for the scheduled date, recorded that date as
+  last closed and released the processing lock for every assigned eligible healthy loan (one whose
+  load, configured work and flush succeed in isolation), including those sharing a chunk with a
+  skipped loan.
+  Approval: approved
+  Check record: written, commit guards/daily-close-2/checked.json
+  Cases, without the code: each of 3 translations allows the 3 permitted cases and forbids the 5 forbidden cases
+  Translations against each other: 3 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 1 state, 16 steps; the rule applied at 16 steps
+    TLC's own estimate of the chance it missed a state: 1.5E-17
+  Proofs: accepted — the proof system 3d9a552 proved, for any values, that each model keeps the rule and b and c agree with a
+  On the code: 16 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 3 permitted cases went as their steps state
+    the project's tests ran with the probes on: 2 sequences of records, each whole
+    26 records in 26 sequences: 26 matched, 0 not judged; the rule applied at 26; they reached 16 of the model's 16 steps; 1 matched beyond the declared values
+  Result: Inconclusive
+    the tests ended with status 1: Exception in thread "main" java.lang.AssertionError: Worker exit codes for October and leap day were 1 and 1
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision c9db1aacfa, copied files sha256 895a151c711b
+    limits: 180 seconds for each run of a tool and each command
+  Kept fault shared-reader: caught at step 1 of the permitted case "both queues drained"
+    1. closeDay day=2026-10-06 fails=false skip=true reverse=false
+       the model gives completed=true worked=true advanced=true unlocked=true
+       the code gave   completed=true worked=false advanced=false unlocked=false
+       forbidden by the rule
+  Forbidden case "lost partition": reproduced by kept fault shared-reader
+    shared-reader: the module, the forbidden case "lost partition"
+  Forbidden case "lost neighbor": reproduced by kept fault shared-reader
+    shared-reader: the module, the forbidden case "lost neighbor"
+  Forbidden case "work omitted": reproduced by no kept fault
+  Forbidden case "stale progress": reproduced by no kept fault
+  Forbidden case "stranded lock": reproduced by no kept fault
+  Does not pass — the result is Inconclusive; forbidden case "work omitted" reproduced by no kept fault; forbidden case "stale progress" reproduced by no kept fault; forbidden case "stranded lock" reproduced by no kept fault
+
+0 of 1 guards pass.
