@@ -2,7 +2,7 @@
   "format": 1,
   "model": {
     "proofs": "3d9a552",
-    "sha256": "63dcf3d2e443226e8cee5e92543aa157d2d12bafbc1d5c0fdfc5999ed0472f29",
+    "sha256": "2f3064fbe3dcdf624e783c28b3efdaf78ee56503b71c4816249616a8ef020402",
     "spex": "8.0.0-beta.2",
     "tlc": "2.19"
   }

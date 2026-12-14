@@ -84,7 +84,7 @@ files:
   - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandWrapper.java
   - fineract-core/src/main/java/org/apache/fineract/commands/exception/CommandNotAwaitingApprovalException.java
   - fineract-core/src/main/java/org/apache/fineract/commands/exception/CommandNotFoundException.java
-  - fineract-core/src/main/java/org/apache/fineract/commands/exception/RollbackTransactionAsCommandIsNotApprovedByCheckerException.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/exception/RollbackTransactionNotApprovedException.java
   - fineract-core/src/main/java/org/apache/fineract/commands/exception/UnsupportedCommandException.java
   - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandProcessingService.java
   - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandSourceService.java

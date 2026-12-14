@@ -1,0 +1,81 @@
+Protect critical behavior on every change
+
+maker-checker-2 — checks the rule maker-checker-1:
+  Where a task requires maker-checker approval, while a change to that task is neither committed nor
+  recorded as processed, Fineract shall commit it, or record it as processed, only when one of these
+  releases it:
+  Approval: not approved — changed: item maker-checker-2
+    review the rule and the cases, then run spex approve maker-checker-2
+  Check record: written, commit guards/maker-checker-2/checked.json
+  Cases, without the code: each of 3 translations allows the 10 permitted cases and forbids the 6 forbidden cases
+  Translations against each other: 3 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 7 states, 196 steps; the rule applied at 68 steps
+    TLC's own estimate of the chance it missed a state: 2.1E-15
+  Proofs: accepted — the proof system 3d9a552 proved, for any values, that each model keeps the rule and b and c agree with a
+  On the code: 196 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 10 permitted cases went as their steps state
+    the project's tests ran with the probes on: 1 sequence of records, whole
+    491 records in 213 sequences: 491 matched, 0 not judged; the rule applied at 361; they reached 196 of the model's 196 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 7adb4dfb92 with changes, copied files sha256 8a6cceca49cd
+    limits: 900 seconds for each run of a tool and each command
+  Kept fault boxed-maker-id: caught at record 3 of the sequence "DetachedApprovalTest.reauthenticateAcrossRefusals" (43654.jsonl, seq "1")
+    1. submit maker=ana superUser=false -> refused=false dispatched=true applied=false state=awaiting checker=none
+    2. approve approver=ana resend=true taskChecker=true superUser=false sameMaker=false -> refused=true dispatched=false applied=false state=awaiting checker=none
+    3. approve approver=ana resend=false taskChecker=true superUser=false sameMaker=false
+       the model gives refused=true dispatched=false applied=false state=awaiting checker=none
+       the code gave   refused=false dispatched=true applied=true state=processed checker=ana
+       forbidden by the rule
+  Kept fault checker-permission-unchecked: caught at step 2 of the forbidden case "a colleague without checker permission releases it"
+    1. submit maker=ana superUser=false -> refused=false dispatched=true applied=false state=awaiting checker=none
+    2. approve approver=ben resend=false taskChecker=false superUser=false sameMaker=false
+       the model gives refused=true dispatched=false applied=false state=awaiting checker=none
+       the code gave   refused=false dispatched=true applied=true state=processed checker=ben
+       forbidden by the rule
+  Kept fault held-write-not-rolled-back: caught at step 1 of the permitted case "a maker's change waits"
+    1. submit maker=ana superUser=false
+       the model gives refused=false dispatched=true applied=false state=awaiting checker=none
+       the code gave   refused=false dispatched=true applied=true state=awaiting checker=none
+       forbidden by the rule
+  Kept fault resend-runs-as-approved: caught at step 2 of the forbidden case "the maker releases it by sending it again"
+    1. submit maker=ana superUser=false -> refused=false dispatched=true applied=false state=awaiting checker=none
+    2. approve approver=ana resend=true taskChecker=true superUser=false sameMaker=false
+       the model gives refused=true dispatched=false applied=false state=awaiting checker=none
+       the code gave   refused=false dispatched=true applied=true state=awaiting checker=none
+       forbidden by the rule
+  Kept fault same-maker-approves: caught at step 2 of the permitted case "the maker is refused"
+    1. submit maker=ana superUser=false -> refused=false dispatched=true applied=false state=awaiting checker=none
+    2. approve approver=ana resend=false taskChecker=true superUser=false sameMaker=false
+       the model gives refused=true dispatched=false applied=false state=awaiting checker=none
+       the code gave   refused=false dispatched=true applied=true state=processed checker=ana
+       forbidden by the rule
+  Kept fault submission-not-held: caught at step 1 of the permitted case "a maker's change waits"
+    1. submit maker=ana superUser=false
+       the model gives refused=false dispatched=true applied=false state=awaiting checker=none
+       the code gave   refused=false dispatched=true applied=true state=processed checker=none
+       forbidden by the rule
+  Forbidden case "the maker releases their own change": reproduced by kept fault same-maker-approves
+    same-maker-approves: the module, the forbidden case "the maker releases their own change"
+  Forbidden case "the maker's own approval records it as processed": reproduced by kept fault same-maker-approves
+    same-maker-approves: the module, the forbidden case "the maker's own approval records it as processed"
+  Forbidden case "the maker releases it by sending it again": reproduced by kept fault resend-runs-as-approved
+    resend-runs-as-approved: the module, the forbidden case "the maker releases it by sending it again"
+  Forbidden case "a colleague without checker permission releases it": reproduced by kept fault checker-permission-unchecked
+    checker-permission-unchecked: the module, the forbidden case "a colleague without checker permission releases it"
+  Forbidden case "the setting excuses a maker without checker permission": reproduced by kept fault checker-permission-unchecked
+    checker-permission-unchecked: the module, the forbidden case "the setting excuses a maker without checker permission"
+  Forbidden case "a maker's change takes effect when submitted": reproduced by kept faults held-write-not-rolled-back, submission-not-held
+    held-write-not-rolled-back: the module, the forbidden case "a maker's change takes effect when submitted"
+    submission-not-held: the module, the forbidden case "a maker's change takes effect when submitted"
+  Does not pass — not approved
+
+0 of 1 guards pass.
