@@ -1,0 +1,86 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# The project sources the harness compiles, member by member, verbatim (Extract.java).
+# Members not named here stay out; the stubs folder supplies the collaborators they call.
+
+# The code the rule depends on (binding.yaml `code`): taken whole or nearly whole.
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/impl/RBILoanRepaymentScheduleTransactionProcessor.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/AbstractLoanRepaymentScheduleTransactionProcessor.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionToRepaymentScheduleMapping.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransaction.java
+keep *
+drop incomePosting disbursement chargeback interestRefund feeRefund chargeAdjustment downPayment refund recoveryRepayment loanPayment repaymentAtDisbursement waiver accrueInterest accrueLoanCharge  initiateTransfer approveTransfer withdrawTransfer capitalizedIncome capitalizedIncomeAmortization capitalizedIncomeAdjustment buyDownFeeAdjustment capitalizedIncomeAmortizationAdjustment buyDownFeeAmortization buyDownFeeAmortizationAdjustment deferredCharge deferredChargeAmortization deferredChargeAmortizationAdjustment deferredChargeAmortizationTransaction creditBalanceRefund refundForActiveLoan waiveLoanCharge writeoff chargeOff earlyTermination createTerminalTransaction buyDownFee
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanRepaymentScheduleInstallment.java
+keep *
+drop newReAgedInstallment newInstallmentWithMovedPaidAmountDuringReAging copyFrom updateLoanCompoundingDetails updateLoaInstallmentCharges updatePostDatedChecks getInterestChargedProratedTill getInterestOutstandingProratedTill
+
+# Supporting project classes, taken whole: money, dates and the processor's small holders.
+file fineract-core/src/main/java/org/apache/fineract/organisation/monetary/domain/Money.java
+keep *
+
+file fineract-core/src/main/java/org/apache/fineract/organisation/monetary/domain/MonetaryCurrency.java
+keep *
+drop fromApplicationCurrency
+
+file fineract-core/src/main/java/org/apache/fineract/infrastructure/core/service/MathUtil.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/TransactionCtx.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/MoneyHolder.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/ChangedTransactionDetail.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/data/TransactionChangeData.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionType.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionComparator.java
+keep *
+
+file fineract-core/src/main/java/org/apache/fineract/organisation/monetary/data/CurrencyData.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionRelation.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/LoanRepaymentScheduleTransactionProcessor.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionRelationTypeEnum.java
+keep *
+
+file fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/data/LoanChargePaidDetail.java
+keep *
+
+# Date comparisons, verbatim; the business date is the harness's.
+file fineract-core/src/main/java/org/apache/fineract/infrastructure/core/service/DateUtils.java
+keep compare compareWithNullsLast isEqual isBefore isAfter
+append append/DateUtils.txt

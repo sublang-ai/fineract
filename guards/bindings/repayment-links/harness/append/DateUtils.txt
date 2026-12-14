@@ -1,0 +1,6 @@
+    // The business date the harness sets for each repayment it posts (production reads the tenant's).
+    public static LocalDate businessDate;
+
+    public static LocalDate getBusinessLocalDate() {
+        return businessDate;
+    }

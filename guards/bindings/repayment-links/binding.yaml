@@ -1,0 +1,135 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# Repayments on one loan that follows the Overdue/Due Fee/Int,Principal strategy
+# (RBILoanRepaymentScheduleTransactionProcessor, code "rbi-india-strategy").
+# The loan has two installments, each owing principal 1 and fee 1 and no
+# interest or penalty: installment 1 is due first, installment 2 a month later.
+# Installments and repayments are saved, so each has its id. Amounts are whole
+# units. A loan in this binding takes at most two repayments and at most one
+# undo, and a repayment is never dated before an earlier live repayment.
+format: 1
+events:
+  # A repayment of `amount` units is posted as the loan's latest repayment and
+  # processed alone (processLatestTransaction), as for a loan without interest
+  # recalculation. `late`: true when it is dated after installment 1 is due and
+  # before installment 2 is due; false when it is dated before installment 1 is
+  # due. It is legal while the loan has taken fewer than two repayments and no
+  # live repayment is dated after it (a repayment with late false cannot follow
+  # a live one with late true).
+  pay:
+    params: { amount: 1..5, late: bool }
+    effect:
+      # This repayment's links to installment 1 and to installment 2, summed by
+      # installment: the principal and the fee they hold.
+      principal1: 0..1
+      fee1: 0..1
+      principal2: 0..1
+      fee2: 0..1
+      # How much this posting added to each installment's paid principal and
+      # paid fee (the installment's amounts after the posting less before).
+      addedPrincipal1: 0..1
+      addedFee1: 0..1
+      addedPrincipal2: 0..1
+      addedFee2: 0..1
+      # This repayment's own principal and fee portions, and its excess: the
+      # overpayment portion it records.
+      principal: 0..2
+      fee: 0..2
+      excess: 0..5
+      # A link held by this repayment names another repayment as its owner.
+      foreignLinks: bool
+      # Two or more links held by this repayment point to the same installment.
+      duplicateLinks: bool
+  # The `which`th repayment posted (1 or 2) is undone: it is reversed and the
+  # loan's remaining live repayments are replayed against the installments
+  # (reprocessLoanTransactions); a replayed repayment whose portions change is
+  # reversed and replaced by a new live repayment. Legal once per loan, for a
+  # repayment that was posted.
+  undo:
+    params: { which: 1..2 }
+    effect:
+      # The live repayment left after the undo, if any (the remaining one or
+      # its replacement): its links to installment 1 and 2, summed by
+      # installment, as principal and fee. All 0 when no repayment is left.
+      principal1: 0..1
+      fee1: 0..1
+      principal2: 0..1
+      fee2: 0..1
+      # Each installment's paid principal and paid fee after the replay.
+      paidPrincipal1: 0..1
+      paidFee1: 0..1
+      paidPrincipal2: 0..1
+      paidFee2: 0..1
+      # The live repayment's own principal and fee portions and its excess
+      # (overpayment portion); all 0 when no repayment is left.
+      principal: 0..2
+      fee: 0..2
+      excess: 0..5
+      # Whether some reversed repayment (the undone one, or one the replay
+      # replaced) still holds a link.
+      reversedLinked: bool
+      # Whether some link the live repayment holds names another transaction
+      # as its repayment (the link's loanTransaction).
+      foreignLinks: bool
+      # Two or more links on the surviving repayment point to the same
+      # installment. False if no repayment remains.
+      duplicateLinks: bool
+files:
+  - guard-tests/spex/ProbeRecords.java
+  - lombok.config
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/impl/RBILoanRepaymentScheduleTransactionProcessor.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/AbstractLoanRepaymentScheduleTransactionProcessor.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransaction.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionToRepaymentScheduleMapping.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanRepaymentScheduleInstallment.java
+  - fineract-core/src/main/java/org/apache/fineract/organisation/monetary/domain/Money.java
+  - fineract-core/src/main/java/org/apache/fineract/organisation/monetary/domain/MonetaryCurrency.java
+  - fineract-core/src/main/java/org/apache/fineract/organisation/monetary/data/CurrencyData.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/service/MathUtil.java
+  - fineract-core/src/main/java/org/apache/fineract/infrastructure/core/service/DateUtils.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/TransactionCtx.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/MoneyHolder.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/LoanRepaymentScheduleTransactionProcessor.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/ChangedTransactionDetail.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/data/TransactionChangeData.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/data/LoanChargePaidDetail.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionType.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionComparator.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionRelation.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionRelationTypeEnum.java
+# The code the rule depends on: the strategy's allocation, the shared replay and
+# processing, the repayment with its links, the link and the installment's paid
+# amounts (review.md).
+code:
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/impl/RBILoanRepaymentScheduleTransactionProcessor.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/AbstractLoanRepaymentScheduleTransactionProcessor.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransaction.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanTransactionToRepaymentScheduleMapping.java
+  - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/LoanRepaymentScheduleInstallment.java
+commands:
+  # Extracts the planned members of the project's sources in the copy and
+  # compiles them with the harness's stubs and driver (harness/Build.java),
+  # into build/repayment-links-guard.
+  - [java, guards/bindings/repayment-links/harness/Build.java, ., build/repayment-links-guard]
+  - [javac, -proc:none, -cp, build/repayment-links-guard/classes, -d, build/repayment-links-guard/classes,
+     guard-tests/spex/ProbeRecords.java, guards/bindings/repayment-links/harness/AdjustmentReplayTest.java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  - guards/bindings/repayment-links/harness/Harness.java
+  - guards/bindings/repayment-links/harness/AdjustmentReplayTest.java
+tests: [java, -cp, build/repayment-links-guard/classes, AdjustmentReplayTest]

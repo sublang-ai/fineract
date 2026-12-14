@@ -1,0 +1,111 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# Guard loan-repayment-links-3: repayment links agree with what each repayment paid.
+format: 1
+binding: repayment-links
+limits: { seconds: 300 }
+cases:
+  - case: a late repayment reaches the next installment
+    steps:
+      - event: pay
+        params: { amount: 3, late: true }
+        effect:
+          { principal1: 1, fee1: 1, principal2: 1, fee2: 0,
+            addedPrincipal1: 1, addedFee1: 1, addedPrincipal2: 1, addedFee2: 0,
+            principal: 2, fee: 1, excess: 0 }
+  - case: principal survives the later fee allocation
+    steps:
+      - event: pay
+        params: { amount: 4, late: true }
+        effect:
+          { principal1: 1, fee1: 1, principal2: 1, fee2: 1,
+            addedPrincipal1: 1, addedFee1: 1, addedPrincipal2: 1, addedFee2: 1,
+            principal: 2, fee: 2, excess: 0, foreignLinks: false, duplicateLinks: false }
+  - case: an early overpayment keeps its excess apart
+    steps:
+      - event: pay
+        params: { amount: 5, late: false }
+        effect:
+          { principal1: 1, fee1: 1, principal2: 1, fee2: 1,
+            addedPrincipal1: 1, addedFee1: 1, addedPrincipal2: 1, addedFee2: 1,
+            principal: 2, fee: 2, excess: 1 }
+  - case: an undo moves the later repayment onto the first installment
+    steps:
+      - event: pay
+        params: { amount: 2, late: false }
+      - event: pay
+        params: { amount: 2, late: true }
+      - event: undo
+        params: { which: 1 }
+        effect:
+          { principal1: 1, fee1: 1, principal2: 0, fee2: 0,
+            paidPrincipal1: 1, paidFee1: 1, paidPrincipal2: 0, paidFee2: 0,
+            principal: 1, fee: 1, excess: 0, reversedLinked: false, foreignLinks: false }
+  - case: an undo of the later repayment leaves the earlier one
+    steps:
+      - event: pay
+        params: { amount: 2, late: false }
+      - event: pay
+        params: { amount: 3, late: false }
+      - event: undo
+        params: { which: 2 }
+        effect:
+          { principal1: 1, fee1: 1, principal2: 0, fee2: 0,
+            paidPrincipal1: 1, paidFee1: 1, paidPrincipal2: 0, paidFee2: 0,
+            principal: 1, fee: 1, excess: 0 }
+  - case: a fee replaces the principal on the next link
+    steps:
+      - event: pay
+        params: { amount: 4, late: true }
+        effect:
+          { principal1: 1, fee1: 1, principal2: 0, fee2: 1,
+            addedPrincipal1: 1, addedFee1: 1, addedPrincipal2: 1, addedFee2: 1,
+            principal: 2, fee: 2, excess: 0, foreignLinks: false, duplicateLinks: false }
+  - case: the first installment's fee repeated on the next link
+    steps:
+      - event: pay
+        params: { amount: 3, late: true }
+        effect:
+          { principal1: 1, fee1: 1, principal2: 1, fee2: 1,
+            addedPrincipal1: 1, addedFee1: 1, addedPrincipal2: 1, addedFee2: 0,
+            principal: 2, fee: 1 }
+  - case: an overpayment counted as paid
+    steps:
+      - event: pay
+        params: { amount: 5, late: false }
+        effect:
+          { addedPrincipal1: 1, addedFee1: 1, addedPrincipal2: 1, addedFee2: 1,
+            principal: 2, fee: 2, excess: 0 }
+  - case: an undone repayment keeps its links
+    steps:
+      - event: pay
+        params: { amount: 2, late: false }
+      - event: pay
+        params: { amount: 2, late: true }
+      - event: undo
+        params: { which: 1 }
+        effect: { reversedLinked: true }
+  - case: a replayed link names another transaction
+    steps:
+      - event: pay
+        params: { amount: 2, late: false }
+      - event: pay
+        params: { amount: 2, late: true }
+      - event: undo
+        params: { which: 1 }
+        effect: { foreignLinks: true }

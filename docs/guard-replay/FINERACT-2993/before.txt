@@ -1,0 +1,76 @@
+Protect critical behavior on every change
+
+loan-repayment-links-3 — checks the rule loan-repayment-links-2:
+  Where a loan follows the Overdue/Due Fee/Int,Principal strategy and owes only principal and fees,
+  when a repayment is posted as the latest or an undo replays the loan [loan-repayment-links-1], the
+  loan shall keep each live repayment's installment links in agreement with what it paid.
+  Approval: approved
+  Check record: written, commit guards/loan-repayment-links-3/checked.json
+  Cases, without the code: each of 2 translations allows the 5 permitted cases and forbids the 5 forbidden cases
+  Translations against each other: 2 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 271 states, 345 steps; the rule applied at 345 steps
+    TLC's own estimate of the chance it missed a state: 2.5E-15
+  Proofs: accepted — the proof system 3d9a552 proved, for any values, that each model keeps the rule and b agrees with a
+  On the code: 345 steps tested, each after a shortest sequence from a fresh start: 210 gave the model's effect, 45 an effect the rule forbids, 0 another effect, 90 not reached
+    3 of 5 permitted cases went as their steps state
+    the project's tests ran with the probes on: 2 sequences of records, each whole
+    954 records in 357 sequences: 664 matched, 140 gave an effect the rule forbids, 0 not the model's, 150 not judged; the rule applied at 804; they reached 210 of the model's 345 steps
+    Violated on the code — found at step 1 of the permitted case "a late repayment reaches the next installment"
+      1. pay amount=3 late=true
+         the model gives principal1=1 fee1=1 principal2=1 fee2=0 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+         the code gave   principal1=1 fee1=1 principal2=1 fee2=1 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+         forbidden by the rule
+    Case failed — case "a late repayment reaches the next installment", step 1, field fee2: stated 0, observed 1
+    Case failed — case "principal survives the later fee allocation", step 1, field principal2: stated 1, observed 0
+  Result: Violated on the code
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 988cd982ed with changes, copied files sha256 a78911731b0d
+    limits: 300 seconds for each run of a tool and each command
+  Kept fault adjustment-keeps-links: caught at step 1 of the permitted case "a late repayment reaches the next installment"
+    1. pay amount=3 late=true
+       the model gives principal1=1 fee1=1 principal2=1 fee2=0 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+       the code gave   principal1=1 fee1=1 principal2=1 fee2=1 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+       forbidden by the rule
+  Kept fault overpayment-not-recorded: caught at step 1 of the permitted case "a late repayment reaches the next installment"
+    1. pay amount=3 late=true
+       the model gives principal1=1 fee1=1 principal2=1 fee2=0 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+       the code gave   principal1=1 fee1=1 principal2=1 fee2=1 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+       forbidden by the rule
+  Kept fault replayed-link-kept-on-copy: caught at step 1 of the permitted case "a late repayment reaches the next installment"
+    1. pay amount=3 late=true
+       the model gives principal1=1 fee1=1 principal2=1 fee2=0 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+       the code gave   principal1=1 fee1=1 principal2=1 fee2=1 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+       forbidden by the rule
+  Kept fault reversal-keeps-links: caught at step 1 of the permitted case "a late repayment reaches the next installment"
+    1. pay amount=3 late=true
+       the model gives principal1=1 fee1=1 principal2=1 fee2=0 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+       the code gave   principal1=1 fee1=1 principal2=1 fee2=1 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+       forbidden by the rule
+  Forbidden case "a fee replaces the principal on the next link": reproduced by kept faults adjustment-keeps-links, overpayment-not-recorded, replayed-link-kept-on-copy, reversal-keeps-links
+    adjustment-keeps-links: the module, the forbidden case "a fee replaces the principal on the next link"
+    overpayment-not-recorded: the module, the forbidden case "a fee replaces the principal on the next link"
+    replayed-link-kept-on-copy: the module, the forbidden case "a fee replaces the principal on the next link"
+    reversal-keeps-links: the module, the forbidden case "a fee replaces the principal on the next link"
+  Forbidden case "the first installment's fee repeated on the next link": reproduced by kept faults adjustment-keeps-links, overpayment-not-recorded, replayed-link-kept-on-copy, reversal-keeps-links
+    adjustment-keeps-links: the module, the forbidden case "the first installment's fee repeated on the next link"
+    overpayment-not-recorded: the module, the forbidden case "the first installment's fee repeated on the next link"
+    replayed-link-kept-on-copy: the module, the forbidden case "the first installment's fee repeated on the next link"
+    reversal-keeps-links: the module, the forbidden case "the first installment's fee repeated on the next link"
+  Forbidden case "an overpayment counted as paid": reproduced by kept fault overpayment-not-recorded
+    overpayment-not-recorded: the module, the forbidden case "an overpayment counted as paid"
+  Forbidden case "an undone repayment keeps its links": reproduced by kept faults adjustment-keeps-links, reversal-keeps-links
+    adjustment-keeps-links: "AdjustmentReplayTest.moveLinksInPlace" (4179.jsonl, seq "1")
+    reversal-keeps-links: the module, the forbidden case "an undone repayment keeps its links"
+  Forbidden case "a replayed link names another transaction": reproduced by kept fault replayed-link-kept-on-copy
+    replayed-link-kept-on-copy: the module, the forbidden case "a replayed link names another transaction"
+  Does not pass — the result is Violated on the code
+
+0 of 1 guards pass.
