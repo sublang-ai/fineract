@@ -35,7 +35,6 @@ import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.StepExecution;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.infrastructure.item.ExecutionContext;
-import org.springframework.data.repository.CrudRepository;
 import org.springframework.context.annotation.*;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -74,6 +73,7 @@ public class Run {
                 initialized.countDown();
                 await(drained);
             }
+            WorkingCapitalLoanRepository.managed.remove();
             super.doBegin(tx, def);
         }
     }
@@ -130,7 +130,6 @@ public class Run {
             beans.registerSingleton("transactions", tx);
             beans.registerSingleton("template", new TransactionTemplate(tx));
             beans.registerSingleton("properties", new PropertyService());
-            beans.registerSingleton("jobRepository", RemotePartitioningWorkerStepBuilderFactory.metadata());
             for (var c : List.of(RemotePartitioningWorkerStepBuilderFactory.class, MessageChannel.class,
                     LockingService.class, FineractProperties.class, WorkingCapitalLoanRetrieveIdService.class,
                     WorkingCapitalLoanRepository.class, InitialisationTasklet.class, ResetContextTasklet.class,
@@ -175,11 +174,9 @@ public class Run {
 class RemotePartitioningWorkerStepBuilderFactory {
     RemotePartitioningWorkerStepBuilderFactory get(String name) { return this; }
     StepBuilder inputChannel(MessageChannel ignored) {
-        return new StepBuilder("worker", metadata());
-    }
-    static JobRepository metadata() {
-        return (JobRepository) Proxy.newProxyInstance(RemotePartitioningWorkerStepBuilderFactory.class.getClassLoader(),
+        var repo = (JobRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
             new Class<?>[]{JobRepository.class}, (proxy, method, args) -> method.invoke(Run.metadata.get(), args));
+        return new StepBuilder("worker", repo);
     }
 }
 
@@ -189,30 +186,28 @@ class WorkingCapitalLoan extends AbstractPersistableCustom<Long> {
     WorkingCapitalLoan(Long id, LocalDate closed) { this.id = id; this.closed = closed; }
     void setLastClosedBusinessDate(LocalDate date) { closed = date; }
 }
-// The reader loads each loan in the chunk transaction. RepositoryItemWriter saves
-// the chunk there; the JDBC update stands in for the JPA merge and flush.
-class WorkingCapitalLoanRepository implements CrudRepository<WorkingCapitalLoan, Long> {
+interface JpaRepository<I,T> { Optional<I> findById(T id); <S extends I> List<S> saveAll(Iterable<S> items); void flush(); }
+class WorkingCapitalLoanRepository implements JpaRepository<WorkingCapitalLoan, Long> {
+    // A transaction begins with a fresh persistence context.
+    static final ThreadLocal<List<WorkingCapitalLoan>> managed = ThreadLocal.withInitial(ArrayList::new);
+    // At this revision the reader loads each loan in the chunk transaction and the writer loads it
+    // again. As in one persistence context, a second load in the same transaction gives the same instance.
     public Optional<WorkingCapitalLoan> findById(Long id) {
-        return Optional.of(Run.db.queryForObject("select closed from loans where id=?",
-            (rs,n) -> new WorkingCapitalLoan(id,rs.getObject(1,LocalDate.class)), id));
+        for (var known : managed.get()) if (known.id.equals(id)) return Optional.of(known);
+        var loan = Run.db.queryForObject("select closed from loans where id=?",
+            (rs,n) -> new WorkingCapitalLoan(id,rs.getObject(1,LocalDate.class)), id);
+        managed.get().add(loan);
+        return Optional.of(loan);
     }
-    public <S extends WorkingCapitalLoan> S save(S loan) {
-        Run.db.update("update loans set closed=? where id=?", loan.closed, loan.id);
-        return loan;
+    // The writer saves the loans it has just loaded. They are managed, so the flush below writes them.
+    public <S extends WorkingCapitalLoan> List<S> saveAll(Iterable<S> items) {
+        var saved = new ArrayList<S>();
+        items.forEach(saved::add);
+        return saved;
     }
-    public <S extends WorkingCapitalLoan> Iterable<S> saveAll(Iterable<S> loans) {
-        loans.forEach(this::save);
-        return loans;
+    public void flush() {
+        managed.get().forEach(l -> Run.db.update("update loans set closed=? where id=?", l.closed, l.id));
     }
-    public boolean existsById(Long id) { throw new UnsupportedOperationException(); }
-    public Iterable<WorkingCapitalLoan> findAll() { throw new UnsupportedOperationException(); }
-    public Iterable<WorkingCapitalLoan> findAllById(Iterable<Long> ids) { throw new UnsupportedOperationException(); }
-    public long count() { throw new UnsupportedOperationException(); }
-    public void deleteById(Long id) { throw new UnsupportedOperationException(); }
-    public void delete(WorkingCapitalLoan loan) { throw new UnsupportedOperationException(); }
-    public void deleteAllById(Iterable<? extends Long> ids) { throw new UnsupportedOperationException(); }
-    public void deleteAll(Iterable<? extends WorkingCapitalLoan> loans) { throw new UnsupportedOperationException(); }
-    public void deleteAll() { throw new UnsupportedOperationException(); }
 }
 class LoanNotFoundException extends RuntimeException { LoanNotFoundException(Long id) { super("Loan " + id); } }
 class LockedReadException extends RuntimeException { LockedReadException(Long id, Throwable t) { super(t); } }
@@ -257,14 +252,11 @@ class WorkingCapitalLoanCOBConstant {
     static final String WORKING_CAPITAL_JOB_NAME="daily", WORKING_CAPITAL_LOAN_COB_WORKER_STEP="worker";
 }
 class COBConstant {
-    // AbstractItemProcessor reads the business steps under the literal key "businessSteps".
-    static final String BUSINESS_STEPS="businessSteps", BUSINESS_DATE_PARAMETER_NAME="date", COB_PARAMETER="range";
+    static final String BUSINESS_STEPS="steps", BUSINESS_DATE_PARAMETER_NAME="date", COB_PARAMETER="range";
 }
 class PropertyService {
     int getChunkSize(String name) { return 3; }
     int getSkipLimit(String name) { return 1; }
-    // WC_LOAN_COB_RETRY_LIMIT default in application.properties.
-    int getRetryLimit(String name) { return 5; }
 }
 class BusinessStepException extends RuntimeException { BusinessStepException(String s) { super(s); } }
 class COBAccountFailedException extends RuntimeException { COBAccountFailedException(Long id, Throwable t) { super(t); } }

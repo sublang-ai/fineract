@@ -40,26 +40,22 @@ events:
 files:
   - guard-tests/spex/ProbeRecords.java
   - fineract-cob/src/main/java/org/apache/fineract/cob/data/BusinessStepNameAndOrder.java
-  - fineract-cob/src/main/java/org/apache/fineract/cob/processor/AbstractItemProcessor.java
   - fineract-cob/src/main/java/org/apache/fineract/cob/resolver/BusinessDateResolver.java
   - fineract-cob/src/main/java/org/apache/fineract/cob/service/BeforeStepLockingItemReaderHelper.java
+  - fineract-cob/src/main/java/org/apache/fineract/cob/writer/AbstractCOBItemWriter.java
   - fineract-core/src/main/java/org/apache/fineract/infrastructure/springbatch/StepRetryPolicyFactory.java
-  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/AbstractWorkingCapitalLoanCOBWorkerItemProcessor.java
   - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/AbstractWorkingCapitalLoanCOBWorkerItemWriter.java
   - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerConfiguration.java
-  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemProcessor.java
   - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemReader.java
   - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemWriter.java
 code:
   - fineract-cob/src/main/java/org/apache/fineract/cob/data/BusinessStepNameAndOrder.java
-  - fineract-cob/src/main/java/org/apache/fineract/cob/processor/AbstractItemProcessor.java
   - fineract-cob/src/main/java/org/apache/fineract/cob/resolver/BusinessDateResolver.java
   - fineract-cob/src/main/java/org/apache/fineract/cob/service/BeforeStepLockingItemReaderHelper.java
+  - fineract-cob/src/main/java/org/apache/fineract/cob/writer/AbstractCOBItemWriter.java
   - fineract-core/src/main/java/org/apache/fineract/infrastructure/springbatch/StepRetryPolicyFactory.java
-  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/AbstractWorkingCapitalLoanCOBWorkerItemProcessor.java
   - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/AbstractWorkingCapitalLoanCOBWorkerItemWriter.java
   - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerConfiguration.java
-  - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemProcessor.java
   - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemReader.java
   - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemWriter.java
 commands:

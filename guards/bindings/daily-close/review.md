@@ -1,14 +1,16 @@
 # Scheduled working-capital close
 
 > **Replay note (`guard-history/FINERACT-2995`).**
-> The text below is `develop`'s review note, unchanged. On this branch, up to the stage that merges `85a3b134df`, it differs as follows.
+> The text below is `develop`'s review note, unchanged. This commit has `da0714fe5e` (FINERACT-3004) merged, so the writer-based structure it describes is present, with these differences.
 >
-> * The structure is processor-based. There is no `AbstractCOBItemWriter` or `RemainingDataFilter`: `AbstractItemProcessor` runs the business steps in the chunk transaction, and a `RepositoryItemWriter` saves the chunk and deletes the locks. The step retries a failed process up to the default limit of 5; there is no writer scan.
-> * The binding copies eleven production Java files (see `files` in `binding.yaml`), not ten.
-> * The stubbed `COBBusinessStepService.run` runs in a REQUIRED transaction, standing in for `@Transactional` on `COBBusinessStepServiceImpl.run`. `WorkingCapitalLoanCOBWorkerItemListener` is a no-op stub, so the real listener's error write on a failed process is not exercised.
-> * Before the fix no fault is kept. After it one fault is kept, `shared-reader`, the reverse of `85a3b134df`. The other six `develop` faults patch the later writer structure, so "work omitted", "stale progress" and "stranded lock" have no kept fault.
-> * `CloseRecoveryTest` fails at both stages. Before the fix the paused partition's loans are never read. After it, loan 2's failure marks the chunk transaction rollback-only and loans 1 and 3 roll back with it and stay locked while the step reports completion (FINERACT-3004, fixed later by `da0714fe5e`).
+> * `241492c20a` and `023da8e1ea` are not merged. There is no `RemainingDataFilter`, the reader still loads each loan in the chunk transaction, and the writer loads it again and calls `saveAll` before the flush. The repository stand-in returns the same instance for a second load in one transaction and treats `saveAll` as a no-op on managed loans.
+> * The binding copies nine production Java files (see `files` in `binding.yaml`), not ten.
+> * The stubbed `COBBusinessStepService.run` runs in a REQUIRED transaction, standing in for `@Transactional` on `COBBusinessStepServiceImpl.run`. `WorkingCapitalLoanCOBWorkerItemListener` is a no-op stub, so the listener's error write is not exercised.
+> * All seven `develop` faults are kept. Five are re-anchored on this revision's text with the same change: `last-step-only`, `omit-release`, `omit-work`, `skip-scan` and `shared-reader`.
+> * Both tests pass.
 > * No `checked.json` is committed, so every run is a full run.
+>
+> At the earlier stages of this branch (up to `44cd109a41`) the structure was processor-based: `AbstractItemProcessor` ran the business steps in the chunk transaction, a `RepositoryItemWriter` saved the chunk and deleted the locks, eleven files were copied, at most `shared-reader` was kept and `CloseRecoveryTest` failed. See the replay note at that commit.
 
 ## daily-close-2
 
