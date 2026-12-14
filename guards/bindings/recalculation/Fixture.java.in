@@ -1,0 +1,470 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+import java.math.*;
+import java.time.*;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+
+class Fixture {
+    static final LocalDate ORIGIN = LocalDate.of(2021, 11, 29);
+    static final LocalDate FIRST = LocalDate.of(2022, 1, 3);
+    static final LocalDate FEB = FIRST.plusMonths(1);
+    static final List<LocalDate> DATES = List.of(ORIGIN.plusMonths(1), FIRST, FEB, FEB.plusDays(1),
+            FIRST.plusMonths(2), FIRST.plusMonths(2).plusDays(1));
+
+    public static void main(String[] args) {
+        var result = rebuild(Integer.parseInt(args[0]), Integer.parseInt(args[1]), Integer.parseInt(args[2]), false);
+        System.out.println(result.effect(result.installmentDates()));
+    }
+
+    static Result rebuild(int advances, int cutoffIndex, int change, boolean preview) {
+        LocalDate cutoff = List.of(ORIGIN.plusDays(5), FIRST, FEB).get(cutoffIndex);
+        Loan loan = new Loan();
+        for (int i = 0; i < advances; i++) loan.append(ORIGIN.plusDays(i + 3), 0);
+        for (int i = 0; i < 3; i++) loan.append(FIRST.plusMonths(i), 100);
+        var before = List.copyOf(loan.rows);
+        var variation = new LoanTermVariationsData(change == 1);
+        var terms = new LoanApplicationTerms(new LoanTermVariationsDataWrapper(
+                new ArrayList<>(change == 0 ? List.of() : List.of(variation))));
+        var processor = new LoanRepaymentScheduleTransactionProcessor();
+        var generator = new Fixture();
+        var dto = preview
+                ? generator.rescheduleNextInstallments(MathContext.DECIMAL64, terms, loan, terms.getHolidayDetailDTO(), processor, cutoff)
+                : generator.rescheduleNextInstallments(MathContext.DECIMAL64, terms, loan, new HolidayDetailDTO(), processor, cutoff, null);
+        if (processor.payments != advances) throw new AssertionError("incomplete repayment replay");
+        var rows = dto.rows();
+        long originals = rows.stream().filter(before::contains).count();
+        if (rows.size() > advances + 3) throw new AssertionError("extra rows: " + rows);
+        for (int i = 0; i < advances; i++)
+            if (rows.get(i) != before.get(i)) throw new AssertionError("lost or reordered advance");
+        List<Integer> retainedInstallments = new ArrayList<>();
+        for (int index = 0; index < 3; index++) {
+            var original = before.get(advances + index);
+            if (rows.stream().anyMatch(row -> row == original)) retainedInstallments.add(index + 1);
+        }
+        return new Result(dto, advances, originals, retainedInstallments, variation.count);
+    }
+
+    record Result(LoanScheduleDTO dto, int advances, long retained, List<Integer> originals, int applications) {
+        List<LocalDate> installmentDates() {
+            return dto.rows().stream().skip(advances)
+                    .map(row -> row.isRecalculatedInterestComponent() ? null : row.getDueDate()).toList();
+        }
+
+        String effect(List<LocalDate> contractualDates) {
+            if (contractualDates.size() > 3) throw new AssertionError("extra dates: " + contractualDates);
+            int[] dates = new int[3];
+            for (int i = 0; i < contractualDates.size(); i++) {
+                // Missing, unexpected or interest-only periods cannot supply a contractual date.
+                LocalDate date = contractualDates.get(i);
+                if (date != null) dates[i] = 1 + DATES.indexOf(date);
+            }
+            return """
+                    {"retained":%d,"originals":%s,"first":%d,"second":%d,"third":%d,"applications":%d}"""
+                    .formatted(retained, originals, dates[0], dates[1], dates[2], applications);
+        }
+    }
+
+    /* generator */
+
+    static class LoanTermVariationsDataWrapper {
+        /* variations */
+    }
+    enum Type {
+        DUE_DATE, INSERT_INSTALLMENT, DELETE_INSTALLMENT, GRACE_ON_PRINCIPAL, GRACE_ON_INTEREST,
+        EXTEND_REPAYMENT_PERIOD, EMI_AMOUNT, PRINCIPAL_AMOUNT;
+        boolean isInterestRateVariation(){return false;}
+        boolean isDueDateVariation(){return this == DUE_DATE;}
+        boolean isInterestRateFromInstallment(){return false;}
+        boolean isInsertInstallment(){return this == INSERT_INSTALLMENT;}
+        boolean isDeleteInstallment(){return this == DELETE_INSTALLMENT;}
+    }
+    static class LoanTermVariationsData implements Comparable<LoanTermVariationsData> {
+        final boolean single;
+        int count;
+        boolean processed;
+        LoanTermVariationsData(boolean single){this.single = single;}
+        Type getTermVariationType(){return Type.DUE_DATE;}
+        LocalDate getTermApplicableFrom(){return FEB;}
+        LocalDate getDateValue(){return FEB.plusDays(1);}
+        boolean isSpecificToInstallment(){return single;}
+        void setProcessed(boolean value){processed = value; if (value) count++;}
+        boolean isProcessed(){return processed;}
+        boolean isApplicable(LocalDate date){return !date.isBefore(getTermApplicableFrom());}
+        BigDecimal getDecimalValue(){return null;}
+        public int compareTo(LoanTermVariationsData o){return getTermApplicableFrom().compareTo(o.getTermApplicableFrom());}
+    }
+    static UnsupportedOperationException outside(){return new UnsupportedOperationException("outside fixture");}
+
+    static class DateUtils {
+        static LocalDate getLocalDateOfTenant(){return ORIGIN.plusDays(5);}
+    }
+    final Dates scheduledDateGenerator = new Dates();
+    final PaymentPeriodsInOneYearCalculator paymentPeriodsInOneYearCalculator = new PaymentPeriodsInOneYearCalculator();
+    static class Dates {
+        static final Log LOG = new Log();
+        /* dates */
+        LocalDate idealDisbursementDateBasedOnFirstRepaymentDate(Object... args){return FIRST.minusMonths(1);}
+    }
+    static class Log {void error(String s){throw outside();}}
+    enum PeriodFrequencyType { DAYS, WEEKS, MONTHS, YEARS, INVALID, WHOLE_TERM;
+        boolean isMonthly(){return this == MONTHS;}
+    }
+    enum RepaymentRescheduleType { MOVE_TO_NEXT_WORKING_DAY; int getValue(){throw outside();} }
+    static class AdjustedDateDetailsDTO {
+        LocalDate changedScheduleDate, changedActualRepaymentDate, nextRepaymentPeriodDueDate;
+        AdjustedDateDetailsDTO(LocalDate a, LocalDate b, LocalDate c){changedScheduleDate=a; changedActualRepaymentDate=b; nextRepaymentPeriodDueDate=c;}
+        LocalDate getChangedScheduleDate(){return changedScheduleDate;}
+        LocalDate getChangedActualRepaymentDate(){return changedActualRepaymentDate;}
+        LocalDate getNextRepaymentPeriodDueDate(){return nextRepaymentPeriodDueDate;}
+        void setChangedScheduleDate(LocalDate d){throw outside();}
+        void setChangedActualRepaymentDate(LocalDate d){throw outside();}
+        void setNextRepaymentPeriodDueDate(LocalDate d){throw outside();}
+    }
+    static class Calendar {
+        LocalDate getStartDateLocalDate(){throw outside();}
+        String getRecurrence(){throw outside();}
+    }
+    static class CalendarHistory extends Calendar {}
+    static class CalendarHistoryDataWrapper { CalendarHistory getCalendarHistory(LocalDate d){throw outside();} }
+    static class CalendarUtils {
+        // CalendarUtils.adjustDate changes only monthly dates past the 28th when the seed is past the 28th.
+        static LocalDate adjustDate(LocalDate d, LocalDate seed, PeriodFrequencyType f){
+            if (f.isMonthly() && seed.getDayOfMonth() > 28 && d.getDayOfMonth() > 28) throw outside();
+            return d;
+        }
+        static LocalDate getNextRepaymentMeetingDate(Object... args){throw outside();}
+        static Object getMeetingFrequencyFromPeriodFrequencyType(Object f){throw outside();}
+    }
+    static class Holiday {Holiday getReScheduleType(){throw outside();} boolean isResheduleToNextRepaymentDate(){throw outside();}}
+    static class HolidayDetailDTO {
+        HolidayDetailDTO getWorkingDays(){return this;}
+        boolean getExtendTermForDailyRepayments(){return false;}
+        boolean isHolidayEnabled(){return false;}
+        void setRepaymentReschedulingType(int t){throw outside();}
+        List<Holiday> getHolidays(){throw outside();}
+    }
+    static class WorkingDaysUtil {
+        static boolean isNonWorkingDay(Object... args){return false;}
+        static WorkingDaysUtil getRepaymentRescheduleType(Object... args){throw outside();}
+        boolean isMoveToNextRepaymentDay(){throw outside();}
+        static void updateWorkingDayIfRepaymentDateIsNonWorkingDay(Object... args){throw outside();}
+    }
+    static class HolidayUtil {
+        static Holiday getApplicableHoliday(Object... args){throw outside();}
+        static void updateRepaymentRescheduleDateToWorkingDayIfItIsHoliday(Object... args){throw outside();}
+    }
+
+    static class LoanApplicationTerms {
+        final LoanTermVariationsDataWrapper variations;
+        Money interestTobeApproppriated;
+        LoanApplicationTerms(LoanTermVariationsDataWrapper variations){this.variations = variations;}
+        LoanTermVariationsDataWrapper getLoanTermVariations(){return variations;}
+        LocalDate getExpectedDisbursementDate(){return ORIGIN;}
+        LocalDate getCalculatedRepaymentsStartingFromLocalDate(){return FIRST;}
+        LocalDate getSeedDate(){return FIRST;}
+        LocalDate getInterestChargedFromLocalDate(){return null;}
+        int getRepaymentEvery(){return 1;}
+        int getNumberOfRepayments(){return 3;}
+        int fetchNumberOfRepaymentsAfterExceptions(){return 3;}
+        PeriodFrequencyType getRepaymentPeriodFrequencyType(){return PeriodFrequencyType.MONTHS;}
+        PeriodFrequencyType getLoanTermPeriodFrequencyType(){return PeriodFrequencyType.MONTHS;}
+        void updateLoanEndDate(LocalDate d){}
+        Object getRestCalendarInstance(){return null;}
+        Calendar getLoanCalendar(){return null;}
+        CalendarHistoryDataWrapper getCalendarHistoryDataWrapper(){throw outside();}
+        boolean isSkipRepaymentOnFirstDayofMonth(){throw outside();}
+        int getNumberOfdays(){throw outside();}
+        HolidayDetailDTO getHolidayDetailDTO(){return new HolidayDetailDTO();}
+        ApplicationCurrency getApplicationCurrency(){return null;}
+        boolean isMultiDisburseLoan(){return false;}
+        boolean isFirstRepaymentDateAllowedOnHoliday(){return false;}
+        boolean isInterestChargedFromDateSameAsDisbursalDateEnabled(){return false;}
+        boolean isInterestRecalculationEnabled(){return true;}
+        boolean isEqualAmortization(){return false;}
+        boolean isInterestToBeAppropriatedEquallyWhenGreaterThanEMIEnabled(){return false;}
+        MonetaryCurrency getCurrency(){return new MonetaryCurrency();}
+        Money getPrincipal(){return new Money(300);}
+        Money getTotalDisbursedAmount(){return getPrincipal();}
+        Money getTotalInterestDue(){return new Money(3);}
+        BigDecimal getCurrentPeriodFixedEmiAmount(){return null;}
+        BigDecimal getFixedEmiAmount(){return null;}
+        void resetFixedEmiAmount(){}
+        void updateTotalInterestDue(Money m){}
+        Money calculateTotalInterestCharged(Object... args){throw outside();}
+        Money getInterestTobeApproppriated(){return interestTobeApproppriated;}
+        void setInterestTobeApproppriated(Money m){interestTobeApproppriated = m;}
+        LoanApplicationTerms getInterestMethod(){return this;}
+        LoanApplicationTerms getAmortizationMethod(){return this;}
+        boolean isDecliningBalnce(){return true;}
+        boolean isEqualInstallment(){return true;}
+        BigDecimal getActualFixedEmiAmount(){return null;}
+        void setPrincipal(Object... args){throw outside();}
+        void setFixedPrincipalAmount(Object... args){throw outside();}
+        void setFixedEmiAmount(BigDecimal amount){throw outside();}
+        void setCurrentPeriodFixedEmiAmount(BigDecimal amount){throw outside();}
+        void setCurrentPeriodFixedPrincipalAmount(BigDecimal amount){throw outside();}
+        void updateAnnualNominalInterestRate(Object... args){throw outside();}
+        void setTotalPrincipalAccounted(Object... args){throw outside();}
+        void updateExcludePeriodsForCalculation(Object... args){throw outside();}
+        void updateNumberOfRepayments(Object... args){throw outside();}
+        void updateAccountedTillPeriod(Object... args){throw outside();}
+        void updatePrincipalGrace(Object... args){throw outside();}
+        void updateInterestPaymentGrace(Object... args){throw outside();}
+        void updatePeriodNumberApplicableForPrincipalOrInterestGrace(Object... args){throw outside();}
+        void updateTotalInterestAccounted(Object... args){throw outside();}
+    }
+    static class MonetaryCurrency {}
+    static class ApplicationCurrency {}
+    static final Money ZERO = new Money(0);
+    record Money(int amount) {
+        static Money zero(Object c){return ZERO;}
+        static Money of(Object c,BigDecimal b){return new Money(b.intValueExact());}
+        Money zero(){return ZERO;}
+        Money dividedBy(Object... args){throw outside();}
+        Money plus(Money m){return new Money(amount + m.amount);}
+        Money plus(BigDecimal b){return new Money(amount + b.intValueExact());}
+        Money minus(BigDecimal b){return new Money(amount - b.intValueExact());}
+        Money minus(Money m){return new Money(amount - m.amount);}
+        BigDecimal getAmount(){return BigDecimal.valueOf(amount);}
+        MonetaryCurrency getCurrency(){return new MonetaryCurrency();}
+        boolean isZero(){return amount == 0;}
+        boolean isLessThanZero(){return amount < 0;}
+        boolean isGreaterThanZero(){return amount > 0;}
+        boolean isGreaterThan(Money m){return amount > m.amount;}
+        boolean isGreaterThanOrEqualTo(Money m){return amount >= m.amount;}
+    }
+    static class LoanCharge {}
+    record LoanTransaction(LocalDate getTransactionDate,int amount) {
+        boolean isPaymentTransaction(){return true;}
+        static LoanTransaction copyTransactionProperties(LoanTransaction t){return new LoanTransaction(t.getTransactionDate,t.amount);}
+    }
+    static class RecalculationDetail {
+        final LocalDate date; final LoanTransaction transaction; boolean processed;
+        RecalculationDetail(LocalDate date, LoanTransaction transaction){this.date = date; this.transaction = transaction;}
+        LocalDate getTransactionDate(){return date;}
+        LoanTransaction getTransaction(){return transaction;}
+        boolean isProcessed(){return processed;}
+        void setProcessed(boolean b){processed = b;}
+    }
+    static class LoanRepaymentScheduleTransactionProcessor {
+        int payments;
+        void handleRepaymentSchedule(List<LoanTransaction> batch,MonetaryCurrency currency,
+                List<LoanRepaymentScheduleInstallment> rows){
+            var row = rows.getLast();
+            if (!row.getDueDate().equals(batch.getFirst().getTransactionDate()) ||
+                row.interest.amount() != batch.getFirst().amount()) throw outside();
+            payments += batch.size(); // Payment fully absorbed by accrued interest.
+        }
+    }
+    static class Loan {
+        List<LoanRepaymentScheduleInstallment> rows = new ArrayList<>();
+        List<LoanTransaction> txns = new ArrayList<>();
+        void append(LocalDate due, int principal){
+            if (principal == 0) txns.add(new LoanTransaction(due,1));
+            rows.add(new LoanRepaymentScheduleInstallment(null, rows.size()+1,
+                    rows.isEmpty()? ORIGIN : rows.getLast().getDueDate(), due, BigDecimal.valueOf(principal),
+                    BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO, principal==0,null,null));
+        }
+        List<LoanTransaction> getLoanTransactions(){return txns;}
+        List<LoanRepaymentScheduleInstallment> getRepaymentScheduleInstallments(){return rows;}
+        Set<LoanCharge> charges(){return new HashSet<>();}
+        Loan getLoanSummary(){return this;}
+        MonetaryCurrency getCurrency(){return new MonetaryCurrency();}
+        BigDecimal getTotalInterestCharged(){return BigDecimal.valueOf(rows.size());}
+    }
+    static class LoanRepaymentScheduleInstallment {
+        final LocalDate from,due;
+        final Money principal,interest;
+        final int number;
+        final boolean extra;
+        LoanRepaymentScheduleInstallment(Loan loan,int number, LocalDate from, LocalDate due, BigDecimal principal,
+                BigDecimal interest,BigDecimal fee, BigDecimal penalty,boolean extra,Object details,BigDecimal portion){
+            this.number=number; this.from=from; this.due=due; this.extra=extra;
+            this.principal=Money.of(null,principal); this.interest=Money.of(null,interest);
+        }
+        int getInstallmentNumber(){return number;}
+        LocalDate getDueDate(){return due;}
+        LocalDate getFromDate(){return from;}
+        Money getInterestCharged(MonetaryCurrency c){return interest;}
+        Money getPrincipal(MonetaryCurrency c){return principal;}
+        Money getDue(MonetaryCurrency c){return principal.plus(interest);}
+        Money getPrincipalCompleted(MonetaryCurrency c){return ZERO;}
+        Money getFeeChargesCharged(MonetaryCurrency c){return ZERO;}
+        Money getPenaltyChargesCharged(MonetaryCurrency c){return ZERO;}
+        boolean isRecalculatedInterestComponent(){return extra;}
+        BigDecimal getRescheduleInterestPortion(){return null;}
+        void resetDerivedComponents(){}
+    }
+    record LoanScheduleDTO(List<LoanRepaymentScheduleInstallment> rows, LoanScheduleModel schedule){
+        static LoanScheduleDTO from(List<LoanRepaymentScheduleInstallment> rows,LoanScheduleModel schedule){
+            return new LoanScheduleDTO(rows,schedule);
+        }
+    }
+    record LoanScheduleModel(List<LoanScheduleModelPeriod> getPeriods) {
+        static LoanScheduleModel from(Collection<LoanScheduleModelPeriod> periods,Object... args){return new LoanScheduleModel(new ArrayList<>(periods));}
+        static LoanScheduleModel withLoanScheduleModelPeriods(Collection<LoanScheduleModelPeriod> periods,LoanScheduleModel original){
+            return new LoanScheduleModel(new ArrayList<>(periods));
+        }
+    }
+    static abstract class LoanScheduleModelDisbursementPeriod extends LoanScheduleModelPeriod {
+        static LoanScheduleModelDisbursementPeriod disbursement(Object... args){throw outside();}
+    }
+    static abstract class LoanScheduleModelPeriod {
+        abstract int periodNumber();
+        abstract LocalDate periodFromDate();
+        abstract LocalDate periodDueDate();
+        abstract BigDecimal principalDue();
+        abstract BigDecimal interestDue();
+        abstract boolean isRecalculatedInterestComponent();
+        boolean isRepaymentPeriod(){return true;}
+        BigDecimal feeChargesDue(){return BigDecimal.ZERO;}
+        BigDecimal penaltyChargesDue(){return BigDecimal.ZERO;}
+        Object getLoanCompoundingDetails(){return null;}
+        BigDecimal rescheduleInterestPortion(){return null;}
+        boolean isEMIFixedSpecificToInstallment(){throw outside();}
+        void addInterestAmount(Money m){throw outside();}
+        void setRescheduleInterestPortion(BigDecimal b){throw outside();}
+        void setEMIFixedSpecificToInstallmentTrue(){throw outside();}
+    }
+    static class LoanScheduleModelRepaymentPeriod extends LoanScheduleModelPeriod {
+        final int number;
+        final LocalDate from, due;
+        final BigDecimal principal, interest;
+        final boolean extra;
+        LoanScheduleModelRepaymentPeriod(int n,LocalDate from,LocalDate due,BigDecimal p,BigDecimal i,boolean extra){
+            number=n; this.from=from; this.due=due; principal=p; interest=i; this.extra=extra;
+        }
+        int periodNumber(){return number;}
+        LocalDate periodFromDate(){return from;}
+        LocalDate periodDueDate(){return due;}
+        BigDecimal principalDue(){return principal;}
+        BigDecimal interestDue(){return interest;}
+        boolean isRecalculatedInterestComponent(){return extra;}
+        static LoanScheduleModelPeriod repayment(int n,LocalDate from,LocalDate due,Money p,Money outstanding,
+                Money interest,Money fee,Money penalty,Money total,boolean extra){
+            return new LoanScheduleModelRepaymentPeriod(n,from,due,p.getAmount(),interest.getAmount(),extra);
+        }
+    }
+    static class LoanScheduleParams {
+        Money outstanding,capital = ZERO,interest = ZERO,reduced = ZERO;
+        LocalDate start,actual;
+        int number,period;
+        List<LoanRepaymentScheduleInstallment> installments;
+        Collection<RecalculationDetail> transactions;
+        LoanRepaymentScheduleTransactionProcessor processor;
+        static LoanScheduleParams createLoanScheduleParamsForCompleteUpdate(Object... args){return new LoanScheduleParams();}
+        static LoanScheduleParams createLoanScheduleParams(Object... args){throw outside();}
+        static LoanScheduleParams createLoanScheduleParamsForPartialUpdate(int period, int number, int days,
+                LocalDate start, LocalDate actual, Money capital, Money interest, Money fees, Money penalties,
+                Money expected, Money grace, Money reduced, Map<LocalDate,Money> principalMap, Map<LocalDate,Money> late,
+                Map<LocalDate,Money> compounding, Money uncompounded, Map<LocalDate,Money> disburse, Money principal,
+                Money outstanding, Money rest,List<LoanRepaymentScheduleInstallment> rows,
+                Collection<RecalculationDetail> transactions,LoanRepaymentScheduleTransactionProcessor processor,
+                LocalDate till,MonetaryCurrency currency,boolean recalculate){
+            var p = new LoanScheduleParams();
+            p.period=period; p.number=number; p.start=start; p.actual=actual;
+            p.capital=capital; p.interest=interest; p.reduced=reduced; p.outstanding=outstanding;
+            p.installments=rows; p.transactions=transactions; p.processor=processor;
+            return p;
+        }
+        boolean isPartialUpdate(){return installments!=null;}
+        LocalDate getActualRepaymentDate(){return actual;}
+        void setActualRepaymentDate(LocalDate d){actual=d;}
+        LocalDate getPeriodStartDate(){return start;}
+        void setPeriodStartDate(LocalDate d){start=d;}
+        int getInstalmentNumber(){return number;}
+        int getPeriodNumber(){return period;}
+        void incrementInstalmentNumber(){number++;}
+        void incrementPeriodNumber(){period++;}
+        Money getOutstandingBalance(){return outstanding;}
+        Money getOutstandingBalanceAsPerRest(){return outstanding;}
+        void setOutstandingBalance(Money m){outstanding=m;}
+        void setOutstandingBalanceAsPerRest(Money m){}
+        void reduceOutstandingBalance(Money m){outstanding=outstanding.minus(m);}
+        Money getPrincipalToBeScheduled(){return new Money(300);}
+        void setPrincipalToBeScheduled(Money m){throw outside();}
+        Money getTotalCumulativePrincipal(){return capital;}
+        Money getTotalCumulativeInterest(){return interest;}
+        void addTotalCumulativePrincipal(Money m){capital=capital.plus(m);}
+        void addTotalCumulativeInterest(Money m){interest=interest.plus(m);}
+        Money getReducePrincipal(){return reduced;}
+        void setReducePrincipal(Money m){reduced=m;}
+        void addReducePrincipal(Money m){reduced=reduced.plus(m);}
+        void reduceReducePrincipal(Money m){reduced=reduced.minus(m);}
+        List<LoanRepaymentScheduleInstallment> getInstallments(){return installments;}
+        Collection<RecalculationDetail> getRecalculationDetails(){return transactions;}
+        LoanRepaymentScheduleTransactionProcessor getLoanRepaymentScheduleTransactionProcessor(){return processor;}
+        Map<LocalDate,Money> getDisburseDetailMap(){return Map.of();}
+        Map<LocalDate,Money> getLatePaymentMap(){return Map.of();}
+        Map<LocalDate,Money> getCompoundingMap(){return Map.of();}
+        Map<LocalDate,Map<LocalDate,Money>> getCompoundingDateVariations(){return new HashMap<>();}
+        LocalDate getScheduleTillDate(){return null;}
+        boolean applyInterestRecalculation(){return true;}
+        int getLoanTermInDays(){return 0;}
+        void addLoanTermInDays(int n){}
+        void addTotalRepaymentExpected(Money m){}
+        Money getTotalRepaymentExpected(){return capital.plus(interest);}
+        Money getTotalFeeChargesCharged(){return ZERO;}
+        Money getTotalPenaltyChargesCharged(){return ZERO;}
+        Money getTotalOutstandingInterestPaymentDueToGrace(){return ZERO;}
+        void setTotalOutstandingInterestPaymentDueToGrace(Money m){}
+    }
+    static class ScheduleDateException extends RuntimeException {ScheduleDateException(Object... args){throw outside();}}
+    static class MultiDisbursementEmiAmountException extends RuntimeException {MultiDisbursementEmiAmountException(Object... args){throw outside();}}
+    static class PaymentPeriodsInOneYearCalculator {
+        double calculatePortionOfRepaymentPeriodInterestChargingGrace(Object... args){return 0;}
+    }
+    record PrincipalInterest(Money principal, Money interest,Money interestPaymentDueToGrace){}
+    PrincipalInterest calculatePrincipalInterestComponentsForPeriod(Object... args){
+        return new PrincipalInterest(new Money(100),new Money(1),ZERO);
+    }
+    Money calculateExpectedPrincipalPortion(Object... args){return new Money(100);}
+    Money fetchEarlyPaidAmount(Object... args){return ZERO;}
+    Money getPrincipalToBeScheduled(LoanApplicationTerms t){return t.getPrincipal();}
+    Money updateCompoundingDetailsForPartialScheduleGeneration(Object... args){return ZERO;}
+    Money updateBalanceForInterestCalculation(Object... args){return ZERO;}
+    Money applyEarlyPaymentStrategy(Object... args){throw outside();}
+    Money addInterestOnlyRepaymentScheduleForCurrentdate(Object... args){throw outside();}
+    BigDecimal getDisbursementAmount(Object... args){throw outside();}
+    BigDecimal deriveTotalChargesDueAtTimeOfDisbursement(Object... args){return BigDecimal.ZERO;}
+    LocalDate getNextRestScheduleDate(LocalDate d,Object... args){return d.plusDays(1);}
+    LocalDate calculateInterestStartDateForPeriod(LoanApplicationTerms terms,LocalDate start,Object... args){return start;}
+    Object mergeVariationsToMap(Object... args){return Map.of();}
+    void handleRecalculationForNonDueDateTransactions(Object... args){
+        if (!((Collection<?>)args[12]).isEmpty()) throw outside();
+    }
+    LoanScheduleModelPeriod handleRecalculationForTransactions(Object... args){
+        if (!((Collection<?>)args[10]).isEmpty()) throw outside();
+        return (LoanScheduleModelPeriod) args[13];
+    }
+    Set<LoanCharge> seperateTotalCompoundingPercentageCharges(Object... args){return Set.of();}
+    Collection<LoanScheduleModelPeriod> createNewLoanScheduleListWithDisbursementDetails(Object... args){return new ArrayList<>();}
+    void adjustInstallmentOrPrincipalAmount(Object... args){throw outside();}
+    void updateAmortization(Object... args){}
+    void updateBalanceBasedOnDisbursement(Object... args){throw outside();}
+    void updateLatePaymentsToMap(Object... args){}
+    void updateMapWithAmount(Object... args){}
+    void updateCompoundingDetails(Object... args){}
+    void updatePeriodsWithCharges(Object... args){}
+    void applyChargesForCurrentPeriod(Object... args){}
+    void updateAmountsWithEffectiveDate(Object... args){}
+    void populateCompoundingDatesInPeriod(Object... args){}
+}
