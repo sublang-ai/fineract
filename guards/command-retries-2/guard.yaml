@@ -33,9 +33,10 @@ cases:
     steps:
       - event: submit
         params: { target: original, failure: 2 }
-        effect: { invoked: true, wrote: false, receipt: false }
-      - event: retry
-        effect: { invoked: true, wrote: true, receipt: true }
+        effect: { invoked: true, wrote: true }
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: false, wrote: false }
   - case: independent scope
     steps:
       - event: submit
@@ -76,6 +77,13 @@ cases:
         effect: { invoked: true, wrote: true, receipt: true }
       - event: retry
         effect: { invoked: true, wrote: true, receipt: true }
+  - case: replay after failed save
+    steps:
+      - event: submit
+        params: { target: original, failure: 2 }
+        effect: { invoked: true, wrote: true }
+      - event: retry
+        effect: { invoked: true, wrote: true }
   - case: external replay
     steps:
       - event: submit

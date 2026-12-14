@@ -1,0 +1,41 @@
+Protect critical behavior on every change
+
+command-retries-2 — checks the rule command-retries-1:
+  While a standalone legacy synchronous command has committed a business write, when another attempt
+  starts for the same tenant, action, entity and idempotency key, Fineract shall neither invoke its
+  handler nor commit another business write, even on an internal retry after a lost commit
+  acknowledgement. This protection ends only when cleanup commits deletion of the processed record
+  at or after the configured number of days from its original UTC creation time.
+  Approval: not approved — changed: item command-retries-2
+    review the rule and the cases, then run spex approve command-retries-2
+  Cases, without the code: each of 2 translations allows the 4 permitted cases and forbids the 4 forbidden cases
+  Translations against each other: 2 translations, in agreement at every step TLC reached
+  On the model: Rule broken on the model — TLC 2.19 found it at step 2 of this sequence, in the model of translation a
+    1. submit target=original failure=2 -> invoked=true wrote=true receipt=false
+    2. retry
+       the model gives invoked=true wrote=true receipt=true
+       forbidden by the rule
+  Proofs: not checked — the rule is broken on the model
+  On the code: not validated — the rule is broken on the model
+  Result: Rule broken on the model
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 898c11a3d3 with changes, no files copied
+    limits: 300 seconds for each run of a tool and each command
+  Kept fault free-success-key: not tried — the rule is broken on the model
+  Kept fault premature-purge: not tried — the rule is broken on the model
+  Kept fault retry-skips-status: not tried — the rule is broken on the model
+  Forbidden case "internal replay": reproduced by no kept fault
+  Forbidden case "replay after failed save": reproduced by no kept fault
+  Forbidden case "external replay": reproduced by no kept fault
+  Forbidden case "premature reuse": reproduced by no kept fault
+  Does not pass — not approved; the result is Rule broken on the model; kept fault free-success-key not tried; kept fault premature-purge not tried; kept fault retry-skips-status not tried; forbidden case "internal replay" reproduced by no kept fault; forbidden case "replay after failed save" reproduced by no kept fault; forbidden case "external replay" reproduced by no kept fault; forbidden case "premature reuse" reproduced by no kept fault
+
+0 of 1 guards pass.

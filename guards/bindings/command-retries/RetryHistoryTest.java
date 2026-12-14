@@ -77,24 +77,28 @@ public final class RetryHistoryTest {
     }
 
     private void retryWithoutRequestAttributes() throws Exception {
-        var rolledBack = new Attempt.Effect(true, false, false);
+        // At this revision the handler's transaction commits before the result is saved.
+        var unreceipted = new Attempt.Effect(true, true, false);
+        var refused = new Attempt.Effect(false, false, false);
         var committed = new Attempt.Effect(true, true, true);
         var replay = new Attempt.Effect(false, false, true);
 
-        check(submit(Scope.original, 2), rolledBack);
-        check(retry(), committed);
-        check(submit(Scope.south, 2), rolledBack);
+        check(submit(Scope.original, 2), unreceipted);
+        // The business write is committed. The retry must not run the handler again.
+        check(retry(), refused);
+        check(submit(Scope.south, 2), unreceipted);
         // Abandon the failed call. Its under-processing row now coexists with committed receipts.
         check(submit(Scope.update, 1), committed);
         check(retry(), replay);
         check(submit(Scope.group, 0), committed);
         check(submit(Scope.other, 0), committed);
-        check(submit(Scope.south, 0), new Attempt.Effect(false, false, false));
-        for (Scope scope : new Scope[]{Scope.original, Scope.update, Scope.group, Scope.other}) {
+        check(submit(Scope.south, 0), refused);
+        check(submit(Scope.original, 0), refused);
+        for (Scope scope : new Scope[]{Scope.update, Scope.group, Scope.other}) {
             check(submit(scope, 0), replay);
         }
-        if (attempt.count("select count(*) from entries") != 4 || attempt.count("select count(*) from receipts") != 5) {
-            throw new AssertionError("Expected one initial row per scope and four durable writes");
+        if (attempt.count("select count(*) from entries") != 5 || attempt.count("select count(*) from receipts") != 5) {
+            throw new AssertionError("Expected one initial row and one durable write per scope");
         }
     }
 
@@ -103,7 +107,7 @@ public final class RetryHistoryTest {
         var replay = new Attempt.Effect(false, false, true);
         check(submit(Scope.original, 0), committed);
         long old = attempt.row;
-        check(submit(Scope.update, 2), new Attempt.Effect(true, false, false));
+        check(submit(Scope.update, 2), new Attempt.Effect(true, true, false));
         long unfinished = attempt.row;
         Attempt.elapse(List.of(attempt));
         trace.record("elapse", "{}", "{}");
@@ -121,12 +125,12 @@ public final class RetryHistoryTest {
         // Observe a replay even if cleanup released a young key early.
         check(submit(Scope.other, 0), replay);
         check(submit(Scope.update, 0), new Attempt.Effect(false, false, false));
-        if (writes != 2 || oldRemaining != 0 || kept != 2) {
-            throw new AssertionError("Cleanup must remove only the eligible processed record and preserve both writes");
+        if (writes != 3 || oldRemaining != 0 || kept != 2) {
+            throw new AssertionError("Cleanup must remove only the eligible processed record and preserve all three writes");
         }
         check(submit(Scope.original, 0), committed);
         check(submit(Scope.original, 0), replay);
-        if (attempt.count("select count(*) from entries") != 3 || attempt.count("select count(*) from receipts") != 3) {
+        if (attempt.count("select count(*) from entries") != 4 || attempt.count("select count(*) from receipts") != 3) {
             throw new AssertionError("Expected one new business write and one new receipt after cleanup");
         }
     }

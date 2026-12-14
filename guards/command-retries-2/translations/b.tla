@@ -1,3 +1,4 @@
+\* Not drafted independently: one agent drafted every translation of this guard.
 ---- MODULE b ----
 \* Licensed to the Apache Software Foundation (ASF) under one
 \* or more contributor license agreements. See the NOTICE file
@@ -17,7 +18,8 @@
 \* under the License.
 \* Translation of command-retries-2 over the rule command-retries-1, from
 \* SynchronousCommandProcessingService, CommandSourceService,
-\* CommandSourceRepository and PurgeProcessedCommandsTasklet.
+\* CommandSourceRepository and PurgeProcessedCommandsTasklet as they stand at
+\* e77f783609, the parent of FINERACT-2304.
 EXTENDS Declaration
 
 \* The model state. Each scope holds at most one command row, found by
@@ -26,13 +28,19 @@ EXTENDS Declaration
 \*             less than one retention period ago
 \*   old     - scopes whose row is PROCESSED and was made one retention
 \*             period ago or more
-\*   open    - scopes whose row saveInitial committed UNDER_PROCESSING and
-\*             whose result transaction rolled back
+\*   open    - scopes whose row saveInitialNewTransaction committed
+\*             UNDER_PROCESSING, whose handler transaction (processCommand)
+\*             committed, and whose result transaction rolled back
 \*   pending - the scope of the executeCommand paused at backoff, or Missing
 Start == [young |-> {}, old |-> {}, open |-> {}, pending |-> Missing]
 
 \* Rows that hold a successful persisted result.
 Processed(s) == s.young \cup s.old
+
+\* Scopes whose command has a committed business write: processCommand is
+\* @Transactional on its own, so the write is durable before the result is
+\* saved, with or without a PROCESSED row.
+Written(s) == Processed(s) \cup s.open
 
 \* The scope of an attempt: a submit names it; a retry resumes the paused call.
 AttemptScope(s, e) == IF e.event = "submit" THEN e.target ELSE s.pending
@@ -46,32 +54,27 @@ Legal(s, e) ==
 
 Effect(s, e) ==
   CASE e.event = "submit" ->
-         \* executeCommandAttempt, exceptionWhenTheRequestAlreadyProcessed:
-         \* PROCESSED throws IdempotentCommandProcessSucceedException, which
-         \* the policy does not retry; the context has no commandSource yet,
-         \* so persistFinalErrorResult stores nothing.
+         \* exceptionWhenTheRequestAlreadyProcessed: PROCESSED throws
+         \* IdempotentCommandProcessSucceedException, which the policy does
+         \* not retry; nothing is stored.
          IF e.target \in Processed(s)
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> TRUE]
          \* UNDER_PROCESSING in a fresh request, with no last exception
          \* recorded: IdempotentCommandProcessUnderProcessingException.
          ELSE IF e.target \in s.open
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> FALSE]
-         \* No row: saveInitial commits UNDER_PROCESSING on its own, then
-         \* processCommandAndSaveResult runs the handler. Failure 1 commits
-         \* and loses the acknowledgement; failure 2 rolls back the write and
-         \* the result.
-         ELSE [invoked |-> TRUE, wrote |-> (e.failure # 2),
-               receipt |-> (e.failure # 2)]
+         \* No row: three transactions in turn, the initial row, the handler
+         \* with its write, the result. Failures touch only the third:
+         \* 1 commits it and loses the acknowledgement, 2 rolls it back.
+         ELSE [invoked |-> TRUE, wrote |-> TRUE, receipt |-> (e.failure # 2)]
     [] e.event = "retry" ->
-         \* Retry: isRetry, the row is read by the command id kept in the
-         \* request. PROCESSED (lost acknowledgement): succeed exception, not
-         \* retried; persistFinalErrorResult either meets the version conflict
-         \* and throwIfCommitted, or stores a 200 result on the PROCESSED row.
+         \* The supplier runs again with the command id kept in the request.
+         \* PROCESSED (lost acknowledgement): succeed exception, not retried.
          IF s.pending \in Processed(s)
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> TRUE]
-         \* UNDER_PROCESSING with the injected failure as last exception: the
-         \* attempt goes on, the handler runs, and with no further storage
-         \* failure its write and result commit.
+         \* UNDER_PROCESSING with the injected failure as last exception: no
+         \* exception is thrown, processCommand runs the handler a second
+         \* time and commits its write; the result then commits.
          ELSE IF s.pending \in s.open
          THEN [invoked |-> TRUE, wrote |-> TRUE, receipt |-> TRUE]
          \* No row: unreachable, as only the failed submit precedes a retry.
@@ -83,8 +86,8 @@ After(s, e) ==
          \* Refused attempts change no row; a new submit ends any pending retry.
          IF e.target \in Processed(s) \cup s.open
          THEN [s EXCEPT !.pending = Missing]
-         \* Failure 2: the result flush fails and the transaction rolls back;
-         \* the call pauses at backoff.
+         \* Failure 2: the result flush fails and its transaction rolls back,
+         \* after the handler's write was committed; the call pauses at backoff.
          ELSE IF e.failure = 2
          THEN [s EXCEPT !.open = s.open \cup {e.target}, !.pending = e.target]
          \* Failure 0 or 1: write and result commit; 1 pauses at backoff.
@@ -105,7 +108,7 @@ After(s, e) ==
          [s EXCEPT !.young = {}, !.old = s.old \cup s.young, !.pending = Missing]
     \* purge: PurgeProcessedCommandsTasklet and deleteOlderEventsWithStatus
     \* delete PROCESSED rows with madeOnDate <= now - retention, the old ones;
-    \* the paused call is abandoned.
+    \* UNDER_PROCESSING rows are not matched; the paused call is abandoned.
     [] OTHER ->
          [s EXCEPT !.old = {}, !.pending = Missing]
 
@@ -117,7 +120,7 @@ When(e) == e.event = "submit" \/ e.event = "retry"
 \* command-retries-1: while a command in that scope has committed a business
 \* write, and cleanup has not committed the deletion of its processed record
 \* at or after the retention period from its original creation.
-While(s, e) == AttemptScope(s, e) \in Processed(s)
+While(s, e) == AttemptScope(s, e) \in Written(s)
 
 \* command-retries-1: neither invoke its handler nor commit another business
 \* write.
