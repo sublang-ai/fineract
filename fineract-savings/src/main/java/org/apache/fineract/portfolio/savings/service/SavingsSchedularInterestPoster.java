@@ -436,7 +436,7 @@ public class SavingsSchedularInterestPoster {
         }
         this.jdbcTemplate.batchUpdate(queryForTransactionUpdate, allUpdateParams);
 
-        final Map<String, SavingsAccountTransactionData> savingsAccountTransactionMap = new HashMap<>();
+        final HashMap<String, SavingsAccountTransactionData> savingsAccountTransactionMap = new HashMap<>();
         if (!allTransRefNo.isEmpty()) {
             log.debug("`Total No Of Interest Posting:` {}", allTransRefNo.size());
             List<SavingsAccountTransactionData> fetchedTransactions = fetchTransactionsFromIds(allTransRefNo);

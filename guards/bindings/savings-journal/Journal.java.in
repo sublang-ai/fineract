@@ -242,13 +242,9 @@ class Journal {
     }
     static class Transactions {
         long next = 42L;
-        // A JPA flush cascades to every new transaction of a managed account (CascadeType.ALL), not only to the saved one.
-        final List<SavingsAccount> managed = new ArrayList<>();
-        void assign(SavingsAccountTransaction tx) { if (tx.id == null) tx.id = next++; }
-        void flush() { managed.forEach(account -> account.transactions.forEach(this::assign)); }
-        void saveAndFlush(SavingsAccountTransaction tx) { assign(tx); flush(); }
-        void saveAndFlush(SavingsAccount account) { save(account); flush(); }
-        void save(SavingsAccount account) { if (!managed.contains(account)) managed.add(account); }
+        void saveAndFlush(SavingsAccountTransaction tx) { if (tx.id == null) tx.id = next++; }
+        void saveAndFlush(SavingsAccount account) { account.transactions.forEach(this::saveAndFlush); }
+        void save(SavingsAccount account) {}
     }
     static class Config {
         boolean isSavingsInterestPostingAtCurrentPeriodEnd() { return false; }
@@ -458,9 +454,6 @@ class ScheduledJournal extends Journal {
         void setId(Long id) { this.id = id; }
         void setRefNo(String value) { refNo = value; }
         String getRefNo() { return refNo; }
-        // This revision's job books an overdraft charge from these. The fixture posts no overdraft charge.
-        Long getAccountDebit() { throw new AssertionError(); }
-        Long getAccountCredit() { throw new AssertionError(); }
     }
 
     static class SavingsAccountData extends SavingsAccount {
@@ -599,6 +592,9 @@ class ScheduledJournal extends Journal {
         @SavingsSchedularInterestPoster.glAccountId/2@
         @SavingsSchedularInterestPoster.addJournalEntryPair/9@
         @SavingsSchedularInterestPoster.journalEntryParams/8@
+        @SavingsSchedularInterestPoster.isNewPosting/1@
+        @SavingsSchedularInterestPoster.isNewlyReversedInterest/2@
+        @SavingsSchedularInterestPoster.addJournalEntryReversalsForInterest/3@
         @SavingsSchedularInterestPoster.batchQueryForJournalEntries/0@
         @SavingsSchedularInterestPoster.batchQueryForSavingsSummaryUpdate/0@
         @SavingsSchedularInterestPoster.batchQueryForTransactionInsertion/0@
