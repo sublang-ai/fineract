@@ -63,14 +63,16 @@ The fixture neither parses source for a verdict nor computes expected schedules.
 1. `fetchRetainedInstallments` takes rows strictly before the cutoff.
    The grace-period trim cannot drop an interest-bearing final row.
    The retained-row loop in `rescheduleNextInstallments` advances the schedule
-   cursor and rolls it back on equality or overshoot, and, since the second
-   FINERACT-1450 commit, also where the generated date differs from the
-   retained row's date. It supplies the partial
+   cursor and rolls it back on equality or overshoot. Since the second
+   FINERACT-1450 commit it also rolls back where the generated date differs
+   from the retained row's date, and since FINERACT-1748 only where a due-date
+   variation is pending at that date. It supplies the partial
    parameters, including actual date, through the factory in the fixture,
    following `LoanScheduleParams.createLoanScheduleParamsForPartialUpdate`.
-2. The five-argument `generate` of this revision clears first-repayment
-   handling on every partial update (the condition added by FINERACT-1449 is not
-   yet present). `DefaultScheduledDateGenerator`
+2. The five-argument `generate` clears first-repayment handling on a partial
+   update only once the cursor has reached the first repayment date (the
+   condition FINERACT-1449 adds; before that commit it cleared it on every
+   partial update). `DefaultScheduledDateGenerator`
    chooses that date or advances a month. The fixture's monthly resolver is
    the identity for the third-day seed, as in this revision's `CalendarUtils.adjustDate`.
    The unroll collaborator excludes the first-of-month path. Java LocalDate
@@ -90,7 +92,7 @@ The fixture neither parses source for a verdict nor computes expected schedules.
    remaining dates by position. A missing contractual installment, an unexpected
    interest-only row in its place or an unlisted date gives zero for that slot.
    Excess rows and a lost advance prefix fail the binding.
-5. This revision's generator can refuse a rebuild with the production
+5. Before FINERACT-1449 the generator could refuse a rebuild with the production
    `ScheduleDateException` ("Due date can't be before period start date").
    The fixture's exception of that name is thrown only by the copied
    `generate`. The driver and the preview test report such a refusal as
