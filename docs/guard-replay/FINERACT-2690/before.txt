@@ -1,0 +1,61 @@
+Protect critical behavior on every change
+
+transfer-undo-2 — checks the rule transfer-undo-1:
+  Where both offices are accessible and both savings accounts are active without charges or
+  accruals, when an operator requests undo by the public execution ID of one of two live transfers
+  of equal amounts between the same savings accounts in isolation, the transfer service shall mark
+  only that execution reversed, request undo exactly once for its withdrawal and once for its
+  deposit with their respective account and movement IDs and transfer authorization, request no
+  other savings undo, reverse exactly those two savings movements, and preserve both executions’
+  links to their instructions and movements.
+  Approval: approved
+  Check record: written, commit guards/transfer-undo-2/checked.json
+  Cases, without the code: each of 2 translations allows the 3 permitted cases and forbids the 6 forbidden cases
+  Translations against each other: 2 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 1 state, 16 steps; the rule applied at 16 steps
+    TLC's own estimate of the chance it missed a state: 1.5E-17
+  Proofs: accepted — the proof system 3d9a552 proved, for any values, that each model keeps the rule and b agrees with a
+  On the code: 16 steps tested, each after a shortest sequence from a fresh start: 4 gave the model's effect, 12 an effect the rule forbids, 0 another effect, 0 not reached
+    1 of 3 permitted cases went as their steps state
+    25 records in 25 sequences: 5 matched, 20 gave an effect the rule forbids, 0 not the model's, 0 not judged; the rule applied at 25; they reached 4 of the model's 16 steps
+    Violated on the code — found at step 1 of the permitted case "undo the second run"
+      1. undo target=second shared=true sameDay=true descending=true
+         the model gives reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=true
+         the code gave   reversed={first, second} withdrawals={first, second} deposits={first, second} reversedWithdrawals={first, second} reversedDeposits={first, second} extra=false intact=true
+         forbidden by the rule
+    Case failed — case "undo the second run", step 1, field reversed: stated {second}, observed {first, second}
+    Case failed — case "undo the second run", step 1, field withdrawals: stated {second}, observed {first, second}
+    Case failed — case "undo the second run", step 1, field deposits: stated {second}, observed {first, second}
+    Case failed — case "undo the second run", step 1, field reversedWithdrawals: stated {second}, observed {first, second}
+    Case failed — case "undo the second run", step 1, field reversedDeposits: stated {second}, observed {first, second}
+    Case failed — case "undo the first run", step 1, field reversed: stated {first}, observed {}
+    Case failed — case "undo the first run", step 1, field withdrawals: stated {first}, observed {}
+    Case failed — case "undo the first run", step 1, field deposits: stated {first}, observed {}
+    Case failed — case "undo the first run", step 1, field reversedWithdrawals: stated {first}, observed {}
+    Case failed — case "undo the first run", step 1, field reversedDeposits: stated {first}, observed {}
+  Result: Violated on the code
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module reports every event truly and in order: checked in part, by each kept fault
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 9d70a6ebaa with changes, copied files sha256 d5729bc2b7f7
+    limits: 300 seconds for each run of a tool and each command
+  Kept fault live: caught at step 1 of the permitted case "undo the second run"
+    1. undo target=second shared=true sameDay=true descending=true
+       the model gives reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=true
+       the code gave   reversed={first, second} withdrawals={first, second} deposits={first, second} reversedWithdrawals={} reversedDeposits={} extra=false intact=true
+       forbidden by the rule
+  Forbidden case "sweep both runs": reproduced by no kept fault
+  Forbidden case "omit the deposit": reproduced by no kept fault
+  Forbidden case "cross the deposits": reproduced by no kept fault
+  Forbidden case "lose a link": reproduced by no kept fault
+  Forbidden case "request without reversal": reproduced by no kept fault
+  Forbidden case "same day collateral reversal": reproduced by no kept fault
+  Does not pass — the result is Violated on the code; forbidden case "sweep both runs" reproduced by no kept fault; forbidden case "omit the deposit" reproduced by no kept fault; forbidden case "cross the deposits" reproduced by no kept fault; forbidden case "lose a link" reproduced by no kept fault; forbidden case "request without reversal" reproduced by no kept fault; forbidden case "same day collateral reversal" reproduced by no kept fault
+
+0 of 1 guards pass.
