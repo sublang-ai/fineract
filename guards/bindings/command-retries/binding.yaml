@@ -37,13 +37,23 @@ events:
       receipt: bool # successful persisted result on the command row after the attempt
   # Resume the pending internal retry in the same executeCommand and scope.
   # Only possible immediately after an injected failure occurred, before any
-  # new submit. The policy allows one retry. No further storage failure.
+  # new submit, elapsed period or cleanup. The policy allows one retry. No further storage failure.
   retry:
     effect:
       invoked: bool # handler entered during this retry
       wrote: bool # new business write committed during this retry
       receipt: bool # successful persisted result on the command row after the retry
+  # The audit clock starts at a fixed UTC instant and moves only here.
+  # Abandon any call paused at backoff, then advance by exactly the
+  # configured retention period (30 days). No cleanup runs during this wait.
+  elapse: {}
+  # Abandon any call paused at backoff, then run the processed-command
+  # purge tasklet to commit in each tenant at the current UTC instant.
+  # It reads the same configured period. Subsequent attempts observe the result.
+  purge: {}
 files:
+  - guard-tests/spex/ProbeRecords.java
+  - fineract-core/src/main/java/org/apache/fineract/commands/jobs/PurgeProcessedCommandsTasklet.java
   - fineract-core/src/main/java/org/apache/fineract/commands/service/SynchronousCommandProcessingService.java
   - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandSourceService.java
   - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandProcessingResultType.java
@@ -58,6 +68,7 @@ files:
   - fineract-core/src/main/java/org/apache/fineract/commands/service/IdempotencyKeyGenerator.java
   - fineract-core/src/main/java/org/apache/fineract/commands/service/IdempotencyKeyResolver.java
 code:
+  - fineract-core/src/main/java/org/apache/fineract/commands/jobs/PurgeProcessedCommandsTasklet.java
   - fineract-core/src/main/java/org/apache/fineract/commands/service/SynchronousCommandProcessingService.java
   - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandSourceService.java
   - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandProcessingResultType.java
@@ -66,3 +77,9 @@ code:
   - fineract-core/src/main/java/org/apache/fineract/commands/configuration/RetryConfigurationAssembler.java
 commands:
   - [node, guards/bindings/command-retries/build.mjs]
+  - [javac, -cp, "classes:deps/*", -d, classes, guard-tests/spex/ProbeRecords.java, guards/bindings/command-retries/RetryHistoryTest.java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  - guards/bindings/command-retries/Attempt.java
+  - guards/bindings/command-retries/RetryHistoryTest.java
+tests: [java, -cp, "classes:deps/*", RetryHistoryTest]

@@ -15,81 +15,111 @@
 \* KIND, either express or implied. See the License for the
 \* specific language governing permissions and limitations
 \* under the License.
-EXTENDS Declaration, Naturals, FiniteSets
+\* Translation of command-retries-2 over the rule command-retries-1, from
+\* SynchronousCommandProcessingService, CommandSourceService,
+\* CommandSourceRepository and PurgeProcessedCommandsTasklet.
+EXTENDS Declaration
 
-\* The model's state:
-\*   committed: the scopes whose command row is PROCESSED. The handler's
-\*              business write and the receipt committed together.
-\*   stuck:     the scopes whose command row stays UNDER_PROCESSING. saveInitial
-\*              committed the row, but the transaction that held the handler's
-\*              work rolled back.
-\*   pf:        the injected failure that left an internal retry pending
-\*              (0: none, 1: lost acknowledgement, 2: rolled back flush).
-\*   pt:        the scope of the pending retry, or Missing.
-Start == [committed |-> {}, stuck |-> {}, pf |-> 0, pt |-> Missing]
+\* The model state. Each scope holds at most one command row, found by
+\* findByActionNameAndEntityNameAndIdempotencyKey in its tenant.
+\*   young   - scopes whose row is PROCESSED and was made (madeOnDate_utc)
+\*             less than one retention period ago
+\*   old     - scopes whose row is PROCESSED and was made one retention
+\*             period ago or more
+\*   open    - scopes whose row saveInitial committed UNDER_PROCESSING and
+\*             whose result transaction rolled back
+\*   pending - the scope of the executeCommand paused at backoff, or Missing
+Start == [young |-> {}, old |-> {}, open |-> {}, pending |-> Missing]
 
-\* A fresh submit can always happen. A retry can happen only right after an
-\* injected failure left one pending.
+\* Rows that hold a successful persisted result.
+Processed(s) == s.young \cup s.old
+
+\* The scope of an attempt: a submit names it; a retry resumes the paused call.
+AttemptScope(s, e) == IF e.event = "submit" THEN e.target ELSE s.pending
+
+\* Calls are serialized; any submit, elapse or purge can happen. A retry
+\* exists only while a call is paused at backoff after an injected failure.
 Legal(s, e) ==
   CASE e.event = "submit" -> TRUE
-    [] e.event = "retry"  -> s.pf # 0
-
-\* The scope the attempt works on.
-Target(s, e) == IF e.event = "submit" THEN e.target ELSE s.pt
-
-After(s, e) ==
-  CASE e.event = "submit" ->
-         \* SynchronousCommandProcessingService.exceptionWhenTheRequestAlreadyProcessed:
-         \* the row is PROCESSED, so IdempotentCommandProcessSucceedException is thrown.
-         \* The retry policy does not retry it, and nothing changes.
-         IF e.target \in s.committed
-         THEN [committed |-> s.committed, stuck |-> s.stuck, pf |-> 0, pt |-> Missing]
-         \* The row is UNDER_PROCESSING and a fresh request has no last exception,
-         \* so IdempotentCommandProcessUnderProcessingException is thrown. Nothing changes.
-         ELSE IF e.target \in s.stuck
-         THEN [committed |-> s.committed, stuck |-> s.stuck, pf |-> 0, pt |-> Missing]
-         \* saveInitial, then CommandSourceService.processCommandAndSaveResult in one transaction
-         ELSE IF e.failure = 0
-         THEN [committed |-> s.committed \cup {e.target}, stuck |-> s.stuck, pf |-> 0, pt |-> Missing]
-         \* The COMMIT succeeded but its acknowledgement was lost. The retry policy will retry.
-         ELSE IF e.failure = 1
-         THEN [committed |-> s.committed \cup {e.target}, stuck |-> s.stuck, pf |-> 1, pt |-> e.target]
-         \* The result flush failed and the transaction rolled back. The initial row
-         \* stays UNDER_PROCESSING, and the retry policy will retry.
-         ELSE [committed |-> s.committed, stuck |-> s.stuck \cup {e.target}, pf |-> 2, pt |-> e.target]
-    [] e.event = "retry" ->
-         \* isRetry: the command id is in the request context. The row is PROCESSED, so
-         \* IdempotentCommandProcessSucceedException is thrown. persistFinalErrorResult
-         \* meets an optimistic lock conflict, and throwIfCommitted keeps the stored result.
-         IF s.pf = 1
-         THEN [committed |-> s.committed, stuck |-> s.stuck, pf |-> 0, pt |-> Missing]
-         \* isRetry: the row is UNDER_PROCESSING and the last exception is the injected
-         \* failure, so the attempt goes on. The handler runs, and the write and receipt commit.
-         ELSE [committed |-> s.committed \cup {s.pt}, stuck |-> s.stuck \ {s.pt}, pf |-> 0, pt |-> Missing]
+    [] e.event = "retry" -> s.pending \in Scope
+    [] OTHER -> TRUE
 
 Effect(s, e) ==
   CASE e.event = "submit" ->
-         IF e.target \in s.committed
+         \* executeCommandAttempt, exceptionWhenTheRequestAlreadyProcessed:
+         \* PROCESSED throws IdempotentCommandProcessSucceedException, which
+         \* the policy does not retry; the context has no commandSource yet,
+         \* so persistFinalErrorResult stores nothing.
+         IF e.target \in Processed(s)
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> TRUE]
-         ELSE IF e.target \in s.stuck
+         \* UNDER_PROCESSING in a fresh request, with no last exception
+         \* recorded: IdempotentCommandProcessUnderProcessingException.
+         ELSE IF e.target \in s.open
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> FALSE]
-         ELSE IF e.failure = 2
-         THEN [invoked |-> TRUE, wrote |-> FALSE, receipt |-> FALSE]
-         ELSE [invoked |-> TRUE, wrote |-> TRUE, receipt |-> TRUE]
+         \* No row: saveInitial commits UNDER_PROCESSING on its own, then
+         \* processCommandAndSaveResult runs the handler. Failure 1 commits
+         \* and loses the acknowledgement; failure 2 rolls back the write and
+         \* the result.
+         ELSE [invoked |-> TRUE, wrote |-> (e.failure # 2),
+               receipt |-> (e.failure # 2)]
     [] e.event = "retry" ->
-         IF s.pf = 1
+         \* Retry: isRetry, the row is read by the command id kept in the
+         \* request. PROCESSED (lost acknowledgement): succeed exception, not
+         \* retried; persistFinalErrorResult either meets the version conflict
+         \* and throwIfCommitted, or stores a 200 result on the PROCESSED row.
+         IF s.pending \in Processed(s)
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> TRUE]
-         ELSE [invoked |-> TRUE, wrote |-> TRUE, receipt |-> TRUE]
+         \* UNDER_PROCESSING with the injected failure as last exception: the
+         \* attempt goes on, the handler runs, and with no further storage
+         \* failure its write and result commit.
+         ELSE IF s.pending \in s.open
+         THEN [invoked |-> TRUE, wrote |-> TRUE, receipt |-> TRUE]
+         \* No row: unreachable, as only the failed submit precedes a retry.
+         ELSE [invoked |-> FALSE, wrote |-> FALSE, receipt |-> FALSE]
+    [] OTHER -> <<>>
 
-\* command-retries-1: "when a command attempt starts". A fresh submit and an
-\* internal retry each start an attempt.
+After(s, e) ==
+  CASE e.event = "submit" ->
+         \* Refused attempts change no row; a new submit ends any pending retry.
+         IF e.target \in Processed(s) \cup s.open
+         THEN [s EXCEPT !.pending = Missing]
+         \* Failure 2: the result flush fails and the transaction rolls back;
+         \* the call pauses at backoff.
+         ELSE IF e.failure = 2
+         THEN [s EXCEPT !.open = s.open \cup {e.target}, !.pending = e.target]
+         \* Failure 0 or 1: write and result commit; 1 pauses at backoff.
+         ELSE [s EXCEPT !.young = s.young \cup {e.target},
+                        !.pending = IF e.failure = 1 THEN e.target ELSE Missing]
+    [] e.event = "retry" ->
+         IF s.pending \in Processed(s)
+         THEN [s EXCEPT !.pending = Missing]
+         \* The row keeps its original madeOnDate; no time has passed.
+         ELSE IF s.pending \in s.open
+         THEN [s EXCEPT !.open = s.open \ {s.pending},
+                        !.young = s.young \cup {s.pending},
+                        !.pending = Missing]
+         ELSE [s EXCEPT !.pending = Missing]
+    \* elapse: the audit clock moves by exactly the retention period; the
+    \* paused call is abandoned.
+    [] e.event = "elapse" ->
+         [s EXCEPT !.young = {}, !.old = s.old \cup s.young, !.pending = Missing]
+    \* purge: PurgeProcessedCommandsTasklet and deleteOlderEventsWithStatus
+    \* delete PROCESSED rows with madeOnDate <= now - retention, the old ones;
+    \* the paused call is abandoned.
+    [] OTHER ->
+         [s EXCEPT !.old = {}, !.pending = Missing]
+
+\* command-retries-1: when another attempt starts for the same tenant,
+\* action, entity and idempotency key, whether a fresh request or the
+\* internal retry.
 When(e) == e.event = "submit" \/ e.event = "retry"
 
-\* command-retries-1: "While a business write has already committed for the same
-\* tenant, action, entity and idempotency key"
-While(s, e) == Target(s, e) \in s.committed
+\* command-retries-1: while a command in that scope has committed a business
+\* write, and cleanup has not committed the deletion of its processed record
+\* at or after the retention period from its original creation.
+While(s, e) == AttemptScope(s, e) \in Processed(s)
 
-\* command-retries-1: "Fineract shall neither invoke its handler nor commit another
-\* business write"
+\* command-retries-1: neither invoke its handler nor commit another business
+\* write.
 Shall(s, e, f) == ~f.invoked /\ ~f.wrote
 ====

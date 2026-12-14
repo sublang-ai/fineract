@@ -17,6 +17,7 @@
 
 01f7b1a015e33e2b62d5f5f37053306357ab1415fd181fcba7794f5d198c1126 org/projectlombok/lombok/1.18.46/lombok-1.18.46.jar
 1178f039e087884174e2affc46e484f4a8bd7f2a4e011d33dd9137709f740f80 org/springframework/spring-aop/7.0.8/spring-aop-7.0.8.jar
+1ff956ee90cae2ff29268b4ec8cb259493089dfd31281a7f87ed915fc4107fbf org/springframework/batch/spring-batch-core/6.0.5/spring-batch-core-6.0.5.jar
 13cd52c89b69b9dbd68188877f16bdbeb3ae524d351a2d947f31ae07684c420a io/github/resilience4j/resilience4j-retry/2.4.0/resilience4j-retry-2.4.0.jar
 1eb7d552414ebac00e30ab3e809138d810785f6d2c4271db77cdf0181f308f19 org/springframework/spring-context/7.0.8/spring-context-7.0.8.jar
 1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar
@@ -39,3 +40,4 @@ b75c957b798497435b9168c9677fae3c5cac5831d1badcf280b2bb4c57b12e4f org/springframe
 b81ebb0812b527510bd178f25ded9166bba9385dfb7a71363a54cd84c0f56cbb org/eclipse/persistence/org.eclipse.persistence.core/4.0.5/org.eclipse.persistence.core-4.0.5.jar
 be8a26b0e75c84c1b7600f759256fbc68d60333d89ec0ce3f784fc3ffa09aa8c jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.jar
 dd0ce1b55a3ed2080cb70f9c655850cda86c206862310009dcb5e5c95265a5e0 com/google/code/gson/gson/2.13.2/gson-2.13.2.jar
+eef13a52f1ef36465415bbc6666ef6f8bb36a97f8288f2d38f2e05eb045f7913 org/springframework/batch/spring-batch-infrastructure/6.0.5/spring-batch-infrastructure-6.0.5.jar

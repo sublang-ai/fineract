@@ -54,4 +54,6 @@ export async function start() {
 export const events = {
   submit: ({run}, {target, failure}) => run(target + ' ' + failure),
   retry: ({run}) => run('retry'),
+  elapse: ({run}) => run('elapse'),
+  purge: ({run}) => run('purge'),
 };

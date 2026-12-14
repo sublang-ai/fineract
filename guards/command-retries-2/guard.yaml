@@ -47,6 +47,28 @@ cases:
       - event: submit
         params: { target: original, failure: 0 }
         effect: { invoked: false, wrote: false, receipt: true }
+  - case: retention boundary
+    steps:
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: elapse
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: false, wrote: false, receipt: true }
+      - event: submit
+        params: { target: other, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: purge
+      - event: submit
+        params: { target: other, failure: 0 }
+        effect: { invoked: false, wrote: false, receipt: true }
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: false, wrote: false, receipt: true }
   - case: internal replay
     steps:
       - event: submit
@@ -59,6 +81,15 @@ cases:
       - event: submit
         params: { target: original, failure: 0 }
         effect: { invoked: true, wrote: true, receipt: true }
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+  - case: premature reuse
+    steps:
+      - event: submit
+        params: { target: original, failure: 0 }
+        effect: { invoked: true, wrote: true, receipt: true }
+      - event: purge
       - event: submit
         params: { target: original, failure: 0 }
         effect: { invoked: true, wrote: true, receipt: true }

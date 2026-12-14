@@ -41,10 +41,13 @@ async function materialize(line) {
   if (process.env.RETRY_JARS) {
     bytes = readFileSync(join(process.env.RETRY_JARS, file));
   } else {
-    try {
-      bytes = readFileSync(cached);
-    } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
+    for (const path of [cached, join(homedir(), '.m2/repository', artifact)]) {
+      try {
+        bytes = readFileSync(path);
+        if (verified(bytes)) break;
+      } catch (err) {
+        if (err.code !== 'ENOENT') throw err;
+      }
     }
     if (!bytes || !verified(bytes)) {
       const reply = await download('curl', ['-fsS', '--retry', '2', '--max-time', '60',
@@ -135,7 +138,11 @@ core('data.CommandProcessingResult', `
  }`);
 stub('commands.provider.CommandHandlerProvider', 'public interface CommandHandlerProvider {org.apache.fineract.commands.handler.NewCommandSourceHandler getHandler(String entity, String action);}');
 stub('commands.service.RecoverableErrorClassifier', 'public interface RecoverableErrorClassifier { boolean isRecoverable(Throwable e); }');
-stub('infrastructure.configuration.domain.ConfigurationDomainService', 'public interface ConfigurationDomainService { boolean isMakerCheckerEnabledForTask(String task); }');
+stub('infrastructure.configuration.domain.ConfigurationDomainService', `
+ public interface ConfigurationDomainService {
+   boolean isMakerCheckerEnabledForTask(String task);
+   default Long retrieveProcessedCommandsPurgeDaysCriteria(){return 30L;}
+ }`);
 stub('infrastructure.security.service.PlatformSecurityContext', `
  import org.apache.fineract.useradministration.domain.AppUser;
  public class PlatformSecurityContext {
@@ -160,7 +167,15 @@ core('exception.ErrorHandler', `
 core('serialization.ToApiJsonSerializer', 'public interface ToApiJsonSerializer<T> { String serializeResult(T value); default String serialize(T value){throw new UnsupportedOperationException();} }');
 core('serialization.FromJsonHelper', 'public interface FromJsonHelper {com.google.gson.JsonElement parse(String s);}');
 core('serialization.GoogleGsonSerializerHelper', 'public class GoogleGsonSerializerHelper {public static com.google.gson.Gson createSimpleGson(){return new com.google.gson.Gson();}}');
-core('service.DateUtils','public class DateUtils {public static java.time.OffsetDateTime getAuditOffsetDateTime(){return java.time.OffsetDateTime.parse("2025-01-01T00:00Z");}}');
+core('service.DateUtils', `
+ import java.time.OffsetDateTime;
+ public class DateUtils {
+   private static final OffsetDateTime START = OffsetDateTime.parse("2025-01-01T00:00Z");
+   private static OffsetDateTime now = START;
+   public static OffsetDateTime getAuditOffsetDateTime(){return now;}
+   public static void reset(){now = START;}
+   public static void advanceDays(long days){now = now.plusDays(days);}
+ }`);
 core('service.IpAddressUtils','public class IpAddressUtils {public static String getClientIp(){return null;}}');
 core('service.ThreadLocalContextUtil','public class ThreadLocalContextUtil {public static Object getContext(){return null;}}');
 core('service.TransactionBoundApplicationEventPublisher','public interface TransactionBoundApplicationEventPublisher {void publishEvent(Object e);}');
