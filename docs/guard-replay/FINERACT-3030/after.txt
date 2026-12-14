@@ -1,0 +1,108 @@
+Protect critical behavior on every change
+
+savings-journal-4 — checks the rule savings-journal-3:
+  Where savings use cash accounting, when a fee-free early fixed deposit closure paying out a
+  positive balance in cash or a savings interest update completes successfully, the system shall add
+  across all writers together exactly one complete posting set per new payout or positive interest
+  movement [savings-journal-1] and precisely the rows due for each previously booked movement
+  [savings-journal-2], preserving all earlier rows.
+  Approval: approved
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: 10 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 6 permitted cases went as their steps state
+    the project's tests ran with the probes on: 7 sequences of records, each whole
+    29 records in 29 sequences: 26 matched, 3 gave an effect the rule forbids, 0 not the model's, 0 not judged; the rule applied at 29; they reached 10 of the model's 10 steps
+    Violated on the code — found at record 1 of the sequence "scheduledCorrectionRegular" (22852.jsonl, seq "1")
+      1. reconcile split=false stage=2
+         the model gives regular=1 debt=0 remainder=0 other=false
+         the code gave   regular=0 debt=0 remainder=0 other=false
+         forbidden by the rule
+  Result: Violated on the code
+    the tests ended with status 1: Exception in thread "main" java.lang.AssertionError: Incorrect scheduled interest reversal
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 7a4e296f32 with changes, copied files sha256 42f9558c2795
+    limits: 300 seconds for each run of a tool and each command
+  Kept fault double-payout: caught at step 1 of the permitted case "cash closure"
+    1. close interest=false
+       the model gives payout=1 credit=0 other=false
+       the code gave   payout=2 credit=0 other=false
+       forbidden by the rule
+  Kept fault drop-remainder: caught at step 1 of the permitted case "split credit"
+    1. reconcile split=true stage=0
+       the model gives regular=0 debt=1 remainder=1 other=false
+       the code gave   regular=0 debt=1 remainder=0 other=false
+       forbidden by the rule
+  Kept fault duplicate-closure-payout: caught at step 1 of the permitted case "cash closure"
+    1. close interest=false
+       the model gives payout=1 credit=0 other=false
+       the code gave   payout=2 credit=0 other=false
+       forbidden by the rule
+  Kept fault first-reversal-only: caught at record 1 of the sequence "scheduledCorrectionRegular" (24391.jsonl, seq "1")
+    1. reconcile split=false stage=2
+       the model gives regular=1 debt=0 remainder=0 other=false
+       the code gave   regular=0 debt=0 remainder=0 other=false
+       forbidden by the rule
+  Kept fault misidentify: caught at step 1 of the permitted case "cash closure"
+    1. close interest=false
+       the model gives payout=1 credit=0 other=false
+       the code gave   payout=0 credit=0 other=true
+       forbidden by the rule
+  Kept fault orphan: caught at step 1 of the permitted case "cash closure"
+    1. close interest=false
+       the model gives payout=1 credit=0 other=false
+       the code gave   payout=0 credit=0 other=true
+       forbidden by the rule
+  Kept fault replay: caught at step 1 of the permitted case "cash closure"
+    1. close interest=false
+       the model gives payout=1 credit=0 other=false
+       the code gave   payout=2 credit=0 other=true
+       forbidden by the rule
+  Kept fault skip-nested: caught at step 1 of the permitted case "cash closure"
+    1. close interest=false
+       the model gives payout=1 credit=0 other=false
+       the code gave   payout=0 credit=0 other=false
+       forbidden by the rule
+  Kept fault skip-reversal: caught at step 1 of the permitted case "reverse both portions"
+    1. reconcile split=true stage=2
+       the model gives regular=0 debt=1 remainder=1 other=false
+       the code gave   regular=0 debt=0 remainder=0 other=false
+       forbidden by the rule
+  Kept fault swallow-interest: caught at step 1 of the permitted case "closing interest"
+    1. close interest=true
+       the model gives payout=1 credit=1 other=false
+       the code gave   payout=1 credit=0 other=false
+       forbidden by the rule
+  Forbidden case "missing payout": reproduced by kept fault skip-nested
+    skip-nested: the module, the forbidden case "missing payout"
+  Forbidden case "two balanced payouts": reproduced by kept faults double-payout, duplicate-closure-payout
+    double-payout: the module, the forbidden case "two balanced payouts"
+    duplicate-closure-payout: the module, the forbidden case "two balanced payouts"
+  Forbidden case "forgotten interest": reproduced by kept fault swallow-interest
+    swallow-interest: the module, the forbidden case "forgotten interest"
+  Forbidden case "missing portion": reproduced by kept fault drop-remainder
+    drop-remainder: the module, the forbidden case "missing portion"
+  Forbidden case "repeat credit": reproduced by kept fault replay
+    replay: the module, the forbidden case "repeat credit"
+  Forbidden case "lost reversal": reproduced by kept faults double-payout, drop-remainder, duplicate-closure-payout, first-reversal-only, misidentify, orphan, replay, skip-nested, skip-reversal, swallow-interest
+    double-payout: "scheduledCorrectionSplit" (23235.jsonl, seq "2")
+    drop-remainder: "scheduledCorrectionSplit" (23598.jsonl, seq "2")
+    duplicate-closure-payout: "scheduledCorrectionSplit" (23956.jsonl, seq "2")
+    first-reversal-only: "scheduledCorrectionSplit" (24391.jsonl, seq "2")
+    misidentify: "scheduledCorrectionSplit" (24815.jsonl, seq "2")
+    orphan: "scheduledCorrectionSplit" (25244.jsonl, seq "2")
+    replay: "scheduledCorrectionSplit" (25769.jsonl, seq "2")
+    skip-nested: "scheduledCorrectionSplit" (26369.jsonl, seq "2")
+    skip-reversal: the module, the forbidden case "lost reversal"
+    swallow-interest: "scheduledCorrectionSplit" (27374.jsonl, seq "2")
+  Does not pass — the result is Violated on the code
+
+0 of 1 guards pass.

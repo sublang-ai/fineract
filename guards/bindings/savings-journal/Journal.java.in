@@ -337,6 +337,7 @@ class Journal {
         void updateAlreadyPostedTransactions(Object... args) { throw new AssertionError(); }
 
         @DepositAccountDomainServiceJpa.handleFDAccountPreMatureClosure/5@
+        @DepositAccountDomainServiceJpa.handleClosureWithdrawal/8@
         @DepositAccountDomainServiceJpa.handleWithdrawal/7@
         @DepositAccountDomainServiceJpa.updateExistingTransactionsDetails/3@
         @DepositAccountDomainServiceJpa.postJournalEntries/4@
