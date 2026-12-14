@@ -135,4 +135,12 @@ through `SavingsAccountData.hasInterestReceivableMapping`, copied from the
 source, which joins `files` and `code`. `Build.java` copies that method and
 `newPostingTransaction` where the source has them, so that the tree without
 the FINERACT-2855 fix, which reads the GL account with `MathUtil.isZero`,
-still builds as a kept fault. A null GL account is not exercised.
+still builds as a kept fault.
+
+The driver never supplies a null GL account. `InterestCorrectionTest` does:
+`repeatNetDebitWithNullGlAccount` runs the job twice with negative earnings
+on an overdraft product whose GL account is null, and one debit of 5 must
+remain. The fault `null-gl-account-mapped` reads null as a mapping, as
+`!MathUtil.isZero(null)` did before the fix. It escapes every driver
+sequence and leaves two debits in that test. The reader itself never
+gives null, so the test supplies a value the job's query does not.

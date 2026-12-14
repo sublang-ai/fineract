@@ -33,6 +33,12 @@ final class InterestProbe implements AutoCloseable {
         trace = new ProbeRecords(name);
     }
 
+    // A product whose receivable GL account is supplied as given, null included.
+    InterestProbe(String name, String product, Long glAccountIdForInterestReceivable) throws IOException {
+        account = new Driver.SavingsAccountData(product, glAccountIdForInterestReceivable);
+        trace = new ProbeRecords(name);
+    }
+
     void net(boolean negative) throws IOException {
         account.negative = negative;
         post("net", "{\"negative\":" + negative + "}");

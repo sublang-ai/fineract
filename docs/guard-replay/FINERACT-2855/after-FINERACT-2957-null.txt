@@ -1,0 +1,116 @@
+Protect critical behavior on every change
+
+interest-4 — checks the rule interest-3:
+  When a manual credit or month-end savings interest run completes successfully, the system shall
+  leave exactly one live posting for each applicable component [interest-2] of each period due
+  through that cutoff [interest-1] and no others, each dated at period end for the current signed
+  amount, so that a rerun preserves the balance contribution and a correction replaces any obsolete
+  posting.
+  Approval: approved
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: 31 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 4 permitted cases went as their steps state
+    the project's tests ran with the probes on: 3 sequences of records, each whole
+    84 records in 44 sequences: 84 matched, 0 not judged; the rule applied at 84; they reached 31 of the model's 31 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 9c9d22de45 with changes, copied files sha256 eab3ed9163a6
+    limits: 300 seconds for each run of a tool and each command
+  Kept fault forget-cutoff: caught at step 2 of the permitted case "manual then job"
+    1. manual -> creditDays1to24=1 creditDays25to31=0 creditDays1to31=0 debitDays1to31=0 other=0 balance=24 amountChanged=false
+    2. monthly
+       the model gives creditDays1to24=1 creditDays25to31=1 creditDays1to31=0 debitDays1to31=0 other=0 balance=31 amountChanged=false
+       the code gave   creditDays1to24=1 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=55 amountChanged=false
+       forbidden by the rule
+  Kept fault inflate-components: caught at step 1 of the permitted case "separate components"
+    1. split earns=true owes=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=true
+       forbidden by the rule
+  Kept fault merge-components: caught at step 1 of the permitted case "separate components"
+    1. split earns=true owes=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+       forbidden by the rule
+  Kept fault no-reversal: caught at step 3 of the permitted case "net correction"
+    1. net negative=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+    2. net negative=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+    3. net negative=false
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=7 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+       forbidden by the rule
+  Kept fault null-gl-account-mapped: caught at record 2 of the sequence "repeatNetDebitWithNullGlAccount" (45248.jsonl, seq "3")
+    1. net negative=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+    2. net negative=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=2 other=0 balance=-10 amountChanged=false
+       forbidden by the rule
+  Kept fault post-zero: caught at step 3 of the permitted case "separate components"
+    1. split earns=true owes=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+    2. split earns=true owes=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+    3. split earns=true owes=false
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=7 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=2 debitDays1to31=0 other=0 balance=7 amountChanged=false
+       forbidden by the rule
+  Kept fault reader-drops-manual: caught at step 2 of the permitted case "manual then job"
+    1. manual -> creditDays1to24=1 creditDays25to31=0 creditDays1to31=0 debitDays1to31=0 other=0 balance=24 amountChanged=false
+    2. monthly
+       the model gives creditDays1to24=1 creditDays25to31=1 creditDays1to31=0 debitDays1to31=0 other=0 balance=31 amountChanged=false
+       the code gave   creditDays1to24=1 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=55 amountChanged=false
+       forbidden by the rule
+  Kept fault stale-net: caught at record 3 of the sequence "restoreNetDebit" (51484.jsonl, seq "1")
+    1. net negative=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+    2. net negative=false -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=7 amountChanged=false
+    3. net negative=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=7 amountChanged=false
+       forbidden by the rule
+  Kept fault stale-split: caught at record 3 of the sequence "restoreSplitAfterZero" (52456.jsonl, seq "2")
+    1. split earns=true owes=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+    2. split earns=false owes=false -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=0 other=0 balance=0 amountChanged=false
+    3. split earns=true owes=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=7 amountChanged=false
+       forbidden by the rule
+  Kept fault typed-lookup-without-mapping: caught at step 2 of the permitted case "net correction"
+    1. net negative=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+    2. net negative=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=2 other=0 balance=-10 amountChanged=false
+       forbidden by the rule
+  Kept fault typed-net: caught at step 2 of the permitted case "net correction"
+    1. net negative=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+    2. net negative=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=2 other=0 balance=-10 amountChanged=false
+       forbidden by the rule
+  Forbidden case "overlap": reproduced by kept faults forget-cutoff, reader-drops-manual
+    forget-cutoff: the module, the forbidden case "overlap"
+    reader-drops-manual: the module, the forbidden case "overlap"
+  Forbidden case "repeated debit": reproduced by kept faults null-gl-account-mapped, typed-lookup-without-mapping, typed-net
+    null-gl-account-mapped: "repeatNetDebitWithNullGlAccount" (45248.jsonl, seq "3")
+    typed-lookup-without-mapping: the module, the forbidden case "repeated debit"
+    typed-net: the module, the forbidden case "repeated debit"
+  Forbidden case "obsolete debit": reproduced by kept faults no-reversal, typed-lookup-without-mapping, typed-net
+    no-reversal: the module, the forbidden case "obsolete debit"
+    typed-lookup-without-mapping: the module, the forbidden case "obsolete debit"
+    typed-net: the module, the forbidden case "obsolete debit"
+  Forbidden case "lost credit": reproduced by kept fault merge-components
+    merge-components: the module, the forbidden case "lost credit"
+  Forbidden case "phantom component": reproduced by kept faults post-zero, typed-lookup-without-mapping
+    post-zero: the module, the forbidden case "phantom component"
+    typed-lookup-without-mapping: the module, the forbidden case "phantom component"
+  Forbidden case "offsetting errors": reproduced by kept fault inflate-components
+    inflate-components: the module, the forbidden case "offsetting errors"
+  Passes
+
+1 of 1 guards pass.

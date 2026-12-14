@@ -41,10 +41,21 @@ class InterestCorrectionTest {
         }
     }
 
+    // An overdraft product without the receivable mapping whose GL account is null, not the 0 the job's reader gives.
+    static List<Integer> repeatNetDebitWithNullGlAccount() throws IOException {
+        try (var ledger = new InterestProbe("repeatNetDebitWithNullGlAccount", "net", null)) {
+            ledger.net(true);
+            ledger.net(true);
+            return ledger.liveAmounts();
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         var net = restoreNetDebit();
         var split = restoreSplitAfterZero();
         if (!net.equals(List.of(-5))) throw new AssertionError("Net correction left " + net);
         if (!split.equals(List.of(-5, 7))) throw new AssertionError("Split correction left " + split);
+        var unmapped = repeatNetDebitWithNullGlAccount();
+        if (!unmapped.equals(List.of(-5))) throw new AssertionError("Null GL account left " + unmapped);
     }
 }

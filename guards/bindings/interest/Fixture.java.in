@@ -204,8 +204,12 @@ class Driver implements Posting {
         boolean negative, earns, owes;
         final List<SavingsAccountTransactionData> rows = new ArrayList<>();
         SavingsAccountData(String product) {
+            this(product, product.equals("split") ? 7L : 0L);
+        }
+        // A test may supply the GL account another way a product without the mapping can hold it: null.
+        SavingsAccountData(String product, Long glAccountIdForInterestReceivable) {
             this.product = product;
-            glAccountIdForInterestReceivable = splits() ? 7L : 0L;
+            this.glAccountIdForInterestReceivable = glAccountIdForInterestReceivable;
             rows.add(new SavingsAccountTransactionData(this, MARCH, new Money(100, null), Kind.ACTIVITY, false));
             if (splits())
                 rows.add(new SavingsAccountTransactionData(this, MARCH.plusDays(15), new Money(-50, null), Kind.ACTIVITY, false));
@@ -214,7 +218,7 @@ class Driver implements Posting {
         void updateTransactions(SavingsAccountTransactionData t) { rows.add(t); }
         boolean isAllowOverdraft() { return product.equals("net") || product.equals("split"); }
         boolean splits() { return product.equals("split"); }
-        // The job's row mapper reads the GL account with rs.getLong, so a product without the mapping holds 0.
+        // The job's row mapper reads the GL account with rs.getLong, so a product without the mapping holds 0 there.
         final Long glAccountIdForInterestReceivable;
         Long getGlAccountIdForInterestReceivable() { return glAccountIdForInterestReceivable; }
         // hasInterestReceivableMapping, from SavingsAccountData.
