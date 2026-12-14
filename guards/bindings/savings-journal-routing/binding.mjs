@@ -73,8 +73,8 @@ export async function start() {
   return {};
 }
 
-async function book(event, { accrual, transfer = false, amount, overdrawn }) {
-  return JSON.parse(await ask(`event ${event} ${accrual} ${transfer} ${amount} ${overdrawn}`));
+async function book(event, { accrual, transfer = false, amount, overdrawn, settlement = false }) {
+  return JSON.parse(await ask(`event ${event} ${accrual} ${transfer} ${amount} ${overdrawn} ${settlement}`));
 }
 
 export const events = {

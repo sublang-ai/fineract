@@ -15,26 +15,27 @@
 \* KIND, either express or implied. See the License for the
 \* specific language governing permissions and limitations
 \* under the License.
-\* The proofs of translation a: its model keeps the rule, for any values.
 EXTENDS SpexStatements_a, TLAPS
 
-\* The rule holds of the model's effect at one event, in any state.
-LEMMA RuleOne ==
-  ASSUME NEW s, NEW e \in Events
-  PROVE  (T!Legal(s, e) /\ T!When(e) /\ T!While(s, e)) => T!Shall(s, e, T!Effect(s, e))
-<1>1. CASE e.event = "postInterest"
-  BY <1>1 DEF Events, T!Effect, T!Shall, T!RuleSide, T!RuleContra
-<1>2. CASE e.event = "chargeOverdraftInterest"
-  BY <1>2 DEF Events, T!Effect, T!Shall, T!RuleSide, T!RuleContra
-<1>3. CASE e.event = "deposit"
-  BY <1>3 DEF Events, T!Effect, T!Shall, T!RuleSide, T!RuleContra
-<1>4. CASE e.event = "withdraw"
-  BY <1>4 DEF Events, T!Effect, T!Shall, T!RuleSide, T!RuleContra
-<1> QED BY <1>1, <1>2, <1>3, <1>4 DEF Events
+\* The two control legs are nonnegative and exhaust a positive amount,
+\* even if one leg is zero. The opposite entry therefore always exists.
+LEMMA Split ==
+  \A e \in Events : e.overdrawn <= e.amount =>
+    /\ T!CodeOverdraftLeg(e) = e.overdrawn
+    /\ T!CodeRestLeg(e) = e.amount - e.overdrawn
+    /\ T!CodeOverdraftLeg(e) + T!CodeRestLeg(e) = e.amount
+    /\ e.amount # 0
+BY DEF Events, T!CodeOverdraftLeg, T!CodeRestLeg
 
-\* The rule holds of the model's effect in every state, reached or not.
+\* The model's sign and opposite account match the table for each movement.
+LEMMA Routing ==
+  \A e : T!When(e) =>
+    /\ T!CodeSide(e) = T!RuleSide(e)
+    /\ T!CodeContra(e) = T!RuleContra(e)
+BY DEF T!When, T!CodeSide, T!RuleSide, T!CodeContra, T!RuleContra
+
 LEMMA RuleAnyState == \A s : RuleAt(s)
-BY RuleOne DEF RuleAt
+BY Split, Routing DEF RuleAt, T!Legal, T!Effect, T!Shall
 
 THEOREM RuleProved == KeepsRule
 <1>1. RuleAt(state) BY RuleAnyState

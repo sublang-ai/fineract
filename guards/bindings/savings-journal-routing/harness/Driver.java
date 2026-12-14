@@ -63,8 +63,8 @@ import org.springframework.context.ApplicationContext;
  *
  * <pre>
  * start                                       a fresh wiring: products, GL accounts, repositories, services
- * event &lt;type&gt; &lt;accrual&gt; &lt;transfer&gt; &lt;amount&gt; &lt;overdrawn&gt;
- *     books one movement through JournalEntryWritePlatformServiceImpl.createJournalEntriesForSavings and replies
+ * event &lt;type&gt; &lt;accrual&gt; &lt;transfer&gt; &lt;amount&gt; &lt;overdrawn&gt; &lt;settlement&gt;
+ *     books one movement through the accounting bridge or scheduled writer and replies
  *     {"overdraftControl":n,"savingsControl":n,"contra":n,"contraAmount":n}
  * </pre>
  *
@@ -97,9 +97,9 @@ public final class Driver {
                     driver = new Driver();
                     driver.wire();
                     out.println("ok");
-                } else if (w[0].equals("event") && driver != null && w.length == 6) {
+                } else if (w[0].equals("event") && driver != null && w.length == 7) {
                     out.println(driver.book(w[1], Boolean.parseBoolean(w[2]), Boolean.parseBoolean(w[3]), Integer.parseInt(w[4]),
-                            Integer.parseInt(w[5])));
+                            Integer.parseInt(w[5]), Boolean.parseBoolean(w[6])));
                 } else {
                     out.println("error unknown request: " + line);
                 }
@@ -202,8 +202,8 @@ public final class Driver {
         this.service = construct(JournalEntryWritePlatformServiceImpl.class, beans);
     }
 
-    /** Builds one movement's bridge data as SavingsAccount.deriveAccountingBridgeData and SavingsAccountTransaction.toMapData do. */
-    String book(final String event, final boolean accrual, final boolean transfer, final int amount, final int overdrawn) {
+    String book(final String event, final boolean accrual, final boolean transfer, final int amount, final int overdrawn,
+            final boolean settlement) throws Exception {
         final SavingsAccountTransactionType type = switch (event) {
             case "postInterest" -> SavingsAccountTransactionType.INTEREST_POSTING;
             case "chargeOverdraftInterest" -> SavingsAccountTransactionType.OVERDRAFT_INTEREST;
@@ -211,21 +211,33 @@ public final class Driver {
             case "withdraw" -> SavingsAccountTransactionType.WITHDRAWAL;
             default -> throw new IllegalArgumentException("unknown event " + event);
         };
-        final long product = accrual ? ACCRUAL_PRODUCT : CASH_PRODUCT;
+        if (settlement) {
+            if (!accrual || type != SavingsAccountTransactionType.OVERDRAFT_INTEREST) {
+                throw new IllegalArgumentException("only an accrual product's overdraft interest can settle a receivable");
+            }
+            return ScheduledChargeTest.post(this, new ScheduledChargeTest.Charge(true, amount, overdrawn, -overdrawn)).getFirst();
+        }
+        bridge(type, accrual, transfer, amount, overdrawn, SAVINGS_ACCOUNT);
+        return effect(accrual ? ACCRUAL_PRODUCT : CASH_PRODUCT, saved, type == SavingsAccountTransactionType.OVERDRAFT_INTEREST);
+    }
 
+    /** Builds one movement's bridge data as SavingsAccount.deriveAccountingBridgeData and SavingsAccountTransaction.toMapData do. */
+    void bridge(final SavingsAccountTransactionType type, final boolean accrual, final boolean transfer, final int amount,
+            final int overdrawn, final long accountId) {
+        final boolean recognition = type == SavingsAccountTransactionType.ACCRUAL;
         final Map<String, Object> transaction = new LinkedHashMap<>();
-        transaction.put("id", TRANSACTION);
+        transaction.put("id", recognition ? TRANSACTION - 1 : TRANSACTION);
         transaction.put("officeId", OFFICE);
         transaction.put("type", SavingsEnumerations.transactionType(type));
         transaction.put("reversed", false);
-        transaction.put("date", DATE);
+        transaction.put("date", recognition ? DATE.minusDays(1) : DATE);
         transaction.put("currencyCode", CURRENCY);
         transaction.put("amount", money(amount));
         transaction.put("overdraftAmount", money(overdrawn));
 
         final Map<String, Object> bridge = new LinkedHashMap<>();
-        bridge.put("savingsId", SAVINGS_ACCOUNT);
-        bridge.put("savingsProductId", product);
+        bridge.put("savingsId", accountId);
+        bridge.put("savingsProductId", accrual ? ACCRUAL_PRODUCT : CASH_PRODUCT);
         bridge.put("currencyCode", CURRENCY);
         bridge.put("officeId", OFFICE);
         bridge.put("cashBasedAccountingEnabled", !accrual);
@@ -236,16 +248,15 @@ public final class Driver {
 
         saved.clear();
         service.createJournalEntriesForSavings(bridge);
-        return effect(product);
     }
 
-    /** What the booked entries did to each GL account, read back from the entries the repository was given. */
-    String effect(final long product) {
+    /** What the booked entries did to each GL account, read at the repository or the JDBC insert. */
+    String effect(final long product, final List<JournalEntry> entries, final boolean charge) {
         final Map<Integer, GLAccount> mapped = productAccounts.get(product);
         final GLAccount overdraftControl = mapped.get(CashAccountsForSavings.OVERDRAFT_PORTFOLIO_CONTROL.getValue());
         final GLAccount savingsControl = mapped.get(CashAccountsForSavings.SAVINGS_CONTROL.getValue());
         final Map<GLAccount, BigDecimal> net = new LinkedHashMap<>();
-        for (JournalEntry entry : saved) {
+        for (JournalEntry entry : entries) {
             if (entry.isDebitEntry() == entry.isCreditEntry()) {
                 throw new IllegalStateException("an entry that is neither one debit nor one credit");
             }
@@ -268,14 +279,14 @@ public final class Driver {
                 contraAmount += whole(e.getValue());
             }
         }
-        final int contra = others.isEmpty() ? 0 : others.size() > 1 ? 7 : role(others.get(0), mapped);
+        final int contra = others.isEmpty() ? 0 : others.size() > 1 ? 7 : role(others.get(0), mapped, charge);
         return "{\"overdraftControl\":" + whole(net.getOrDefault(overdraftControl, BigDecimal.ZERO)) + ",\"savingsControl\":"
                 + whole(net.getOrDefault(savingsControl, BigDecimal.ZERO)) + ",\"contra\":" + contra + ",\"contraAmount\":"
                 + contraAmount + "}";
     }
 
     /** The contra code of binding.yaml for one GL account other than the two control accounts. */
-    int role(final GLAccount account, final Map<Integer, GLAccount> mapped) {
+    int role(final GLAccount account, final Map<Integer, GLAccount> mapped, final boolean charge) {
         if (account == activityAccounts.get(FinancialActivity.LIABILITY_TRANSFER.getValue())) {
             return 2;
         }
@@ -290,6 +301,9 @@ public final class Driver {
         }
         if (account == mapped.get(CashAccountsForSavings.INCOME_FROM_INTEREST.getValue())) {
             return 5;
+        }
+        if (charge && account == mapped.get(AccrualAccountsForSavings.INTEREST_RECEIVABLE.getValue())) {
+            return 8;
         }
         return 6;
     }

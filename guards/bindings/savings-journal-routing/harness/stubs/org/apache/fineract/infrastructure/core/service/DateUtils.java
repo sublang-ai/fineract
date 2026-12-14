@@ -20,6 +20,7 @@
 package org.apache.fineract.infrastructure.core.service;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 /** Stand-in for the date comparison of the branch closure check; the guard's office has no closure. */
 public final class DateUtils {
@@ -28,5 +29,13 @@ public final class DateUtils {
 
     public static boolean isBefore(final LocalDate first, final LocalDate second) {
         return first.isBefore(second);
+    }
+
+    public static LocalDate getBusinessLocalDate() {
+        return LocalDate.of(2026, 1, 15);
+    }
+
+    public static OffsetDateTime getAuditOffsetDateTime() {
+        return OffsetDateTime.parse("2026-01-15T00:00:00Z");
     }
 }

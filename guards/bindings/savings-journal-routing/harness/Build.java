@@ -99,7 +99,8 @@ public final class Build {
 
     /** The helper's methods the guard runs as they stand; every other method the processors call is a refusing stand-in. */
     static final Set<String> HELPER_REAL = Set.of("populateSavingsDtoFromMap", "createCashBasedJournalEntriesAndReversalsForSavings",
-            "checkForBranchClosures", "getLatestClosureByBranch", "getOfficeById");
+            "checkForBranchClosures", "getLatestClosureByBranch", "getOfficeById",
+            "createAccrualBasedDebitJournalEntriesAndReversalsForSavings", "createAccrualBasedCreditJournalEntriesAndReversalsForSavings");
 
     /** The keys of the accounting bridge data the driver writes, which its producers in the savings domain must write too. */
     static final Set<String> BRIDGE_KEYS = Set.of("savingsId", "savingsProductId", "currencyCode", "officeId",
@@ -143,6 +144,7 @@ public final class Build {
         }
         generateHelper();
         generateJournalEntryService();
+        generateScheduledWriter();
         generatePartial(CORE + "infrastructure/core/service/MathUtil.java", "public final class MathUtil", mathUtilSeeds(),
                 m -> !m.signature().contains("Money") && !m.signature().contains("Currency"));
         generatePartial(CORE + "portfolio/savings/service/SavingsEnumerations.java", "public final class SavingsEnumerations",
@@ -233,6 +235,32 @@ public final class Build {
         return names;
     }
 
+    static void generateScheduledWriter() throws IOException {
+        final String provider = "fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/";
+        final String selector = provider + "SavingsAccountWritePlatformServiceJpaRepositoryImpl.java";
+        final Unit writeService = Unit.parse(selector);
+        if (writeService.methods("postInterest").stream().noneMatch(m -> m.signature().startsWith("postInterest(SavingsAccountData,")
+                && writeService.ownCalls(m.tree).contains("selectAccountId"))) {
+            throw new BuildFailure("postInterest(SavingsAccountData,...) must invoke selectAccountId");
+        }
+        generatePartial(selector, "public class " + writeService.className(), Set.of("selectAccountId"), m -> true);
+        final Unit poster = Unit.parse("fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/"
+                + "SavingsSchedularInterestPoster.java");
+        final String batch = "batchUpdateJournalEntries";
+        if (poster.methods(batch).size() != 1 || poster.methods("batchUpdate").stream()
+                .noneMatch(m -> poster.ownCalls(m.tree).contains(batch))) {
+            throw new BuildFailure("SavingsSchedularInterestPoster.batchUpdate must invoke " + batch);
+        }
+        final List<String> excluded = List.of("addWithholdTaxJournalEntries", "addJournalEntryReversalsForWithholdTax",
+                "addJournalEntryReversalsForInterest");
+        final List<Member> closure = poster.closure(poster.methods(batch), m -> !excluded.contains(m.name));
+        final String stand = excluded.stream().map(name -> "    private void " + name
+                + "(Object... args) { throw new UnsupportedOperationException(\"" + name + "\"); }\n").collect(Collectors.joining());
+        writeClass(poster, "@RequiredArgsConstructor\npublic class SavingsSchedularInterestPoster",
+                poster.fieldsFor(closure) + body(closure) + stand, "RequiredArgsConstructor");
+        NOTES.add("from SavingsSchedularInterestPoster: " + closure.stream().map(Member::signature).toList());
+    }
+
     static void generatePartial(final String path, final String header, final Set<String> seeds,
             final java.util.function.Predicate<Member> usable) throws IOException {
         final Unit unit = Unit.parse(path);
@@ -277,6 +305,8 @@ public final class Build {
         final List<Path> sources = new ArrayList<>(javaFiles(GEN));
         sources.addAll(javaFiles(HARNESS.resolve("stubs")));
         sources.add(HARNESS.resolve("Driver.java"));
+        sources.add(HARNESS.resolve("ScheduledChargeTest.java"));
+        sources.add(ROOT.resolve("guard-tests/spex/ProbeRecords.java"));
         final String classPath = JARS.keySet().stream().map(Build::localJar).map(Path::toString).sorted().collect(Collectors.joining(java.io.File.pathSeparator));
         // Lombok reads lombok.config from the folders above each source; the generated sources sit under WORK
         Files.copy(ROOT.resolve("lombok.config"), WORK.resolve("lombok.config"));

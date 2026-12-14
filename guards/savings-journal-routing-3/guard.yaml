@@ -85,10 +85,30 @@ cases:
   - case: overdraft interest partly paid from the balance
     steps:
       - event: chargeOverdraftInterest
-        params: { accrual: true, amount: 7, overdrawn: 5 }
+        params: { accrual: true, settlement: false, amount: 7, overdrawn: 5 }
         effect: { overdraftControl: 5, savingsControl: 2, contra: 5, contraAmount: -7 }
   - case: overdraft interest debited to savings reference
     steps:
       - event: chargeOverdraftInterest
-        params: { accrual: true, amount: 7, overdrawn: 5 }
+        params: { accrual: true, settlement: false, amount: 7, overdrawn: 5 }
         effect: { overdraftControl: 0, savingsControl: 0, contra: 7, contraAmount: 0 }
+  - case: accrued overdraft interest settled
+    steps:
+      - event: chargeOverdraftInterest
+        params: { accrual: true, settlement: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: 5, savingsControl: 2, contra: 8, contraAmount: -7 }
+  - case: accrued overdraft interest counted twice
+    steps:
+      - event: chargeOverdraftInterest
+        params: { accrual: true, settlement: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: 5, savingsControl: 2, contra: 5, contraAmount: -7 }
+  - case: scheduled debit ignores the savings balance
+    steps:
+      - event: chargeOverdraftInterest
+        params: { accrual: true, settlement: true, amount: 7, overdrawn: 5 }
+        effect: { overdraftControl: 7, savingsControl: 0, contra: 8, contraAmount: -7 }
+  - case: cash charge exhausts the balance
+    steps:
+      - event: chargeOverdraftInterest
+        params: { accrual: false, settlement: false, amount: 7, overdrawn: 0 }
+        effect: { overdraftControl: 0, savingsControl: 7, contra: 5, contraAmount: -7 }

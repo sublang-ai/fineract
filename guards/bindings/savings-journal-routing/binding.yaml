@@ -21,8 +21,9 @@
 # helper's AccountingProcessorHelperImpl.populateSavingsDtoFromMap, the
 # processor factory, the cash and accrual processors for savings and the GL
 # account lookup and entry creation of AccountingProcessorHelperImpl
-# (review.md). Each event is one movement booked on its own; the product has
-# no payment-type mapping and the office no accounting closure.
+# (review.md). The scheduled writer also books overdraft interest at its
+# JDBC insert. Each effect covers one movement. The product has no
+# payment-type mapping and the office no accounting closure.
 format: 1
 events:
   # Interest the account earned is posted to it, as a transaction of type
@@ -61,6 +62,9 @@ events:
     params:
       # The savings product books with accrual accounting; false: cash.
       accrual: bool
+      # True when the charge settles interest already recognized in full
+      # on an accrual product. False for direct recognition, including cash.
+      settlement: bool
       # The amount of the transaction, in whole currency units.
       amount: 1..7
       # The overdrawn part of the amount, as the transaction records it in
@@ -72,8 +76,8 @@ events:
       overdraftControl: -7..7
       # As for postInterest: net debit to savings control.
       savingsControl: -7..7
-      # As for postInterest: which other GL account the entries book.
-      contra: 0..7
+      # As for postInterest, with 8 for the product's interest receivable.
+      contra: 0..8
       # As for postInterest: net debit to every other GL account together.
       contraAmount: -7..7
   # Money is paid into the account, as a transaction of type deposit.
@@ -123,6 +127,9 @@ events:
       # As for postInterest: net debit to every other GL account together.
       contraAmount: -7..7
 files:
+  - guard-tests/spex/ProbeRecords.java
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountWritePlatformServiceJpaRepositoryImpl.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
   - lombok.config
   - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccrualBasedAccountingProcessorForSavings.java
   - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/CashBasedAccountingProcessorForSavings.java
@@ -151,9 +158,11 @@ files:
 # The code the rule depends on: the accounting bridge, the processor factory,
 # the cash and accrual processors for savings, the shared interest posting
 # legs, the helper that builds the transaction data and looks up and books
-# the GL accounts, the mapping types, and the transaction data the
-# processors read (review.md).
+# the GL accounts, the mapping types, the transaction data the processors
+# read, and the scheduled job's GL selector and JDBC writer (review.md).
 code:
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountWritePlatformServiceJpaRepositoryImpl.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
   - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccrualBasedAccountingProcessorForSavings.java
   - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/CashBasedAccountingProcessorForSavings.java
   - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccountingProcessorForSavingsFactory.java
@@ -168,3 +177,13 @@ commands:
   # guard reaches and compiles them with the stand-ins under harness/stubs into
   # build/spex-guard-savings-journal-routing (harness/Build.java, review.md).
   - [java, guards/bindings/savings-journal-routing/harness/Build.java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  - guards/bindings/savings-journal-routing/harness/ScheduledChargeTest.java
+  - guards/bindings/savings-journal-routing/harness/Driver.java
+  - guards/bindings/savings-journal-routing/harness/stubs/org/springframework/jdbc/core/JdbcTemplate.java
+  - guards/bindings/savings-journal-routing/harness/stubs/org/apache/fineract/accounting/glaccount/domain/GLAccount.java
+  - guards/bindings/savings-journal-routing/harness/stubs/org/apache/fineract/accounting/journalentry/domain/JournalEntry.java
+  - guards/bindings/savings-journal-routing/harness/stubs/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
+  - guards/bindings/savings-journal-routing/harness/stubs/org/apache/fineract/portfolio/savings/data/SavingsAccountTransactionData.java
+tests: [java, -cp, "build/spex-guard-savings-journal-routing/classes:build/spex-guard-savings-journal-routing/*", ScheduledChargeTest]

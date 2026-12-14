@@ -15,90 +15,50 @@
 \* KIND, either express or implied. See the License for the
 \* specific language governing permissions and limitations
 \* under the License.
-\* The proofs of translation b: its model keeps the rule, and it agrees with a.
 EXTENDS SpexStatements_b, TLAPS
 
-\* The rule holds of the model's effect in every state, reached or not.
+\* For a legal split both legs are nonnegative. Testing each for positivity
+\* preserves its amount, and the other side receives the full amount.
+LEMMA Split ==
+  \A e \in Events : e.overdrawn <= e.amount =>
+    /\ T!OverdraftLeg(e) = e.overdrawn
+    /\ T!ControlLeg(e) = e.amount - e.overdrawn
+    /\ T!OtherLeg(e) = e.amount
+BY DEF Events, T!OverdraftLeg, T!ControlLeg, T!OtherLeg
+
 LEMMA RuleAnyState == \A s : RuleAt(s)
-<1> SUFFICES ASSUME NEW s, NEW e \in Events,
-                    T!Legal(s, e), T!When(e), T!While(s, e)
-             PROVE  T!Shall(s, e, T!Effect(s, e))
-  BY DEF RuleAt
-<1>1. CASE e.event = "postInterest"
-  BY <1>1 DEF Events, T!Shall, T!Effect, T!CreditSide, T!OppositeAccount, T!Rest
-<1>2. CASE e.event = "chargeOverdraftInterest"
-  BY <1>2 DEF Events, T!Shall, T!Effect, T!CreditSide, T!OppositeAccount, T!Rest
-<1>3. CASE e.event = "deposit"
-  BY <1>3 DEF Events, T!Shall, T!Effect, T!CreditSide, T!OppositeAccount, T!Rest
-<1>4. CASE e.event = "withdraw"
-  BY <1>4 DEF Events, T!Shall, T!Effect, T!CreditSide, T!OppositeAccount, T!Rest
-<1> QED BY <1>1, <1>2, <1>3, <1>4 DEF Events
+BY Split DEF RuleAt, T!Legal, T!Effect, T!Shall, T!RuleCredit, T!RuleOpposite
 
 THEOREM RuleProved == KeepsRule
 <1>1. RuleAt(state) BY RuleAnyState
 <1> QED BY <1>1, PTL DEF KeepsRule
 
-\* At any two states, reached or not, the two translations give the same
-\* four answers: neither model reads its state.
-LEMMA AgreeAny == \A x, y : AgreeAt(x, y)
-<1> SUFFICES ASSUME NEW x, NEW y, NEW e \in Events
-             PROVE  /\ F!Legal(x, e) = T!Legal(y, e)
-                    /\ F!Legal(x, e) =>
-                         /\ (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e))
-                         /\ F!Effect(x, e) = T!Effect(y, e)
-                         /\ (F!When(e) /\ F!While(x, e)) =>
-                              \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(y, e, f)
-  BY DEF AgreeAt
-<1>0. /\ e.amount \in Int /\ e.overdrawn \in Int /\ e.accrual \in BOOLEAN
-  BY DEF Events
-<1>1. F!Legal(x, e) = T!Legal(y, e) BY DEF F!Legal, T!Legal
-<1>2. (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e))
-  BY <1>0 DEF F!When, T!When, F!While, T!While
-<1>3. F!Effect(x, e) = T!Effect(y, e)
-  <2>1. CASE e.event = "postInterest"
-    BY <2>1 DEF F!Effect, T!Effect, T!Rest,
-                      F!SavingsReference, F!LiabilityTransfer, F!InterestOnSavings, F!InterestPayable, F!IncomeFromInterest,
-                      T!SavingsReference, T!LiabilityTransfer, T!InterestOnSavings, T!InterestPayable, T!IncomeFromInterest
-  <2>2. CASE e.event = "chargeOverdraftInterest"
-    BY <2>2 DEF F!Effect, T!Effect, T!Rest,
-                      F!SavingsReference, F!LiabilityTransfer, F!InterestOnSavings, F!InterestPayable, F!IncomeFromInterest,
-                      T!SavingsReference, T!LiabilityTransfer, T!InterestOnSavings, T!InterestPayable, T!IncomeFromInterest
-  <2>3. CASE e.event = "deposit"
-    BY <2>3 DEF F!Effect, T!Effect, T!Rest,
-                      F!SavingsReference, F!LiabilityTransfer, F!InterestOnSavings, F!InterestPayable, F!IncomeFromInterest,
-                      T!SavingsReference, T!LiabilityTransfer, T!InterestOnSavings, T!InterestPayable, T!IncomeFromInterest
-  <2>4. CASE e.event = "withdraw"
-    BY <2>4 DEF F!Effect, T!Effect, T!Rest,
-                      F!SavingsReference, F!LiabilityTransfer, F!InterestOnSavings, F!InterestPayable, F!IncomeFromInterest,
-                      T!SavingsReference, T!LiabilityTransfer, T!InterestOnSavings, T!InterestPayable, T!IncomeFromInterest
-  <2> QED BY <2>1, <2>2, <2>3, <2>4 DEF Events
-<1>4. \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(y, e, f)
-  <2> SUFFICES ASSUME NEW f PROVE F!Shall(x, e, f) = T!Shall(y, e, f)
-    OBVIOUS
-  <2>1. CASE e.event = "postInterest"
-    BY <1>0, <2>1 DEF F!Shall, T!Shall, F!RuleSide, F!RuleContra,
-                      T!CreditSide, T!OppositeAccount, T!Rest,
-                      F!SavingsReference, F!LiabilityTransfer, F!InterestOnSavings, F!InterestPayable, F!IncomeFromInterest,
-                      T!SavingsReference, T!LiabilityTransfer, T!InterestOnSavings, T!InterestPayable, T!IncomeFromInterest
-  <2>2. CASE e.event = "chargeOverdraftInterest"
-    BY <1>0, <2>2 DEF F!Shall, T!Shall, F!RuleSide, F!RuleContra,
-                      T!CreditSide, T!OppositeAccount, T!Rest,
-                      F!SavingsReference, F!LiabilityTransfer, F!InterestOnSavings, F!InterestPayable, F!IncomeFromInterest,
-                      T!SavingsReference, T!LiabilityTransfer, T!InterestOnSavings, T!InterestPayable, T!IncomeFromInterest
-  <2>3. CASE e.event = "deposit"
-    BY <1>0, <2>3 DEF F!Shall, T!Shall, F!RuleSide, F!RuleContra,
-                      T!CreditSide, T!OppositeAccount, T!Rest,
-                      F!SavingsReference, F!LiabilityTransfer, F!InterestOnSavings, F!InterestPayable, F!IncomeFromInterest,
-                      T!SavingsReference, T!LiabilityTransfer, T!InterestOnSavings, T!InterestPayable, T!IncomeFromInterest
-  <2>4. CASE e.event = "withdraw"
-    BY <1>0, <2>4 DEF F!Shall, T!Shall, F!RuleSide, F!RuleContra,
-                      T!CreditSide, T!OppositeAccount, T!Rest,
-                      F!SavingsReference, F!LiabilityTransfer, F!InterestOnSavings, F!InterestPayable, F!IncomeFromInterest,
-                      T!SavingsReference, T!LiabilityTransfer, T!InterestOnSavings, T!InterestPayable, T!IncomeFromInterest
-  <2> QED BY <2>1, <2>2, <2>3, <2>4 DEF Events
-<1> QED BY <1>1, <1>2, <1>3, <1>4
+\* Both models use the same split. The total is positive, so a's check
+\* for an absent opposite account never suppresses the entry.
+LEMMA SameLegs ==
+  \A e \in Events : e.overdrawn <= e.amount =>
+    /\ F!CodeOverdraftLeg(e) = T!OverdraftLeg(e)
+    /\ F!CodeRestLeg(e) = T!ControlLeg(e)
+    /\ F!CodeOverdraftLeg(e) + F!CodeRestLeg(e) = T!OtherLeg(e)
+    /\ T!OtherLeg(e) # 0
+BY DEF Events, F!CodeOverdraftLeg, F!CodeRestLeg,
+       T!OverdraftLeg, T!ControlLeg, T!OtherLeg
+
+\* Multiplying by the model's sign yields b's explicit debits or credits.
+LEMMA SameEffect ==
+  \A x, y : \A e \in Events : F!Legal(x, e) => F!Effect(x, e) = T!Effect(y, e)
+BY SameLegs, Split DEF Events, F!Legal, F!Effect, F!CodeSide, F!CodeContra, T!Effect
+
+\* Agreement of the rules covers every candidate effect, including entries
+\* that either rule rejects.
+LEMMA SameRule ==
+  \A x, y : \A e \in Events : \A f : F!Shall(x, e, f) = T!Shall(y, e, f)
+BY DEF Events, F!Shall, F!RuleSide, F!RuleContra, T!Shall, T!RuleCredit, T!RuleOpposite
+
+LEMMA AgreeAnyStates == \A x, y : AgreeAt(x, y)
+BY SameEffect, SameRule DEF AgreeAt, F!Legal, T!Legal, F!When, T!When, F!While, T!While
 
 THEOREM AgreementProved == Agrees
-<1>1. AgreeAt(first, other) BY AgreeAny
+<1>1. AgreeAt(first, other) BY AgreeAnyStates
 <1> QED BY <1>1, PTL DEF Agrees
 ====

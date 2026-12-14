@@ -17,99 +17,162 @@
 \* under the License.
 EXTENDS Declaration, Integers
 
-\* The rule judges each movement on its own, and the code books each
-\* transaction from its own type, amount, overdrawn part and transfer flag,
-\* with nothing carried from one transaction to the next. So the model keeps
-\* no state that any event depends on.
-Start == [booked |-> 0]
+(***************************************************************************)
+(* The model: the journal entries the supplied code books for one savings  *)
+(* movement, as far as savings-journal-routing-2 depends on them.          *)
+(***************************************************************************)
 
-\* savings-journal-routing-1: the overdrawn part is a part of the movement,
-\* so it is never more than the movement's amount. A transaction that records
-\* more cannot arise.
-Legal(s, e) == e.overdrawn <= e.amount
+\* The entries the code books for a movement rest only on the movement
+\* itself: its type, its amount, its recorded overdraft amount, whether it
+\* is an account transfer, and the accounting of its product
+\* (Cash/AccrualBasedAccountingProcessorForSavings, SavingsInterestPostingLegs,
+\* SavingsSchedularInterestPoster). No booking leaves anything a later one
+\* reads, so the state holds nothing.
+Start == <<>>
 
-\* Nothing carries over between movements.
-After(s, e) == s
+\* An event cannot happen at all where its params describe no movement:
+\* - savings-journal-routing-1 and the declared param overdrawn: the
+\*   overdrawn part is a part of the amount, never more than the amount;
+\* - the declared param settlement and savings-journal-routing-2 ("A cash
+\*   product has no prior accrual"): only a charge on an accrual product
+\*   settles interest already accrued.
+Legal(s, e) ==
+  /\ e.overdrawn <= e.amount
+  /\ IF e.event = "chargeOverdraftInterest"
+     THEN e.settlement => e.accrual
+     ELSE TRUE
 
-\* The GL account the entries book besides overdraft portfolio control and
-\* savings control, coded as the declaration codes the effect field `contra`.
-SavingsReference == 1
-LiabilityTransfer == 2
-InterestOnSavings == 3
-InterestPayable == 4
-IncomeFromInterest == 5
+\* The leg every booking path puts on overdraft portfolio control: the
+\* recorded overdraft amount, where it is above zero.
+\* SavingsInterestPostingLegs.legsFor: "isGreaterThanZero(overdraftAmount)";
+\* Cash/AccrualBasedAccountingProcessorForSavings: the isOverdraftTransaction
+\* branches for deposits and withdrawals, and "overdrawn > 0" in the
+\* isOverdraftInterest branch;
+\* SavingsSchedularInterestPoster.addOverdraftInterestJournalEntries:
+\* "isGreaterThanZero(overdraft)".
+OverdraftLeg(e) == IF e.overdrawn > 0 THEN e.overdrawn ELSE 0
 
-\* The part of the amount above the overdrawn part.
-Rest(e) == e.amount - e.overdrawn
+\* The leg the same paths put on savings control: what is left of the
+\* amount after that, where it is above zero ("remainder", "isPositive",
+\* "amount > overdrawn", "covered"). A movement with no overdraft amount
+\* books its whole amount there (the plain isDeposit and isWithdrawal
+\* branches).
+ControlLeg(e) ==
+  IF e.amount - OverdraftLeg(e) > 0 THEN e.amount - OverdraftLeg(e) ELSE 0
+
+\* Each path pairs every leg with an entry of the same amount on the other
+\* side (createJournalEntriesForSavings, addJournalEntryPair), so the other
+\* side takes both legs together.
+OtherLeg(e) == OverdraftLeg(e) + ControlLeg(e)
 
 Effect(s, e) ==
   CASE e.event = "postInterest" ->
-         \* SavingsInterestPostingLegs.legsFor: debit interest on savings
-         \* (cash) or interest payable (accrual); credit overdraft portfolio
-         \* control with the overdrawn part, and savings control with the rest.
-         [overdraftControl |-> 0 - e.overdrawn,
-          savingsControl   |-> 0 - Rest(e),
-          contra           |-> IF e.accrual THEN InterestPayable ELSE InterestOnSavings,
-          contraAmount     |-> e.amount]
-    [] e.event = "chargeOverdraftInterest" ->
-         \* Both processors, isOverdraftInterest: debit overdraft portfolio
-         \* control with the overdrawn part and savings control with the rest;
-         \* credit income from interest.
-         [overdraftControl |-> e.overdrawn,
-          savingsControl   |-> Rest(e),
-          contra           |-> IncomeFromInterest,
-          contraAmount     |-> 0 - e.amount]
+         \* SavingsInterestPostingLegs.legsFor, which both accounting
+         \* processors and SavingsSchedularInterestPoster book: each leg
+         \* credits overdraft portfolio control or savings control and debits
+         \* INTEREST_ON_SAVINGS on a cash-based product, INTEREST_PAYABLE on an
+         \* accrual one.
+         [overdraftControl |-> -OverdraftLeg(e),
+          savingsControl   |-> -ControlLeg(e),
+          contra           |-> IF e.accrual THEN 4 ELSE 3,
+          contraAmount     |-> OtherLeg(e)]
     [] e.event = "deposit" ->
-         \* Both processors, isDeposit with or without isOverdraftTransaction:
-         \* debit the liability transfer account (transfer) or savings
-         \* reference; credit overdraft portfolio control with the overdrawn
-         \* part and savings control with the rest.
-         [overdraftControl |-> 0 - e.overdrawn,
-          savingsControl   |-> 0 - Rest(e),
-          contra           |-> IF e.transfer THEN LiabilityTransfer ELSE SavingsReference,
-          contraAmount     |-> e.amount]
+         \* Cash/AccrualBasedAccountingProcessorForSavings, isDeposit with and
+         \* without isOverdraftTransaction: credits overdraft portfolio control
+         \* and savings control, and debits FinancialActivity.LIABILITY_TRANSFER
+         \* where isAccountTransfer, SAVINGS_REFERENCE otherwise.
+         [overdraftControl |-> -OverdraftLeg(e),
+          savingsControl   |-> -ControlLeg(e),
+          contra           |-> IF e.transfer THEN 2 ELSE 1,
+          contraAmount     |-> OtherLeg(e)]
+    [] e.event = "withdraw" ->
+         \* Cash/AccrualBasedAccountingProcessorForSavings, isWithdrawal with
+         \* and without isOverdraftTransaction: debits overdraft portfolio
+         \* control and savings control, and credits
+         \* FinancialActivity.LIABILITY_TRANSFER where isAccountTransfer,
+         \* SAVINGS_REFERENCE otherwise.
+         [overdraftControl |-> OverdraftLeg(e),
+          savingsControl   |-> ControlLeg(e),
+          contra           |-> IF e.transfer THEN 2 ELSE 1,
+          contraAmount     |-> -OtherLeg(e)]
     [] OTHER ->
-         \* withdraw. Both processors, isWithdrawal with or without
-         \* isOverdraftTransaction: debit overdraft portfolio control with the
-         \* overdrawn part and savings control with the rest; credit the
-         \* liability transfer account (transfer) or savings reference.
-         [overdraftControl |-> e.overdrawn,
-          savingsControl   |-> Rest(e),
-          contra           |-> IF e.transfer THEN LiabilityTransfer ELSE SavingsReference,
-          contraAmount     |-> 0 - e.amount]
+         \* chargeOverdraftInterest: every path debits overdraft portfolio
+         \* control and savings control and credits the other side. As
+         \* savings-journal-routing-3 covers it, a settlement is the scheduled
+         \* posting of a fully accrued charge, first recognition on an accrual
+         \* product is the direct posting, and a cash charge is either.
+         [overdraftControl |-> OverdraftLeg(e),
+          savingsControl   |-> ControlLeg(e),
+          contra           |->
+            \* SavingsSchedularInterestPoster.addOverdraftInterestJournalEntries
+            \* credits charge.getAccountCredit(), which selectAccountId sets to
+            \* interest receivable on a product that is not cash-based.
+            IF e.accrual /\ e.settlement THEN 8
+            \* The isOverdraftInterest branch of
+            \* AccrualBasedAccountingProcessorForSavings credits
+            \* INCOME_FROM_INTEREST; a cash charge credits income from interest
+            \* on either path (the same branch of
+            \* CashBasedAccountingProcessorForSavings; selectAccountId on a
+            \* cash-based product).
+            ELSE 5,
+          contraAmount     |-> -OtherLeg(e)]
 
-\* savings-journal-routing-2, clause by clause.
+\* No booking changes what a later one does.
+After(s, e) == s
 
-\* When the product's accounting books an interest posting, a deposit, a
-\* withdrawal or an overdraft interest charge.
+(***************************************************************************)
+(* The rule: savings-journal-routing-2, clause by clause.                  *)
+(***************************************************************************)
+
+\* savings-journal-routing-2: when the accounting of the product books an
+\* interest posting, a deposit, a withdrawal or an overdraft interest charge
+\* on one of its savings accounts.
 When(e) ==
   e.event \in {"postInterest", "deposit", "withdraw", "chargeOverdraftInterest"}
 
-\* Where the savings product has cash or accrual accounting: every declared
-\* event is under one of the two (accrual, or else cash).
-While(s, e) == TRUE
+\* savings-journal-routing-2: "Where a savings product has cash or accrual
+\* accounting". The param accrual gives the accounting of the product of
+\* every movement: accrual where TRUE, cash where FALSE.
+While(s, e) == e.accrual \in BOOLEAN
 
-\* savings-journal-routing-2, the table: whether the movement's two parts go
-\* on the credit side (TRUE) or the debit side (FALSE).
-CreditSide(e) == e.event \in {"postInterest", "deposit"}
+\* savings-journal-routing-2, the table, second column: overdraft portfolio
+\* control and savings control are credited for an interest posting and a
+\* deposit, and debited for a withdrawal and an overdraft interest charge.
+RuleCredit(e) == e.event \in {"postInterest", "deposit"}
 
-\* savings-journal-routing-2, the table: the one account on the opposite side.
-OppositeAccount(e) ==
-  CASE e.event = "postInterest" ->
-         IF e.accrual THEN InterestPayable ELSE InterestOnSavings
-    [] e.event = "deposit" ->
-         IF e.transfer THEN LiabilityTransfer ELSE SavingsReference
-    [] e.event = "withdraw" ->
-         IF e.transfer THEN LiabilityTransfer ELSE SavingsReference
-    [] OTHER -> IncomeFromInterest
+\* savings-journal-routing-2, the table, third column: the account the whole
+\* amount goes to on the opposite side, by the number the effect field
+\* contra gives it.
+RuleOpposite(e) ==
+  \* "Interest posting, accrual accounting: Debit interest payable" (4);
+  \* "Interest posting, cash accounting: Debit interest on savings" (3).
+  CASE e.event = "postInterest" -> (IF e.accrual THEN 4 ELSE 3)
+    \* "Deposit made by an account transfer: Debit the liability transfer
+    \* account" (2); "Any other deposit: Debit savings reference" (1).
+    [] e.event = "deposit" -> (IF e.transfer THEN 2 ELSE 1)
+    \* "Withdrawal made by an account transfer: Credit the liability transfer
+    \* account" (2); "Any other withdrawal: Credit savings reference" (1).
+    [] e.event = "withdraw" -> (IF e.transfer THEN 2 ELSE 1)
+    \* chargeOverdraftInterest. "Overdraft interest charge settling interest
+    \* already accrued in full: Credit interest receivable" (8); "Overdraft
+    \* interest charge recognized for the first time: Credit income from
+    \* interest" (5). A cash product has no prior accrual.
+    [] OTHER -> (IF e.accrual /\ e.settlement THEN 8 ELSE 5)
 
+\* savings-journal-routing-2: the overdrawn part of the movement
+\* [savings-journal-routing-1], as the movement records it, to overdraft
+\* portfolio control and the rest to savings control, both on the side the
+\* table gives; the whole amount on the opposite side, to the account the
+\* table prescribes; no other account. A part of zero is booked to no
+\* account, so it nets to zero there.
 Shall(s, e, f) ==
-  \* the overdrawn part to overdraft portfolio control and the rest to
-  \* savings control, both on the side the table gives
-  /\ f.overdraftControl = (IF CreditSide(e) THEN 0 - e.overdrawn ELSE e.overdrawn)
-  /\ f.savingsControl = (IF CreditSide(e) THEN 0 - Rest(e) ELSE Rest(e))
-  \* the whole amount on the opposite side to the one account the table
-  \* gives, and to no other account
-  /\ f.contra = OppositeAccount(e)
-  /\ f.contraAmount = (IF CreditSide(e) THEN e.amount ELSE 0 - e.amount)
+  IF RuleCredit(e)
+  THEN /\ f.overdraftControl = -(e.overdrawn)
+       /\ f.savingsControl = -(e.amount - e.overdrawn)
+       /\ f.contra = RuleOpposite(e)
+       /\ f.contraAmount = e.amount
+  ELSE /\ f.overdraftControl = e.overdrawn
+       /\ f.savingsControl = e.amount - e.overdrawn
+       /\ f.contra = RuleOpposite(e)
+       /\ f.contraAmount = -(e.amount)
 ====
