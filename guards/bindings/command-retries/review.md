@@ -45,6 +45,15 @@ its histories do not reach the replay; only the driver's calls, whose
 request keeps attributes, do. The test's expectations were restated for the
 separate transactions.
 
+With a model that follows the code at that retry, TLC reports Rule broken
+on the model and Spex runs no code (`before-model-follows-code.txt` under
+`docs/guard-replay/FINERACT-2304`). The translations kept here differ from
+that model in one arm: the retry effect in a scope with a committed write and
+no receipt states what the rule requires, a refusal. They are marked so. This
+is the only place where the model is not taken from the code, and it is there
+so that the driver runs the real call against the rule
+(`before-model-keeps-rule.txt`).
+
 The translations were drafted by one agent, not independently.
 
 ## What runs

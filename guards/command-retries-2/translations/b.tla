@@ -19,7 +19,8 @@
 \* Translation of command-retries-2 over the rule command-retries-1, from
 \* SynchronousCommandProcessingService, CommandSourceService,
 \* CommandSourceRepository and PurgeProcessedCommandsTasklet as they stand at
-\* e77f783609, the parent of FINERACT-2304.
+\* e77f783609, the parent of FINERACT-2304. One step is not taken from that
+\* code: the retry effect in a scope left open, which is written from the rule.
 EXTENDS Declaration
 
 \* The model state. Each scope holds at most one command row, found by
@@ -72,11 +73,12 @@ Effect(s, e) ==
          \* PROCESSED (lost acknowledgement): succeed exception, not retried.
          IF s.pending \in Processed(s)
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> TRUE]
-         \* UNDER_PROCESSING with the injected failure as last exception: no
-         \* exception is thrown, processCommand runs the handler a second
-         \* time and commits its write; the result then commits.
+         \* UNDER_PROCESSING after a committed handler transaction. Stated
+         \* from command-retries-1 and not from this revision's code: the
+         \* handler must not run again, so the retry ends as a refused fresh
+         \* request does, with no result stored.
          ELSE IF s.pending \in s.open
-         THEN [invoked |-> TRUE, wrote |-> TRUE, receipt |-> TRUE]
+         THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> FALSE]
          \* No row: unreachable, as only the failed submit precedes a retry.
          ELSE [invoked |-> FALSE, wrote |-> FALSE, receipt |-> FALSE]
     [] OTHER -> <<>>
@@ -96,11 +98,7 @@ After(s, e) ==
     [] e.event = "retry" ->
          IF s.pending \in Processed(s)
          THEN [s EXCEPT !.pending = Missing]
-         \* The row keeps its original madeOnDate; no time has passed.
-         ELSE IF s.pending \in s.open
-         THEN [s EXCEPT !.open = s.open \ {s.pending},
-                        !.young = s.young \cup {s.pending},
-                        !.pending = Missing]
+         \* Refused retries change no row.
          ELSE [s EXCEPT !.pending = Missing]
     \* elapse: the audit clock moves by exactly the retention period; the
     \* paused call is abandoned.

@@ -19,6 +19,9 @@
 \* Revised for the parent of FINERACT-2304 (e77f783609): at this revision the
 \* handler's business write and the result of the command commit in separate
 \* transactions, and both run inside the retried supplier of executeCommand.
+\* The model follows that code at every step but one: the internal retry after
+\* a failed result save, where it states what the rule requires instead, so
+\* that the code is run against the rule there.
 EXTENDS Declaration
 
 \* The state of the model: the command rows of the fixture, by scope, and the
@@ -77,11 +80,12 @@ Effect(s, e) ==
          IF s.pend \in Processed(s)
          THEN [invoked |-> FALSE, wrote |-> FALSE, receipt |-> TRUE]
          \* After the failed result save the row is UNDER_PROCESSING and the
-         \* last exception is the injected failure, so the UNDER_PROCESSING
-         \* branch lets the attempt go on with the same row: processCommand
-         \* runs the handler again and commits another business write, and the
-         \* result is saved.
-         ELSE [invoked |-> TRUE, wrote |-> TRUE, receipt |-> TRUE]
+         \* business write is committed. This arm states what command-retries-1
+         \* requires there and not what the code of this revision does: the
+         \* retry is refused before the handler, as a fresh request is, and
+         \* nothing is stored. (The code lets the attempt go on, see the commit
+         \* before this one.)
+         ELSE [invoked |-> FALSE, wrote |-> FALSE, receipt |-> FALSE]
     \* elapse and purge report nothing.
     [] e.event = "elapse" -> <<>>
     [] e.event = "purge" -> <<>>
@@ -105,8 +109,8 @@ After(s, e) ==
          \* Rejected as processed: the row is left as it was.
          IF s.pend \in Processed(s)
          THEN [s EXCEPT !.pend = Missing]
-         \* The same row turns PROCESSED; it was made at this same instant.
-         ELSE [s EXCEPT !.young = @ \cup {s.pend}, !.stuck = @ \ {s.pend}, !.pend = Missing]
+         \* Refused, as required: the row stays UNDER_PROCESSING.
+         ELSE [s EXCEPT !.pend = Missing]
     \* The audit clock moves by exactly the 30 days of the period: every
     \* PROCESSED row is now at least one period old. A paused call is dropped.
     [] e.event = "elapse" ->
