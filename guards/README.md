@@ -13,7 +13,7 @@ Compare the [rule and cases](../specs/packages/maker-checker.md) with the [steps
 
 ## Revisit a guard
 
-Ask “Revisit maker-checker-2 and strengthen validation against the implementation. Decide what evidence adds meaningful coverage.” Check the named test sequences with `verify --keep` when tests contribute observations. See [the ten reviews](../docs/guard-selection/revalidation.md) for the comparison, the driver-only transfer check and unresolved issues with scheduled savings postings and command receipt retention.
+Ask “Revisit maker-checker-2 and strengthen validation against the implementation. Decide what evidence adds meaningful coverage.” Check the named test sequences with `verify --keep` when tests contribute observations. See [the ten reviews](../docs/guard-selection/revalidation.md) for the comparison, the driver-only transfer check and the scheduled interest and cleanup checks.
 
 ## Add one
 

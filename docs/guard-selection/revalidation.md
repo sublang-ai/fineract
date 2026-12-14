@@ -1,23 +1,52 @@
 # Rechecking the ten Fineract guards
 
-The scheduled savings job disagrees with two journal rules. A separate test showed that a processed command can run again after cleanup deletes its receipt. Keep **J**, **G1** and **R2a** open. The other seven guards now reject ten additional mutations. Eight show rule violations. Two check a same-day ordering convention that the rule leaves open.
+Two discrepancies exposed defects in the scheduled savings job. Another exposed a missing condition in the routing rule. The retry rule also needed a lifetime. The earlier guards passed because their fixtures skipped the scheduled writer and the processed-command cleanup job.
 
-## Scheduled postings
+## Final results
 
-The [scheduled writer](../../fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java#L123-L177) sends journal inserts to JDBC directly. It bypasses the journal service used by both guards. A separate provider JUnit diagnostic ran the poster with supplied recalculation results and captured its JDBC batches. One control passed and four examples failed. This checks the requests sent to JDBC. It does not establish database commit or run the entire interest calculation.
+**All ten guards passed.** The 3,057 driver observations and 76 test observations all matched. TLC explored 1,471 steps at the declared values. TLAPM proved the models keep their respective rules and agree for arbitrary values under the declarations. These proofs concern the models. The code checks exercise selected Java paths with the collaborators described in each binding.
 
-* **[J](../../specs/packages/savings-journal.md)**. With cash accounting the first call booked a credit of 7. In the next call the job marked it reversed and booked a replacement of 8. The second batch omitted the debit to savings and credit to expense of 7 under the old transaction ID. The job mirrors reversed withholding tax only. The [job integration test](../../integration-tests/src/test/java/org/apache/fineract/integrationtests/SavingsInterestPostingJobIntegrationTest.java#L135-L219) checks the interest reversal flag and the tax mirrors. It does not check those original interest rows.
-* **[G1](../../specs/packages/savings-journal-routing.md)**. A charge of 7 from a balance of 2 needs a debit of 2 to savings and 5 to overdraft. For both cash and accrual the job sent 7 to overdraft. A cash charge entirely in overdraft passed. On accrual products both examples credited receivable, whereas the rule and the [bridge processor](../../fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccrualBasedAccountingProcessorForSavings.java#L261-L275) say income. The [selector test](../../fineract-provider/src/test/java/org/apache/fineract/portfolio/savings/service/SavingsAccountWritePlatformServiceJpaRepositoryImplTest.java#L807-L815) expressly expects receivable. Resolve when income is recognized against the [prior accrual](../../integration-tests/src/test/java/org/apache/fineract/integrationtests/SavingsAccrualAccountingIntegrationTest.java#L118-L147) before deciding which posting should change.
+| Guard | Model steps | Driver records | Probe records | Faults caught | Caught only by probes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Command retries](../../guards/bindings/command-retries/review.md) | 272 | 855 | 23 | 4 | 1 |
+| [Daily close](../../guards/bindings/daily-close/review.md) | 16 | 24 | 2 | 7 | 1 |
+| [Interest](../../guards/bindings/interest/review.md) | 31 | 74 | 8 | 8 | 2 |
+| [Loan dates](../../guards/bindings/recalculation/review.md) | 18 | 26 | 3 | 7 | 1 |
+| [Repayment links](../../guards/bindings/repayment-links/review.md) | 345 | 948 | 6 | 6 | 1 |
+| [Maker and checker](../../guards/bindings/maker-checker-approval/review.md) | 196 | 483 | 7 | 5 | 1 |
+| [Savings journal](../../guards/bindings/savings-journal/review.md) | 10 | 22 | 7 | 12 | 4 |
+| [Journal routing](../../guards/bindings/savings-journal-routing/review.md) | 455 | 473 | 6 | 7 | 0 |
+| [Savings replay](../../guards/bindings/savings-replay/review.md) | 112 | 127 | 14 | 7 | 3 |
+| [Transfer undo](../../guards/bindings/transfer-undo/review.md) | 16 | 25 | 0 | 9 | 0 |
+| **Total** | **1,471** | **3,057** | **76** | **72** | **14** |
 
-The extra J experiment exercised two fresh reversals after an unrelated deposit cancellation. Both matched and caught a faulty account-wide reversal check that escaped the driver. That experiment remains a draft. G1 retains its original bridge checks. Neither guard establishes correctness of the scheduled writer.
+The last column counts faults for which all driver observations still matched but TLC rejected a probe observation. Twenty extra command observations and one daily-close observation matched outside the sample. They add no steps to the model. The 72 faults are seeded changes on isolated copies. They measure detection ability, not the number of historical bugs.
+
+The three expanded checks each received two fresh independent readings and new proofs. Both the routing and retry items changed. The journal rule and its cases retained their prior approval. The other seven guard models stayed in place.
+
+## Scheduled interest corrections
+
+The [scheduled writer](../../fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java) writes journals through JDBC. It bypasses the accounting bridge used in the original checks. On the original code the job marked a credit of 7 reversed and posted its replacement of 8. The journal still included both credits. If the corrected amount was zero, the job could skip the update altogether.
+
+The [journal rule](../../specs/packages/savings-journal.md) stays the same. The job now mirrors each original entry under the old transaction ID, including both portions of a split posting. It uses the original GL accounts even after a mapping change. The opening transaction IDs and reversal flags separate new corrections from old reversals. A correction without a replacement no longer needs another account to post interest in the same batch. Accounts with no new transaction or interest reversal no longer get incidental summary and version updates when a batch peer posts.
+
+A second failure arose when the correction changed both the overdrawn portion and the amount due. The engine reallocated a split credit of 7, then cancelled the temporary copy because no interest was due. The writer tried to insert that copy. It now skips cancelled copies without an ID. The regression exercises both histories through the interest engine. In a faulty copy the probe still saw both correct mirror pairs, plus an extra pair of 7 under a fresh transaction ID. Only the probe detected that extra pair.
+
+The [J binding](../../guards/bindings/savings-journal/review.md) adds scheduled corrections and reruns with and without a split, plus bridge reversals after an unrelated deposit cancellation. The [native tests](../../fineract-savings/src/test/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPosterReversalTest.java) also drive the real interest engine below a minimum balance, check replacement IDs and exercise stale account versions. The [H2 test](../../guard-tests/scheduled-interest/README.md) forces a journal insert to fail, checks rollback through a second connection, and retries from fresh database reads. It does not exercise automatic retries on mutated objects, a closed accounting period or repair of historical rows.
+
+## Overdraft charges and prior recognition
+
+The job used to choose one debit account from the closing balance. Charging 7 against 2 debited all 7 to overdraft portfolio. Even a charge that left exactly zero went entirely to overdraft. [FINERACT-3393](https://issues.apache.org/jira/browse/FINERACT-3393) describes the same defect. The job now debits only the overdrawn portion to that account and the rest to savings control. The [native tests](../../fineract-savings/src/test/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPosterJournalEntriesTest.java) compute those portions from opening balances, including the reported charge of 9.863 against 4.
+
+The [routing rule](../../specs/packages/savings-journal-routing.md) previously required every charge to credit income. If accrual already debited interest receivable and credited income, that would recognize income twice. The [G1 binding](../../guards/bindings/savings-journal-routing/review.md) now runs the accrual processor and checks those two entries before testing the scheduled settlement. In this case it expects the charge to credit the receivable. An unaccrued direct charge still credits income. A separate cash test exercises the job with a balance that falls exactly to zero.
+
+**Remaining limits.** The job selects receivable by product. It does not determine whether an earlier accrual exists. The guard exercises the job for cash and fully accrued charges and the manual path for first recognition. It cannot establish correct posting for a missing, partial or already consumed accrual. The separate manual settlement defect is tracked under [FINERACT-3418](https://issues.apache.org/jira/browse/FINERACT-3418) and [Apache PR 7249](https://github.com/apache/fineract/pull/7249). Neither the manual credit logic nor the scheduled credit selection changed here.
 
 ## Command receipt lifetime
 
-[Command retries](../../specs/packages/command-retries.md) protects a committed business write without specifying an expiration. The optional [cleanup job](../../fineract-core/src/main/java/org/apache/fineract/commands/jobs/PurgeProcessedCommandsTasklet.java#L42-L51) deletes successful command records by age. The job starts disabled. Its [seed configuration](../../fineract-provider/src/main/resources/db/changelog/tenant/parts/0075_add_processed_commands_purge_job.xml#L32-L52) gives a threshold of 30 days. The next fresh call [looks up the receipt](../../fineract-core/src/main/java/org/apache/fineract/commands/service/CommandSourceService.java#L165-L168) in the same table.
+The [retry rule](../../specs/packages/command-retries.md) now states when a key can be reused. Protection starts at business commit. It ends only when authorized cleanup commits deletion of an eligible processed command. Age alone, receipt loss through a defect and a lost reply do not release the key. The [original configuration](../../fineract-provider/src/main/resources/db/changelog/tenant/parts/0075_add_processed_commands_purge_job.xml) starts with scheduling disabled and a threshold of 30 days.
 
-An isolated H2 diagnostic committed two commands. Repeating each before cleanup caused no new execution. The test supplied ages of 31 and 29 days and ran the real cleanup tasklet. It checked the repository query before applying its predicate to the fixture's receipt table. Only the older receipt disappeared. The next repeats caused a third business write for the older command and no write for the recent one. This reproduced with both versions of the test fixture. Resolve whether successful keys expire before extending the rule or changing retention.
-
-A separate draft used five command scopes without request attributes. It matched 12 test records and exposed a second invocation and commit after a lost acknowledgement. Ten records matched beyond the finite search, starting at the first additional scope. That test keeps receipts throughout. It cannot establish the lifetime guarantee after cleanup.
+An H2 experiment with records aged 31 and 29 days showed that both blocked repeats before cleanup and only the older key became reusable afterward. The [R2a binding](../../guards/bindings/command-retries/review.md) also tests the exact inclusive cutoff. It runs the cleanup tasklet and uses the repository predicate on fixture tables. A younger success and an equally old abandoned attempt stay protected from cleanup. A new commit on a legitimately released key starts protection again. This covers serialized standalone legacy commands. The typed dispatcher uses a different store.
 
 ## Evidence added to the seven other guards
 
@@ -25,7 +54,7 @@ We used the [Spex guard skill at 3.10.0](https://github.com/sublang-ai/spex/tree
 
 > Revisit this guard and strengthen validation of the rule against the implementation. Decide what evidence adds meaningful coverage.
 
-All ten original drivers together matched 2,543 records and exercised 1,302 model steps. We compared the new runs against the original driver inputs, observed effects and TLC judgments on both clean and previously faulted copies. All stayed the same. These additional tests exercise Java compiled from each copy using the bindings' test collaborators. They do not run the whole server.
+At the start of this comparison, all ten original drivers together matched 2,543 records and exercised 1,302 model steps. Before the changes to the three guards above, we compared the first revalidation runs against the original driver inputs, observed effects and TLC judgments on both clean and previously faulted copies. The seven guards below retained their original driver results. These additional tests exercise Java compiled from each copy using the bindings' test collaborators. They do not run the whole server.
 
 | Guard and review | Driver records | Test records | What the new check caught |
 | --- | ---: | ---: | --- |
@@ -47,9 +76,19 @@ Use the [guard prerequisites](../../guards/README.md). The retry and close test 
 
 ```sh
 unset SPEX_AGENT
-npx @sublang/spex@8.0.0-beta.2 verify --full --keep ../guard-evidence \
-  daily-close-2 interest-4 loan-dates-2 \
-  loan-repayment-links-3 maker-checker-2 savings-replay-2 transfer-undo-2
+npx @sublang/spex@8.0.0-beta.2 verify --full --keep ../guard-evidence
 ```
 
-Use a new output directory for each run. For example, under `daily-close-2` find `CloseRecoveryTest.multiStepRecovery` in `lines/` and `sequences.txt`. Check the sequence number against the verdict in `records/SpexRecords.user`. Repeat for the `last-step-only` copy. Both tests observed completed work missing its first step and TLC rejected the records. The 24 driver observations still matched. A Java assertion by itself does not establish that TLC rejected the effect.
+To run the native checks from the repository root, use the following commands with the [normal Gradle prerequisites](../../CONTRIBUTING.md).
+
+```sh
+./gradlew :fineract-savings:test :fineract-savings:spotlessJavaCheck \
+  :fineract-savings:checkstyleMain :fineract-savings:checkstyleTest
+./gradlew :fineract-provider:test --tests SavingsAccountWritePlatformServiceJpaRepositoryImplTest \
+  --tests AccrualBasedAccountingProcessorForSavingsTest --tests CashBasedAccountingProcessorForSavingsTest
+./gradlew -I guard-tests/scheduled-interest/check.gradle :fineract-savings:test --tests SavingsScheduledJournalDatabaseTest
+```
+
+The production branch passed all 259 savings tests and 49 selected provider tests with no skips. The run reused generated QueryDSL classes after comparing the migrations and code generation inputs. The opt-in H2 regression passed separately.
+
+Use a new Spex output directory for each run. For example, under `daily-close-2` find `CloseRecoveryTest.multiStepRecovery` in `lines/` and `sequences.txt`. Check the sequence number against the verdict in `records/SpexRecords.user`. Repeat for the `last-step-only` copy. Both tests observed completed work missing its first step and TLC rejected the records. The 24 driver observations still matched. A Java assertion by itself does not establish that TLC rejected the effect.

@@ -4,7 +4,7 @@ The [reference](README.md) defines the target behavior. Each candidate exercises
 
 Two agents designed candidates independently from the same reference and Fineract revision (`ed10504a1f`). GPT-6.3 Astra ran at medium effort and Claude Opus 5.5 ran through Claude Code. Each used the guard skill, separate translation sessions and the Spex CLI. We compared the observed production effects, the ability to expose the reference failure, proof results and the cost of maintaining the binding. A candidate with incomplete proofs or code checks could inform a design but could not ship on its own.
 
-For the follow-up, see [which additional faults the guards catch and why three guarantees remain open](revalidation.md).
+For the follow-up, see [what changed in the guards and which paths remain outside the checks](revalidation.md).
 
 The original comparison counts below are from fresh runs with Spex 8.0.0-beta.2, TLC 2.19, TLAPM `3d9a552` and JDK 25. Steps are distinct model transitions. Records include repeated steps from different histories and explicit cases. Faults are changes applied to temporary copies. These counts do not measure all possible Java executions or establish that the historical defects were reproduced.
 
