@@ -1,0 +1,77 @@
+Protect critical behavior on every change
+
+transfer-undo-2 — checks the rule transfer-undo-1:
+  Where both offices are accessible and both savings accounts are active without charges or
+  accruals, when an operator requests undo by the public execution ID of one of two live transfers
+  of equal amounts between the same savings accounts in isolation, the transfer service shall mark
+  only that execution reversed, request undo exactly once for its withdrawal and once for its
+  deposit with their respective account and movement IDs and transfer authorization, request no
+  other savings undo, reverse exactly those two savings movements, and preserve both executions’
+  links to their instructions and movements.
+  Approval: approved
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: 16 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 3 permitted cases went as their steps state
+    25 records in 25 sequences: 25 matched, 0 not judged; the rule applied at 25; they reached 16 of the model's 16 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module reports every event truly and in order: checked in part, by each kept fault
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 2c5d0bf29f, copied files sha256 deeae3d9647e
+    limits: 300 seconds for each run of a tool and each command
+  Kept fault cross: caught at step 1 of the permitted case "undo the second run"
+    1. undo target=second shared=true sameDay=true descending=true
+       the model gives reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=true
+       the code gave   reversed={second} withdrawals={second} deposits={first} reversedWithdrawals={second} reversedDeposits={first} extra=false intact=true
+       forbidden by the rule
+  Kept fault detach: caught at step 1 of the permitted case "undo the second run"
+    1. undo target=second shared=true sameDay=true descending=true
+       the model gives reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=true
+       the code gave   reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=false
+       forbidden by the rule
+  Kept fault duplicate: caught at step 1 of the permitted case "undo the second run"
+    1. undo target=second shared=true sameDay=true descending=true
+       the model gives reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=true
+       the code gave   reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=true intact=true
+       forbidden by the rule
+  Kept fault live: caught at step 1 of the permitted case "undo the second run"
+    1. undo target=second shared=true sameDay=true descending=true
+       the model gives reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=true
+       the code gave   reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={} reversedDeposits={} extra=false intact=true
+       forbidden by the rule
+  Kept fault omit: caught at step 1 of the permitted case "undo the second run"
+    1. undo target=second shared=true sameDay=true descending=true
+       the model gives reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=true
+       the code gave   reversed={second} withdrawals={second} deposits={} reversedWithdrawals={second} reversedDeposits={} extra=false intact=true
+       forbidden by the rule
+  Kept fault sweep: caught at step 1 of the permitted case "undo the second run"
+    1. undo target=second shared=true sameDay=true descending=true
+       the model gives reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=true
+       the code gave   reversed={first, second} withdrawals={first, second} deposits={first, second} reversedWithdrawals={first, second} reversedDeposits={first, second} extra=false intact=true
+       forbidden by the rule
+  Kept fault unmarked: caught at step 1 of the permitted case "undo the second run"
+    1. undo target=second shared=true sameDay=true descending=true
+       the model gives reversed={second} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=true
+       the code gave   reversed={} withdrawals={second} deposits={second} reversedWithdrawals={second} reversedDeposits={second} extra=false intact=true
+       forbidden by the rule
+  Forbidden case "sweep both runs": reproduced by kept fault sweep
+    sweep: the module, the forbidden case "sweep both runs"
+  Forbidden case "omit the deposit": reproduced by kept fault omit
+    omit: the module, the forbidden case "omit the deposit"
+  Forbidden case "cross the deposits": reproduced by kept fault cross
+    cross: the module, the forbidden case "cross the deposits"
+  Forbidden case "lose a link": reproduced by kept fault detach
+    detach: the module, the forbidden case "lose a link"
+  Forbidden case "request without reversal": reproduced by kept fault live
+    live: the module, the forbidden case "request without reversal"
+  Forbidden case "same day collateral reversal": reproduced by no kept fault
+  Does not pass — forbidden case "same day collateral reversal" reproduced by no kept fault
+
+0 of 1 guards pass.
