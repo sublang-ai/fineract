@@ -1,0 +1,939 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+// File com/google/gson/Gson.java
+package com.google.gson;
+
+public final class Gson {
+    /** Hook payloads only: the guard's world publishes hook events to no one. */
+    public <T> T fromJson(String json, java.lang.reflect.Type type) { return null; }
+    public String toJson(Object o) { return "{}"; }
+}
+
+// File com/google/gson/JsonElement.java
+package com.google.gson;
+
+public class JsonElement {
+    final String text;
+    public JsonElement(String text) { this.text = text; }
+    public boolean isJsonObject() { return false; }
+    public JsonObject getAsJsonObject() { throw new IllegalStateException("not an object"); }
+    @Override public String toString() { return text; }
+}
+
+// File com/google/gson/JsonObject.java
+package com.google.gson;
+
+public class JsonObject extends JsonElement {
+    public JsonObject(String text) { super(text); }
+    public boolean has(String key) { return false; }
+    public void addProperty(String key, String value) { throw new UnsupportedOperationException("sanitization is outside the guard"); }
+}
+
+// File com/google/gson/reflect/TypeToken.java
+package com.google.gson.reflect;
+
+public class TypeToken<T> { protected TypeToken() { } public java.lang.reflect.Type getType() { return Object.class; } }
+
+// File jakarta/persistence/Column.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface Column {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/Convert.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface Convert {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/Entity.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface Entity {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/Enumerated.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface Enumerated {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/FetchType.java
+package jakarta.persistence;
+
+public enum FetchType { LAZY, EAGER }
+
+// File jakarta/persistence/GeneratedValue.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface GeneratedValue {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/GenerationType.java
+package jakarta.persistence;
+
+public enum GenerationType { AUTO, IDENTITY, SEQUENCE, TABLE }
+
+// File jakarta/persistence/Id.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface Id {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/JoinColumn.java
+package jakarta.persistence;
+
+public @interface JoinColumn { String name() default ""; boolean nullable() default true; String referencedColumnName() default ""; boolean insertable() default true; boolean updatable() default true; }
+
+// File jakarta/persistence/JoinTable.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface JoinTable {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/Lob.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface Lob {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/ManyToMany.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface ManyToMany {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/ManyToOne.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface ManyToOne {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/MappedSuperclass.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface MappedSuperclass {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/OneToMany.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface OneToMany {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/OneToOne.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface OneToOne {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/OptimisticLockException.java
+package jakarta.persistence;
+
+public class OptimisticLockException extends RuntimeException { public OptimisticLockException(String m) { super(m); } }
+
+// File jakarta/persistence/PostLoad.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface PostLoad {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/PrePersist.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface PrePersist {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/Table.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface Table {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/Transient.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface Transient {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/persistence/UniqueConstraint.java
+package jakarta.persistence;
+
+public @interface UniqueConstraint { String name() default ""; String[] columnNames() default {}; }
+
+// File jakarta/persistence/Version.java
+package jakarta.persistence;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)
+public @interface Version {
+    String name() default "";
+    boolean nullable() default true;
+    boolean unique() default false;
+    int length() default 255;
+    boolean optional() default true;
+    FetchType fetch() default FetchType.LAZY;
+    String[] columnNames() default {};
+    JoinColumn[] joinColumns() default {};
+    JoinColumn[] inverseJoinColumns() default {};
+    UniqueConstraint[] uniqueConstraints() default {};
+    GenerationType strategy() default GenerationType.AUTO;
+    String mappedBy() default "";
+    boolean updatable() default true;
+    boolean insertable() default true;
+    String referencedColumnName() default "";
+}
+
+// File jakarta/validation/constraints/NotNull.java
+package jakarta.validation.constraints;
+
+public @interface NotNull { }
+
+// File lombok/AccessLevel.java
+package lombok;
+
+public enum AccessLevel { PUBLIC, MODULE, PROTECTED, PACKAGE, PRIVATE, NONE }
+
+// File lombok/AllArgsConstructor.java
+package lombok;
+
+public @interface AllArgsConstructor { AccessLevel value() default AccessLevel.PUBLIC; AccessLevel access() default AccessLevel.PUBLIC; }
+
+// File lombok/Builder.java
+package lombok;
+
+public @interface Builder { AccessLevel value() default AccessLevel.PUBLIC; AccessLevel access() default AccessLevel.PUBLIC; }
+
+// File lombok/EqualsAndHashCode.java
+package lombok;
+
+public @interface EqualsAndHashCode { AccessLevel value() default AccessLevel.PUBLIC; AccessLevel access() default AccessLevel.PUBLIC; }
+
+// File lombok/Getter.java
+package lombok;
+
+public @interface Getter { AccessLevel value() default AccessLevel.PUBLIC; AccessLevel access() default AccessLevel.PUBLIC; org.apache.fineract.infrastructure.core.domain.__[] onMethod() default {}; }
+
+// File lombok/NoArgsConstructor.java
+package lombok;
+
+public @interface NoArgsConstructor { AccessLevel value() default AccessLevel.PUBLIC; AccessLevel access() default AccessLevel.PUBLIC; }
+
+// File lombok/RequiredArgsConstructor.java
+package lombok;
+
+public @interface RequiredArgsConstructor { AccessLevel value() default AccessLevel.PUBLIC; AccessLevel access() default AccessLevel.PUBLIC; }
+
+// File lombok/Setter.java
+package lombok;
+
+public @interface Setter { AccessLevel value() default AccessLevel.PUBLIC; AccessLevel access() default AccessLevel.PUBLIC; }
+
+// File lombok/ToString.java
+package lombok;
+
+public @interface ToString { AccessLevel value() default AccessLevel.PUBLIC; AccessLevel access() default AccessLevel.PUBLIC; }
+
+// File lombok/extern/slf4j/Slf4j.java
+package lombok.extern.slf4j;
+
+public @interface Slf4j { }
+
+// File org/apache/commons/lang3/StringUtils.java
+package org.apache.commons.lang3;
+
+public final class StringUtils {
+    public static boolean isBlank(CharSequence s) { return s == null || s.toString().isBlank(); }
+    public static boolean isNotBlank(CharSequence s) { return !isBlank(s); }
+    public static boolean isEmpty(CharSequence s) { return s == null || s.length() == 0; }
+}
+
+// File org/apache/commons/lang3/exception/ExceptionUtils.java
+package org.apache.commons.lang3.exception;
+
+public final class ExceptionUtils {
+    public static java.util.List<Throwable> getThrowableList(Throwable t) {
+        java.util.List<Throwable> list = new java.util.ArrayList<>();
+        while (t != null && !list.contains(t)) { list.add(t); t = t.getCause(); }
+        return list;
+    }
+}
+
+// File org/apache/fineract/batch/exception/ErrorInfo.java
+package org.apache.fineract.batch.exception;
+
+public class ErrorInfo {
+    private final Integer statusCode; private final Integer errorCode; private final String message;
+    public ErrorInfo(Integer statusCode, Integer errorCode, String message) { this.statusCode = statusCode; this.errorCode = errorCode; this.message = message; }
+    public Integer getStatusCode() { return statusCode; } public Integer getErrorCode() { return errorCode; } public String getMessage() { return message; }
+}
+
+// File org/apache/fineract/commands/configuration/RetryConfigurationAssembler.java
+package org.apache.fineract.commands.configuration;
+
+/** One attempt: the guard's world raises none of the failures the configured retry repeats. */
+public class RetryConfigurationAssembler {
+    public interface Retry { <T> T executeSupplier(java.util.function.Supplier<T> s); }
+    public Retry getRetryConfigurationForExecuteCommand() { return new Retry() { public <T> T executeSupplier(java.util.function.Supplier<T> s) { return s.get(); } }; }
+    public Class<?> getLastException() { return null; }
+}
+
+// File org/apache/fineract/commands/domain/CommandSourceRepository.java
+package org.apache.fineract.commands.domain;
+
+/** The methods of the Spring Data repository the code under test calls. */
+public interface CommandSourceRepository {
+    java.util.Optional<CommandSource> findById(Long id);
+    CommandSource save(CommandSource entity);
+    CommandSource saveAndFlush(CommandSource entity);
+    void deleteById(Long id);
+    CommandSource findByActionNameAndEntityNameAndIdempotencyKey(String actionName, String entityName, String idempotencyKey);
+}
+
+// File org/apache/fineract/commands/handler/NewCommandSourceHandler.java
+package org.apache.fineract.commands.handler;
+
+public interface NewCommandSourceHandler { org.apache.fineract.infrastructure.core.data.CommandProcessingResult processCommand(org.apache.fineract.infrastructure.core.api.JsonCommand command); }
+
+// File org/apache/fineract/commands/provider/CommandHandlerProvider.java
+package org.apache.fineract.commands.provider;
+
+public class CommandHandlerProvider {
+    private final java.util.Map<String, org.apache.fineract.commands.handler.NewCommandSourceHandler> handlers = new java.util.HashMap<>();
+    public void register(String entity, String action, org.apache.fineract.commands.handler.NewCommandSourceHandler h) { handlers.put(entity + "|" + action, h); }
+    public org.apache.fineract.commands.handler.NewCommandSourceHandler getHandler(String entity, String action) {
+        org.apache.fineract.commands.handler.NewCommandSourceHandler h = handlers.get(entity + "|" + action);
+        if (h == null) { throw new org.apache.fineract.commands.exception.UnsupportedCommandException(action + "_" + entity); }
+        return h;
+    }
+}
+
+// File org/apache/fineract/commands/service/IdempotencyKeyGenerator.java
+package org.apache.fineract.commands.service;
+
+public class IdempotencyKeyGenerator { private int n; public String create() { return "guard-key-" + (++n); } }
+
+// File org/apache/fineract/commands/service/RecoverableErrorClassifier.java
+package org.apache.fineract.commands.service;
+
+public class RecoverableErrorClassifier { public boolean isRecoverable(RuntimeException e) { return false; } }
+
+// File org/apache/fineract/infrastructure/configuration/data/GlobalConfigurationPropertyData.java
+package org.apache.fineract.infrastructure.configuration.data;
+
+/** Also stands for the row itself, GlobalConfigurationProperty, which this revision's code turns into data with toData(). */
+public class GlobalConfigurationPropertyData { private final boolean enabled; public GlobalConfigurationPropertyData(boolean enabled) { this.enabled = enabled; } public boolean isEnabled() { return enabled; } public GlobalConfigurationPropertyData toData() { return this; } }
+
+// File org/apache/fineract/infrastructure/configuration/domain/ConfigurationDomainService.java
+package org.apache.fineract.infrastructure.configuration.domain;
+
+/** isSameMakerCheckerEnabled is implemented only where the copy's ConfigurationDomainServiceJpa has it (from FINERACT-1977 on). */
+public interface ConfigurationDomainService {
+    boolean isMakerCheckerEnabledForTask(String taskPermissionCode);
+    default boolean isSameMakerCheckerEnabled() { throw new UnsupportedOperationException("this revision has no same-maker-checker setting"); }
+}
+
+// File org/apache/fineract/infrastructure/configuration/domain/GlobalConfigurationRepositoryWrapper.java
+package org.apache.fineract.infrastructure.configuration.domain;
+
+/** The rows of c_configuration the guard's world holds, by name. */
+public class GlobalConfigurationRepositoryWrapper {
+    private final java.util.Map<String, Boolean> enabled = new java.util.HashMap<>();
+    public void setEnabled(String name, boolean value) { enabled.put(name, value); }
+    public org.apache.fineract.infrastructure.configuration.data.GlobalConfigurationPropertyData findOneByNameWithNotFoundDetection(String name) {
+        Boolean v = enabled.get(name);
+        if (v == null) { throw new IllegalStateException("no global configuration " + name + " in the guard's world"); }
+        return new org.apache.fineract.infrastructure.configuration.data.GlobalConfigurationPropertyData(v);
+    }
+}
+
+// File org/apache/fineract/infrastructure/core/api/JsonCommand.java
+package org.apache.fineract.infrastructure.core.api;
+
+/** The fields of JsonCommand the command pipeline reads, from its two factories. */
+public final class JsonCommand {
+    private final Long commandId; private final String json; private final String entityName; private final Long resourceId; private final Long subresourceId;
+    private final Long groupId; private final Long clientId; private final Long loanId; private final Long savingsId; private final String transactionId;
+    private final String url; private final Long productId; private final Long creditBureauId; private final Long organisationCreditBureauId; private final String jobName;
+    private final org.apache.fineract.infrastructure.core.domain.ExternalId loanExternalId;
+    private JsonCommand(Long commandId, String json, String entityName, Long resourceId, Long subresourceId, Long groupId, Long clientId, Long loanId, Long savingsId,
+            String transactionId, String url, Long productId, Long creditBureauId, Long organisationCreditBureauId, String jobName,
+            org.apache.fineract.infrastructure.core.domain.ExternalId loanExternalId) {
+        this.commandId = commandId; this.json = json; this.entityName = entityName; this.resourceId = resourceId; this.subresourceId = subresourceId;
+        this.groupId = groupId; this.clientId = clientId; this.loanId = loanId; this.savingsId = savingsId; this.transactionId = transactionId; this.url = url;
+        this.productId = productId; this.creditBureauId = creditBureauId; this.organisationCreditBureauId = organisationCreditBureauId; this.jobName = jobName;
+        this.loanExternalId = loanExternalId;
+    }
+    public static JsonCommand from(String jsonCommand, com.google.gson.JsonElement parsed, org.apache.fineract.infrastructure.core.serialization.FromJsonHelper h,
+            String entityName, Long resourceId, Long subresourceId, Long groupId, Long clientId, Long loanId, Long savingsId, String transactionId, String url,
+            Long productId, Long creditBureauId, Long organisationCreditBureauId, String jobName, org.apache.fineract.infrastructure.core.domain.ExternalId loanExternalId) {
+        return new JsonCommand(null, jsonCommand, entityName, resourceId, subresourceId, groupId, clientId, loanId, savingsId, transactionId, url, productId,
+                creditBureauId, organisationCreditBureauId, jobName, loanExternalId);
+    }
+    /** The factories as this revision's callers use them, without a loan external id. */
+    public static JsonCommand from(String jsonCommand, com.google.gson.JsonElement parsed, org.apache.fineract.infrastructure.core.serialization.FromJsonHelper h,
+            String entityName, Long resourceId, Long subresourceId, Long groupId, Long clientId, Long loanId, Long savingsId, String transactionId, String url,
+            Long productId, Long creditBureauId, Long organisationCreditBureauId, String jobName) {
+        return from(jsonCommand, parsed, h, entityName, resourceId, subresourceId, groupId, clientId, loanId, savingsId, transactionId, url, productId,
+                creditBureauId, organisationCreditBureauId, jobName, null);
+    }
+    public static JsonCommand fromExistingCommand(Long commandId, String jsonCommand, com.google.gson.JsonElement parsed,
+            org.apache.fineract.infrastructure.core.serialization.FromJsonHelper h, String entityName, Long resourceId, Long subresourceId, Long groupId,
+            Long clientId, Long loanId, Long savingsId, String transactionId, String url, Long productId, Long creditBureauId, Long organisationCreditBureauId,
+            String jobName) {
+        return fromExistingCommand(commandId, jsonCommand, parsed, h, entityName, resourceId, subresourceId, groupId, clientId, loanId, savingsId, transactionId,
+                url, productId, creditBureauId, organisationCreditBureauId, jobName, null);
+    }
+    /** Role's own create and update read these; no sequence creates or updates a role. */
+    public String stringValueOfParameterNamed(String name) { throw new UnsupportedOperationException("role updates are outside the guard"); }
+    public boolean isChangeInStringParameterNamed(String name, String existing) { throw new UnsupportedOperationException("role updates are outside the guard"); }
+    public static JsonCommand fromExistingCommand(Long commandId, String jsonCommand, com.google.gson.JsonElement parsed,
+            org.apache.fineract.infrastructure.core.serialization.FromJsonHelper h, String entityName, Long resourceId, Long subresourceId, Long groupId,
+            Long clientId, Long loanId, Long savingsId, String transactionId, String url, Long productId, Long creditBureauId, Long organisationCreditBureauId,
+            String jobName, org.apache.fineract.infrastructure.core.domain.ExternalId loanExternalId) {
+        return new JsonCommand(commandId, jsonCommand, entityName, resourceId, subresourceId, groupId, clientId, loanId, savingsId, transactionId, url, productId,
+                creditBureauId, organisationCreditBureauId, jobName, loanExternalId);
+    }
+    public Long commandId() { return commandId; } public String json() { return json; } public Long entityId() { return resourceId; }
+    public Long subentityId() { return subresourceId; } public Long getGroupId() { return groupId; } public Long getClientId() { return clientId; }
+    public Long getLoanId() { return loanId; } public Long getSavingsId() { return savingsId; } public String getTransactionId() { return transactionId; }
+    public Long getProductId() { return productId; } public Long getCreditBureauId() { return creditBureauId; }
+    public Long getOrganisationCreditBureauId() { return organisationCreditBureauId; } public String getJobName() { return jobName; }
+    public org.apache.fineract.infrastructure.core.domain.ExternalId getLoanExternalId() { return loanExternalId; } public String getUrl() { return url; }
+}
+
+// File org/apache/fineract/infrastructure/core/domain/BatchRequestContextHolder.java
+package org.apache.fineract.infrastructure.core.domain;
+
+/** No batch request in the guard's world, by either accessor the code has used. */
+public final class BatchRequestContextHolder {
+    public static boolean isEnclosingTransaction() { return false; }
+    public static java.util.Optional<Object> getEnclosingTransaction() { return java.util.Optional.empty(); }
+}
+
+// File org/apache/fineract/infrastructure/core/domain/__.java
+package org.apache.fineract.infrastructure.core.domain;
+
+/** Lets the source's Lombok form {@code @Getter(onMethod = @__(@Override))} compile without Lombok; the build generates the getter. */
+public @interface __ { Override value(); }
+
+// File org/apache/fineract/infrastructure/core/domain/ExternalId.java
+package org.apache.fineract.infrastructure.core.domain;
+
+public class ExternalId implements java.io.Serializable {
+    private final String value;
+    public ExternalId(String value) { this.value = value; }
+    public static ExternalId empty() { return new ExternalId(null); }
+    public boolean isEmpty() { return value == null; }
+    public String getValue() { return value; }
+    @Override public boolean equals(Object o) { return o instanceof ExternalId e && java.util.Objects.equals(value, e.value); }
+    @Override public int hashCode() { return java.util.Objects.hashCode(value); }
+}
+
+// File org/apache/fineract/infrastructure/core/domain/FineractRequestContextHolder.java
+package org.apache.fineract.infrastructure.core.domain;
+
+/** The request attributes of one API request; the driver starts a fresh request for each event. */
+public class FineractRequestContextHolder {
+    private final java.util.Map<String, Object> attributes = new java.util.HashMap<>();
+    public void startRequestForGuard() { attributes.clear(); }
+    public Object getAttribute(String key) { return attributes.get(key); }
+    @SuppressWarnings("unchecked") public <T> T getAttribute(String key, Object request) { return (T) attributes.get(key); }
+    public void setAttribute(String key, Object value) { attributes.put(key, value); }
+}
+
+// File org/apache/fineract/infrastructure/core/exception/ErrorHandler.java
+package org.apache.fineract.infrastructure.core.exception;
+
+/** The status the API answers an exception with, by the exception mappers' rule for these exceptions. */
+public class ErrorHandler {
+    public static RuntimeException getMappable(Throwable t) { return t instanceof RuntimeException r ? r : new RuntimeException(t); }
+    public org.apache.fineract.batch.exception.ErrorInfo handle(RuntimeException e) {
+        int status = e.getClass().getName().equals("org.apache.fineract.commands.exception.RollbackTransactionNotApprovedException") ? 200
+                : e instanceof org.apache.fineract.infrastructure.security.exception.NoAuthorizationException ? 403
+                : e instanceof org.apache.fineract.infrastructure.core.exception.AbstractPlatformResourceNotFoundException ? 404
+                : e instanceof org.apache.fineract.infrastructure.core.exception.AbstractPlatformDomainRuleException ? 403 : 500;
+        return new org.apache.fineract.batch.exception.ErrorInfo(status, 0, String.valueOf(e.getMessage()));
+    }
+}
+
+// File org/apache/fineract/infrastructure/core/exception/PlatformApiDataValidationException.java
+package org.apache.fineract.infrastructure.core.exception;
+
+public class PlatformApiDataValidationException extends RuntimeException { public PlatformApiDataValidationException(String code, String msg, java.util.List<?> errors, Throwable cause) { super(msg, cause); } }
+
+// File org/apache/fineract/infrastructure/core/serialization/FromJsonHelper.java
+package org.apache.fineract.infrastructure.core.serialization;
+
+public class FromJsonHelper { public com.google.gson.JsonElement parse(String json) { return new com.google.gson.JsonElement(json); } }
+
+// File org/apache/fineract/infrastructure/core/serialization/GoogleGsonSerializerHelper.java
+package org.apache.fineract.infrastructure.core.serialization;
+
+public final class GoogleGsonSerializerHelper { public static com.google.gson.Gson createSimpleGson() { return new com.google.gson.Gson(); } }
+
+// File org/apache/fineract/infrastructure/core/serialization/ToApiJsonSerializer.java
+package org.apache.fineract.infrastructure.core.serialization;
+
+public interface ToApiJsonSerializer<T> { String serialize(Object object); String serializeResult(Object object); }
+
+// File org/apache/fineract/infrastructure/core/service/DateUtils.java
+package org.apache.fineract.infrastructure.core.service;
+
+public final class DateUtils { public static java.time.OffsetDateTime getAuditOffsetDateTime() { return java.time.OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, java.time.ZoneOffset.UTC); } }
+
+// File org/apache/fineract/infrastructure/core/service/IpAddressUtils.java
+package org.apache.fineract.infrastructure.core.service;
+
+public final class IpAddressUtils { public static String getClientIp() { return "127.0.0.1"; } }
+
+// File org/apache/fineract/infrastructure/core/service/ThreadLocalContextUtil.java
+package org.apache.fineract.infrastructure.core.service;
+
+public final class ThreadLocalContextUtil { public static Object getContext() { return null; } }
+
+// File org/apache/fineract/infrastructure/core/service/TransactionBoundApplicationEventPublisher.java
+package org.apache.fineract.infrastructure.core.service;
+
+/** Hook events reach no listener in the guard's world. */ public class TransactionBoundApplicationEventPublisher { public void publishEvent(Object event) { } }
+
+// File org/apache/fineract/infrastructure/dataqueries/service/CleanupService.java
+package org.apache.fineract.infrastructure.dataqueries.service;
+
+public interface CleanupService { void cleanup(org.apache.fineract.commands.domain.CommandSource commandSource); }
+
+// File org/apache/fineract/infrastructure/hooks/event/HookEvent.java
+package org.apache.fineract.infrastructure.hooks.event;
+
+public class HookEvent { public HookEvent(HookEventSource source, String payload, org.apache.fineract.useradministration.domain.AppUser user, Object context) { } }
+
+// File org/apache/fineract/infrastructure/hooks/event/HookEventSource.java
+package org.apache.fineract.infrastructure.hooks.event;
+
+public class HookEventSource { public HookEventSource(String entityName, String actionName) { } }
+
+// File org/apache/fineract/infrastructure/jobs/service/SchedulerJobRunnerReadService.java
+package org.apache.fineract.infrastructure.jobs.service;
+
+/** No job blocks updates in the guard's world. */ @FunctionalInterface public interface SchedulerJobRunnerReadService { boolean isUpdatesAllowed(); }
+
+// File org/apache/fineract/infrastructure/security/service/PlatformSecurityContext.java
+package org.apache.fineract.infrastructure.security.service;
+
+public interface PlatformSecurityContext {
+    org.apache.fineract.useradministration.domain.AppUser authenticatedUser();
+    org.apache.fineract.useradministration.domain.AppUser authenticatedUser(org.apache.fineract.commands.domain.CommandWrapper commandWrapper);
+}
+
+// File org/apache/fineract/useradministration/data/RoleData.java
+package org.apache.fineract.useradministration.data;
+
+public class RoleData { public RoleData(Long id, String name, String description, Boolean disabled) { } }
+
+// File org/apache/fineract/useradministration/domain/PermissionRepository.java
+package org.apache.fineract.useradministration.domain;
+
+@FunctionalInterface public interface PermissionRepository { Permission findOneByCode(String code); }
+
+// File org/apache/http/HttpStatus.java
+package org.apache.http;
+
+public final class HttpStatus {
+    public static final int SC_OK = 200; public static final int SC_BAD_REQUEST = 400; public static final int SC_FORBIDDEN = 403;
+    public static final int SC_NOT_FOUND = 404; public static final int SC_CONFLICT = 409; public static final int SC_INTERNAL_SERVER_ERROR = 500;
+}
+
+// File org/eclipse/persistence/exceptions/OptimisticLockException.java
+package org.eclipse.persistence.exceptions;
+
+public class OptimisticLockException extends RuntimeException { public OptimisticLockException(String m) { super(m); } }
+
+// File org/jetbrains/annotations/NotNull.java
+package org.jetbrains.annotations;
+
+public @interface NotNull { }
+
+// File io/github/resilience4j/retry/annotation/Retry.java
+package io.github.resilience4j.retry.annotation;
+
+/** The build's proxy carries out the fallback (Build.proxy). */
+public @interface Retry { String name(); String fallbackMethod() default ""; }
+
+// File org/jspecify/annotations/NonNull.java
+package org.jspecify.annotations;
+
+@java.lang.annotation.Target({java.lang.annotation.ElementType.TYPE_USE, java.lang.annotation.ElementType.METHOD, java.lang.annotation.ElementType.PARAMETER, java.lang.annotation.ElementType.FIELD}) public @interface NonNull { }
+
+// File org/slf4j/Logger.java
+package org.slf4j;
+
+public final class Logger {
+    public void debug(String m, Object... a) { }
+    public void info(String m, Object... a) { }
+    public void warn(String m, Object... a) { }
+    public void error(String m, Object... a) { }
+    public void trace(String m, Object... a) { }
+    public boolean isDebugEnabled() { return false; }
+}
+
+// File org/slf4j/LoggerFactory.java
+package org.slf4j;
+
+public final class LoggerFactory { public static Logger getLogger(Class<?> c) { return new Logger(); } }
+
+// File org/springframework/context/ApplicationContext.java
+package org.springframework.context;
+
+public interface ApplicationContext { <T> T getBean(String name, Class<T> type); default void publishEvent(Object event) { } }
+
+// File org/springframework/dao/DataAccessException.java
+package org.springframework.dao;
+
+public abstract class DataAccessException extends RuntimeException { protected DataAccessException(String m) { super(m); } protected DataAccessException(String m, Throwable c) { super(m, c); } }
+
+// File org/springframework/dao/EmptyResultDataAccessException.java
+package org.springframework.dao;
+
+public class EmptyResultDataAccessException extends DataAccessException { public EmptyResultDataAccessException(int expected) { super("expected " + expected); } }
+
+// File org/springframework/dao/OptimisticLockingFailureException.java
+package org.springframework.dao;
+
+public class OptimisticLockingFailureException extends DataAccessException { public OptimisticLockingFailureException(String m) { super(m); } }
+
+// File org/springframework/data/domain/Persistable.java
+package org.springframework.data.domain;
+
+public interface Persistable<ID> { ID getId(); boolean isNew(); }
+
+// File org/springframework/orm/jpa/JpaSystemException.java
+package org.springframework.orm.jpa;
+
+public class JpaSystemException extends org.springframework.dao.DataAccessException { public JpaSystemException(RuntimeException c) { super(c.getMessage(), c); } public Throwable getRootCause() { return getCause(); } }
+
+// File org/springframework/stereotype/Component.java
+package org.springframework.stereotype;
+
+public @interface Component { String value() default ""; }
+
+// File org/springframework/stereotype/Service.java
+package org.springframework.stereotype;
+
+public @interface Service { String value() default ""; }
+
+// File org/springframework/transaction/annotation/Transactional.java
+package org.springframework.transaction.annotation;
+
+@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME) public @interface Transactional { boolean readOnly() default false; Propagation propagation() default Propagation.REQUIRED; Isolation isolation() default Isolation.DEFAULT; }
+
+// File org/springframework/transaction/annotation/Propagation.java
+package org.springframework.transaction.annotation;
+
+public enum Propagation { REQUIRED, REQUIRES_NEW }
+
+// File org/springframework/transaction/annotation/Isolation.java
+package org.springframework.transaction.annotation;
+
+public enum Isolation { DEFAULT, REPEATABLE_READ }
+
+// File org/springframework/transaction/support/TransactionSynchronization.java
+package org.springframework.transaction.support;
+
+public interface TransactionSynchronization { default void beforeCommit(boolean readOnly) { } default void afterCommit() { } }
+
+// File org/springframework/transaction/support/TransactionSynchronizationManager.java
+package org.springframework.transaction.support;
+
+/** Spring's synchronization registry, over the guard's transaction emulation (Tx). */
+public final class TransactionSynchronizationManager {
+    public static boolean isSynchronizationActive() { return org.apache.fineract.guard.makerchecker.Tx.active(); }
+    public static void registerSynchronization(TransactionSynchronization s) { org.apache.fineract.guard.makerchecker.Tx.register(s); }
+}

@@ -1,0 +1,10 @@
+# Not a Spex report. The binding's driver, built from this revision (2fe1b0e7d3, before the fix) by java/Build.java,
+# driven by hand with one sequence: Ana submits, Ana approves from the inbox holding the task's checker
+# permission, then Ben does. One line in, one line out. Spex stops judging this sequence at its first
+# record (before.txt), so it prints the second only as failed fields of the case "the maker is refused".
+> {"event":"submit","maker":"ana","superUser":false}
+{"refused":false,"dispatched":true,"applied":true,"state":"awaiting","checker":null,"outcome":"returned"}
+> {"event":"approve","approver":"ana","resend":false,"taskChecker":true,"superUser":false,"sameMaker":false}
+{"refused":false,"dispatched":true,"applied":true,"state":"processed","checker":"ana","outcome":"returned"}
+> {"event":"approve","approver":"ben","resend":false,"taskChecker":true,"superUser":false,"sameMaker":false}
+{"refused":true,"dispatched":false,"applied":true,"state":"processed","checker":"ana","outcome":"CommandNotAwaitingApprovalException: Audit with identifier 1 is Not Awaiting Approval"}

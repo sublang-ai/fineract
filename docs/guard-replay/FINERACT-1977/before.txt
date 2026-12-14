@@ -1,0 +1,62 @@
+Protect critical behavior on every change
+
+maker-checker-2 — checks the rule maker-checker-1:
+  Where a task requires maker-checker approval, while a change to that task is neither committed nor
+  recorded as processed, Fineract shall commit it, or record it as processed, only when one of these
+  releases it:
+  Approval: approved
+  Check record: written, commit guards/maker-checker-2/checked.json
+  Cases, without the code: each of 3 translations allows the 10 permitted cases and forbids the 6 forbidden cases
+  Translations against each other: 3 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 7 states, 196 steps; the rule applied at 68 steps
+    TLC's own estimate of the chance it missed a state: 2.1E-15
+  Proofs: accepted — the proof system 3d9a552 proved, for any values, that each model keeps the rule and b and c agree with a
+  On the code: 196 steps tested, each after a shortest sequence from a fresh start: 0 gave the model's effect, 2 an effect the rule forbids, 2 another effect, 192 not reached
+    5 of 10 permitted cases went as their steps state
+    the project's tests ran with the probes on: 1 sequence of records, whole
+    484 records in 213 sequences: 0 matched, 146 gave an effect the rule forbids, 67 not the model's, 271 not judged; the rule applied at 213; they reached 0 of the model's 196 steps
+    Violated on the code — found at step 1 of the permitted case "a maker's change waits"
+      1. submit maker=ana superUser=false
+         the model gives refused=false dispatched=true applied=false state=awaiting checker=none
+         the code gave   refused=false dispatched=true applied=true state=awaiting checker=none
+         forbidden by the rule
+    Code differs from the model — found at step 1 of this sequence
+      1. submit maker=ana superUser=true
+         the model gives refused=false dispatched=true applied=true state=processed checker=ana
+         the code gave   refused=false dispatched=true applied=true state=awaiting checker=none
+         not forbidden by the rule
+    Case failed — case "a maker's change waits", step 1, field applied: stated false, observed true
+    Case failed — case "a colleague releases it by sending it again", step 2, field refused: stated false, observed true
+    Case failed — case "a colleague releases it by sending it again", step 2, field dispatched: stated true, observed false
+    Case failed — case "a colleague releases it by sending it again", step 2, field state: stated processed, observed awaiting
+    Case failed — case "a colleague releases it by sending it again", step 2, field checker: stated ben, observed none
+    Case failed — case "the maker is refused", step 2, field refused: stated true, observed false
+    Case failed — case "the maker is refused", step 2, field dispatched: stated false, observed true
+    Case failed — case "the maker is refused", step 2, field applied: stated false, observed true
+    Case failed — case "the maker is refused", step 2, field state: stated awaiting, observed processed
+    Case failed — case "the maker is refused", step 2, field checker: stated none, observed ana
+    Case failed — case "a colleague releases it after the maker is refused", step 2, field refused: stated true, observed false
+    Case failed — case "a super-user's change never waits", step 1, field state: stated processed, observed awaiting
+    Case failed — case "a super-user's change never waits", step 1, field checker: stated ana, observed none
+  Result: Violated on the code
+    the tests ended with status 1: Exception in thread "main" java.lang.AssertionError: {superUser=false, maker=ana} gave {refused=false, dispatched=true, applied=true, state=awaiting, checker=null}
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 2fe1b0e7d3 with changes, copied files sha256 c56a4bbb5004
+    limits: 900 seconds for each run of a tool and each command
+  Forbidden case "the maker releases their own change": reproduced by no kept fault
+  Forbidden case "the maker's own approval records it as processed": reproduced by no kept fault
+  Forbidden case "the maker releases it by sending it again": reproduced by no kept fault
+  Forbidden case "a colleague without checker permission releases it": reproduced by no kept fault
+  Forbidden case "the setting excuses a maker without checker permission": reproduced by no kept fault
+  Forbidden case "a maker's change takes effect when submitted": reproduced by no kept fault
+  Does not pass — the result is Violated on the code; no kept fault; forbidden case "the maker releases their own change" reproduced by no kept fault; forbidden case "the maker's own approval records it as processed" reproduced by no kept fault; forbidden case "the maker releases it by sending it again" reproduced by no kept fault; forbidden case "a colleague without checker permission releases it" reproduced by no kept fault; forbidden case "the setting excuses a maker without checker permission" reproduced by no kept fault; forbidden case "a maker's change takes effect when submitted" reproduced by no kept fault
+
+0 of 1 guards pass.
