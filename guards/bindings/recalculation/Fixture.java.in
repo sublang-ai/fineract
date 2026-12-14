@@ -29,9 +29,12 @@ class Fixture {
             FIRST.plusMonths(2), FIRST.plusMonths(2).plusDays(1));
 
     public static void main(String[] args) {
-        int advances = Integer.parseInt(args[0]);
-        LocalDate cutoff = List.of(ORIGIN.plusDays(5), FIRST, FEB).get(Integer.parseInt(args[1]));
-        int change = Integer.parseInt(args[2]);
+        var result = rebuild(Integer.parseInt(args[0]), Integer.parseInt(args[1]), Integer.parseInt(args[2]), false);
+        System.out.println(result.effect(result.installmentDates()));
+    }
+
+    static Result rebuild(int advances, int cutoffIndex, int change, boolean preview) {
+        LocalDate cutoff = List.of(ORIGIN.plusDays(5), FIRST, FEB).get(cutoffIndex);
         Loan loan = new Loan();
         for (int i = 0; i < advances; i++) loan.append(ORIGIN.plusDays(i + 3), 0);
         for (int i = 0; i < 3; i++) loan.append(FIRST.plusMonths(i), 100);
@@ -40,8 +43,10 @@ class Fixture {
         var terms = new LoanApplicationTerms(new LoanTermVariationsDataWrapper(
                 new ArrayList<>(change == 0 ? List.of() : List.of(variation))));
         var processor = new LoanRepaymentScheduleTransactionProcessor();
-        var dto = new Fixture().rescheduleNextInstallments(MathContext.DECIMAL64, terms, loan,
-                new HolidayDetailDTO(), processor, cutoff, null);
+        var generator = new Fixture();
+        var dto = preview
+                ? generator.rescheduleNextInstallments(MathContext.DECIMAL64, terms, loan, terms.getHolidayDetailDTO(), processor, cutoff)
+                : generator.rescheduleNextInstallments(MathContext.DECIMAL64, terms, loan, new HolidayDetailDTO(), processor, cutoff, null);
         if (processor.payments != advances) throw new AssertionError("incomplete repayment replay");
         var rows = dto.rows();
         long originals = rows.stream().filter(before::contains).count();
@@ -53,15 +58,27 @@ class Fixture {
             var original = before.get(advances + index);
             if (rows.stream().anyMatch(row -> row == original)) retainedInstallments.add(index + 1);
         }
-        int[] dates = new int[3];
-        for (int i = advances; i < rows.size(); i++) {
-            var row = rows.get(i);
-            // An interest-only row cannot supply the contractual installment at that position.
-            if (!row.isRecalculatedInterestComponent()) dates[i - advances] = 1 + DATES.indexOf(row.getDueDate());
+        return new Result(dto, advances, originals, retainedInstallments, variation.count);
+    }
+
+    record Result(LoanScheduleDTO dto, int advances, long retained, List<Integer> originals, int applications) {
+        List<LocalDate> installmentDates() {
+            return dto.rows().stream().skip(advances)
+                    .map(row -> row.isRecalculatedInterestComponent() ? null : row.getDueDate()).toList();
         }
-        System.out.printf("""
-                {"retained":%d,"originals":%s,"first":%d,"second":%d,"third":%d,"applications":%d}
-                """, originals, retainedInstallments, dates[0], dates[1], dates[2], variation.count);
+
+        String effect(List<LocalDate> contractualDates) {
+            if (contractualDates.size() > 3) throw new AssertionError("extra dates: " + contractualDates);
+            int[] dates = new int[3];
+            for (int i = 0; i < contractualDates.size(); i++) {
+                // Missing, unexpected or interest-only periods cannot supply a contractual date.
+                LocalDate date = contractualDates.get(i);
+                if (date != null) dates[i] = 1 + DATES.indexOf(date);
+            }
+            return """
+                    {"retained":%d,"originals":%s,"first":%d,"second":%d,"third":%d,"applications":%d}"""
+                    .formatted(retained, originals, dates[0], dates[1], dates[2], applications);
+        }
     }
 
     /* generator */
@@ -291,6 +308,7 @@ class Fixture {
         LocalDate getFromDate(){return from;}
         Money getInterestCharged(MonetaryCurrency c){return interest;}
         Money getPrincipal(MonetaryCurrency c){return principal;}
+        Money getDue(MonetaryCurrency c){return principal.plus(interest);}
         Money getPrincipalCompleted(MonetaryCurrency c){return ZERO;}
         Money getFeeChargesCharged(MonetaryCurrency c){return ZERO;}
         Money getPenaltyChargesCharged(MonetaryCurrency c){return ZERO;}
@@ -350,9 +368,6 @@ class Fixture {
                 Money interest,Money fee,Money penalty,Money total,boolean extra,MathContext mc){
             return new LoanScheduleModelRepaymentPeriod(n,from,due,p.getAmount(),interest.getAmount(),extra);
         }
-    }
-    LoanScheduleModelPeriod createLoanScheduleModelPeriod(LoanRepaymentScheduleInstallment i,Object... args){
-        return new LoanScheduleModelRepaymentPeriod(i.number,i.from,i.due,i.principal.getAmount(),i.interest.getAmount(),i.extra);
     }
     static class InterestRecalculationAdditionalDetailData {static Object toEntities(Object a){return null;}}
     static class LoanScheduleParams {

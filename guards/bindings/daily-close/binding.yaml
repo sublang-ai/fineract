@@ -38,6 +38,7 @@ events:
       advanced: bool # Every healthy assignment has last closed date equal to that day.
       unlocked: bool # Every healthy assignment is free of the processing lock.
 files:
+  - guard-tests/spex/ProbeRecords.java
   - fineract-cob/src/main/java/org/apache/fineract/cob/data/BusinessStepNameAndOrder.java
   - fineract-cob/src/main/java/org/apache/fineract/cob/resolver/BusinessDateResolver.java
   - fineract-cob/src/main/java/org/apache/fineract/cob/service/BeforeStepLockingItemReaderHelper.java
@@ -61,3 +62,9 @@ code:
   - fineract-working-capital-loan/src/main/java/org/apache/fineract/cob/workingcapitalloan/WorkingCapitalLoanCOBWorkerItemWriter.java
 commands:
   - [python3, guards/bindings/daily-close/build.py]
+  - [javac, -cp, "worker-build:worker-build/*", -d, worker-build, guard-tests/spex/ProbeRecords.java, guards/bindings/daily-close/CloseRecoveryTest.java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  - guards/bindings/daily-close/Run.java
+  - guards/bindings/daily-close/CloseRecoveryTest.java
+tests: [java, "-XX:TieredStopAtLevel=1", -cp, "worker-build:worker-build/*", worker.CloseRecoveryTest]

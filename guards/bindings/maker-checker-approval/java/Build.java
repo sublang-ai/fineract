@@ -175,6 +175,7 @@ public final class Build {
             Files.writeString(file, section.substring(end + 1));
         }
         List<Path> sources = new ArrayList<>();
+        sources.add(root.resolve("guard-tests/spex/ProbeRecords.java"));
         for (Path dir : List.of(gen, harness.resolve("driver"))) {
             try (Stream<Path> walk = Files.walk(dir)) {
                 walk.filter(p -> p.toString().endsWith(".java")).sorted().forEach(sources::add);

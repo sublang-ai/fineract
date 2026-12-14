@@ -4,7 +4,7 @@
 
 The boundary is the returned transaction list of
 `SavingsAccountInterestPostingServiceImpl.postInterest`, the DTO posting engine
-used by the scheduler. One driver process owns one account per sequence.
+used by the scheduler. The module starts a fresh driver process per sequence.
 It reads a line, finishes the call, then writes the observation before the
 module sends another line. This establishes serialization in the test alone.
 March starts on activation. No earlier transactions, taxes, pivot, transfers
@@ -43,6 +43,27 @@ determine the outstanding components after reconciliation. No previous
 signed amount is needed to prescribe the final ledger. Different histories
 that reach the same abstract state can exercise different code. The cases
 therefore also drive repeat and correction histories explicitly.
+
+## Returning to a previous amount
+
+The driver matched 74 records across all 31 steps. None made a lookup
+after reversing a debit. `InterestCorrectionTest` runs the copied engine
+four times per account. `InterestProbe` supplies each job's earnings flags,
+passes the returned DTO to the next job unchanged except for those flags,
+and records `observe` at each return. Both sequences were whole and TLC
+matched all eight records. Each new fault escaped every driver sequence.
+
+| Test | Clean signed totals in order | First forbidden observation |
+| --- | --- | --- |
+| `restoreNetDebit` | −5, 7, −5, −5 | `stale-net` finds the reversed debit on run three and leaves only the credit of 7 |
+| `restoreSplitAfterZero` | 2, 0, 2, 2 | `stale-split` matches the old overdraft by type on run three. Only the credit of 7 returns |
+
+`SavingsAccountOverdraftInterestSplitTest` checks earnings before posting.
+`SavingsInterestPostingJobIntegrationTest` counts persisted postings after
+unchanged reruns on a server. Neither supplies these corrections and
+the after-call interval and amount observations, so the focused tests
+run against classes built in the copy. They share the driver's DTO and
+money substitutes and cannot detect a defect in the persistence round trip.
 
 ## What is measured
 

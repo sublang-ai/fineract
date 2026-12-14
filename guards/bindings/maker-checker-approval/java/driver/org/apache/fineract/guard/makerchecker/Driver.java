@@ -90,8 +90,8 @@ public final class Driver {
 
     Driver() {
         Tx.reset(store);
-        users.put("ana", new AppUser(1L, "ana", Set.of()));
-        users.put("ben", new AppUser(2L, "ben", Set.of()));
+        signIn("ana", 1L);
+        signIn("ben", 2L);
         // As the rows of m_permission that Fineract's seed data holds for these codes.
         Permission task = permission("portfolio", "UPDATE_CLIENT", "CLIENT", "UPDATE");
         task.enableMakerChecker(true);
@@ -258,6 +258,12 @@ public final class Driver {
     /** The committed row the submission created: the change's row, the first in the sequence. */
     private CommandSource changeRow() {
         return store.committedRow(1L);
+    }
+
+    AppUser signIn(String name, long id) {
+        var principal = new AppUser(id, name, Set.of());
+        users.put(name, principal);
+        return principal;
     }
 
     private AppUser user(String name) {

@@ -90,6 +90,7 @@ events:
       # installment. False if no repayment remains.
       duplicateLinks: bool
 files:
+  - guard-tests/spex/ProbeRecords.java
   - lombok.config
   - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/impl/RBILoanRepaymentScheduleTransactionProcessor.java
   - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/domain/transactionprocessor/AbstractLoanRepaymentScheduleTransactionProcessor.java
@@ -126,3 +127,10 @@ commands:
   # compiles them with the harness's stubs and driver (harness/Build.java),
   # into build/repayment-links-guard.
   - [java, guards/bindings/repayment-links/harness/Build.java, ., build/repayment-links-guard]
+  - [javac, -proc:none, -cp, build/repayment-links-guard/classes, -d, build/repayment-links-guard/classes,
+     guard-tests/spex/ProbeRecords.java, guards/bindings/repayment-links/harness/AdjustmentReplayTest.java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  - guards/bindings/repayment-links/harness/Harness.java
+  - guards/bindings/repayment-links/harness/AdjustmentReplayTest.java
+tests: [java, -cp, build/repayment-links-guard/classes, AdjustmentReplayTest]

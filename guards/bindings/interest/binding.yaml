@@ -51,10 +51,18 @@ events:
     params: { earns: bool, owes: bool }
     effect: { creditDays1to24: 0..2, creditDays25to31: 0..2, creditDays1to31: 0..3, debitDays1to31: 0..3, other: 0..2, balance: -20..65, amountChanged: bool }
 files:
+  - guard-tests/InterestCorrectionTest.java
+  - guard-tests/spex/ProbeRecords.java
   - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
   - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsInterestCalculationUtil.java
 code:
   - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
   - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsInterestCalculationUtil.java
 commands:
-  - [java, guards/bindings/interest/Build.java]
+  - [java, -cp, ., guards/bindings/interest/Build.java]
+  - [javac, -proc:none, -cp, ., -d, ., guard-tests/spex/ProbeRecords.java, guards/bindings/interest/InterestProbe.java, guard-tests/InterestCorrectionTest.java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  - guards/bindings/interest/InterestProbe.java
+  - guards/bindings/interest/Fixture.java.in
+tests: [java, -cp, ., InterestCorrectionTest]

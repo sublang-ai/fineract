@@ -66,6 +66,29 @@ was incorrectly freed. The receipt alone cannot demonstrate execution. These
 observations expose a second invocation even if it rolls back, a second
 durable write, and failure to persist the successful result.
 
+## Calls without request attributes
+
+`SynchronousCommandProcessingServiceTest.testRetryWithoutRequestReusesTheCommandSourceItSaved`
+mocks the store. `ClientActivationIdempotencyRetryIntegrationTest` needs an API
+server and checks recoverable validation errors. Neither observes both handler
+entry and a durable write after an ambiguous commit on the copied code.
+
+`RetryHistoryTest.retryWithoutRequestAttributes` uses one fresh H2 store and
+the same transaction and retry observers as the driver. Its context drops
+attribute writes, as `FineractRequestContextHolder` does outside a web or batch
+request. This exercises `savedCommandSourceId()` and `lastAttemptFailure()`.
+All four one-coordinate variants coexist with `original`. The probe names
+them `south`, `update`, `group` and `other` (key two). After a rollback
+and retry it abandons the south call at backoff, loses the update commit
+acknowledgement and retries each scope. It checks four business writes and
+five command rows, including the one still under processing.
+
+TLC matched all 12 test records. The rule applied at five. With
+`retry-without-attributes`, all 380 driver records still matched because
+the driver retains the exception on the request. Test record 5 showed
+another invocation and commit on the internal update retry, forbidden
+even though a successful receipt remained.
+
 ## Reading the branches
 
 * Every fresh or internal attempt is a trigger. A prior business commit in
@@ -88,9 +111,8 @@ durable write, and failure to persist the successful result.
 * On a fresh request an existing processed row or an under-processing row
   without a previous exception short-circuits before the handler. No storage
   failure is injected on a transaction never entered. No retry remains.
-* The two patches separately bypass the processed check on internal retry
-  and free a successful key as though it had failed recoverably. Each can
-  cause a second business commit in the same scope.
+* The driver catches `retry-skips-status` and `free-success-key`. In the
+  probe, they cause a second handler call and write at records 5 and 9.
 
 The histories exclude overlapping attempts, cleanup of old command rows,
 nontransactional handler effects, checker actions, enclosing batch work,

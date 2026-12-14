@@ -23,7 +23,7 @@ A kept fault therefore changes the classes that actually run. Any compile error 
 
 ## World and events
 
-The world has users ana (id 1) and ben (id 2) and client 7. Global maker-checker is on, and the permission `UPDATE_CLIENT` has maker-checker enabled. The change is `UPDATE CLIENT 7` with body `{"firstname":"After"}`. Its handler writes the client's first name through `Store`, inside the transaction it runs in.
+The driver uses ana (id 1), ben (id 2) and client 7. Global maker-checker is on, and the permission `UPDATE_CLIENT` has maker-checker enabled. The change is `UPDATE CLIENT 7` with body `{"firstname":"After"}`. Its handler writes the client's first name through `Store`, inside the transaction it runs in.
 
 | Event | Actor and path | Params, source and time |
 | --- | --- | --- |
@@ -49,6 +49,17 @@ What each observation exposes:
 - **An unqualified approver:** a commit by an approver without checker permission (`checker-permission-unchecked`).
 - **A change not held at submission:** it is committed and processed when submitted (`submission-not-held`).
 - **A held write that was not rolled back:** `applied` turns true while the row still waits (`held-write-not-rolled-back`). This would stay hidden if only the status were read.
+
+## Reauthentication while the change waits
+
+`PortfolioCommandSourceWritePlatformServiceImplTest` mocks command execution.
+`MakercheckerTest.testMakerCheckerOn` needs a running server and checks other tasks through the inbox.
+`DetachedApprovalTest.reauthenticateAcrossRefusals` uses the copied services and the same committed reads as the driver.
+Each login creates a fresh principal for Ana (1001) or Ben (1002). Ana's ID has equal value and a distinct boxed instance on each call.
+The test follows four refusals across both routes and a setting change, then Ben's qualified resend and Ana's refused attempt after release.
+TLC matched all seven records. Six were inside the rule. Both sources caught the four faults above.
+With `boxed-maker-id`, comparing IDs by reference left all 483 driver records unchanged.
+Only the test exposed Ana's own resend committing the update and recording her as checker at record 2.
 
 ## Tracing the model to the code
 

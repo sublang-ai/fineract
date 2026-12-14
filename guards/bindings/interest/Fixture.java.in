@@ -108,7 +108,10 @@ class Driver implements Posting {
         LocalDate dateOfPostingTransaction() { return date; }
     }
 
-    enum Kind { ACTIVITY, CREDIT, DEBIT }
+    enum Kind {
+        ACTIVITY, CREDIT, DEBIT;
+        boolean isOverDraftInterestPosting() { return this == DEBIT; }
+    }
     static class SavingsAccountTransactionData {
         final SavingsAccountData account;
         final LocalDate date;
@@ -131,7 +134,8 @@ class Driver implements Posting {
             return new SavingsAccountTransactionData(a, d, m, Kind.DEBIT, user);
         }
         boolean isInterestPostingAndNotReversed() { return kind == Kind.CREDIT && !reversed; }
-        boolean isOverdraftInterestAndNotReversed() { return kind == Kind.DEBIT && !reversed; }
+        Kind getTransactionType() { return kind; }
+        boolean isOverdraftInterestAndNotReversed() { return getTransactionType().isOverDraftInterestPosting() && !reversed; }
         boolean isInterestPosting() { return kind != Kind.ACTIVITY; }
         boolean isReversalTransaction() { return false; }
         boolean isNotReversed() { return !reversed; }
@@ -223,7 +227,7 @@ class Driver implements Posting {
     }
     final SavingsHelper savingsHelper = new SavingsHelper();
 
-    static void observe(SavingsAccountData a) {
+    static String observe(SavingsAccountData a) {
         boolean changed = false;
         int early = 0, tail = 0, credit = 0, debit = 0, other = 0, balance = 0;
         for (var row : a.rows) {
@@ -241,7 +245,7 @@ class Driver implements Posting {
                 else debit++;
             } else other++;
         }
-        System.out.printf("{\"creditDays1to24\":%d,\"creditDays25to31\":%d,\"creditDays1to31\":%d,\"debitDays1to31\":%d,\"other\":%d,\"balance\":%d,\"amountChanged\":%b}%n",
+        return String.format(Locale.ROOT, "{\"creditDays1to24\":%d,\"creditDays25to31\":%d,\"creditDays1to31\":%d,\"debitDays1to31\":%d,\"other\":%d,\"balance\":%d,\"amountChanged\":%b}",
             early, tail, credit, debit, other, balance, changed);
     }
 
@@ -259,7 +263,7 @@ class Driver implements Posting {
             LocalDate until = MARCH.withDayOfMonth(manual ? 25 : 31);
             account = service.postInterest(MathContext.DECIMAL64, until, false, true, 1,
                 manual ? until : null, false, account);
-            observe(account);
+            System.out.println(observe(account));
         }
     }
 }

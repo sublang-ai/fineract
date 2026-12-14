@@ -54,7 +54,8 @@ class Build {
     public static void main(String[] args) throws Exception {
         String generated = Files.readString(BINDING.resolve("Fixture.java.in"))
                 .replace("/* generator */", members("loanschedule/domain/AbstractCumulativeLoanScheduleGenerator",
-                        "rescheduleNextInstallments/7", "fetchRetainedInstallments/3", "generate/5", "getApplicableTransactionsForPeriod/3", "updateEarlyPaidAmountsToMap/10",
+                        "rescheduleNextInstallments/6", "rescheduleNextInstallments/7", "fetchRetainedInstallments/3",
+                        "createLoanScheduleModelPeriod/3", "generate/5", "getApplicableTransactionsForPeriod/3", "updateEarlyPaidAmountsToMap/10",
                         "applyLoanTermVariations/7", "applyLoanVariationsForPartialScheduleGenerate/4",
                         "applyExceptionLoanTermVariations/7", "addLoanRepaymentScheduleInstallment/2",
                         "updatePrincipalPortionBasedOnPreviousEarlyPayments/3", "updateAmountsBasedOnCurrentEarlyPayments/4"))

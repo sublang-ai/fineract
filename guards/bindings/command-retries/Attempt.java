@@ -153,18 +153,20 @@ public class Attempt {
     }
 
     void submit(boolean other, int mode) throws Exception {
+        submit(other && lane == 0 ? "south" : "north", other && lane == 1 ? "UPDATE" : "CREATE",
+            other && lane == 2 ? "GROUP" : "CLIENT", other && lane == 3 ? "two" : "one", mode, new FineractRequestContextHolder());
+    }
+
+    void submit(String requestTenant, String action, String entity, String key, int mode, FineractRequestContextHolder context)
+            throws Exception {
         finish();
-        tenant = other && lane == 0 ? "south" : "north";
-        String action = other && lane == 1 ? "UPDATE" : "CREATE";
-        String entity = other && lane == 2 ? "GROUP" : "CLIENT";
-        String key = other && lane == 3 ? "two" : "one";
+        tenant = requestTenant;
         var wrapper = new CommandWrapper(null,null,null,null,null,action,entity,null,null,"/clients",null,null,null,null,null,null,null,key,null,null);
         failure = mode;
         row = null;
         request = new Thread(() -> {
             try {
                 begin();
-                var context = new FineractRequestContextHolder();
                 var policy = new RetryConfigurationAssembler(RetryRegistry.ofDefaults(), new FineractProperties(StorageFailure.class), context);
                 policy.getRetryConfigurationForExecuteCommand().getEventPublisher().onRetry(event -> {
                     try {
@@ -196,6 +198,17 @@ public class Attempt {
         request.start();
     }
 
+    void retry() {
+        if (!waiting) throw new AssertionError("no retry offered by policy");
+        resume.add(true);
+    }
+
+    Effect result() throws InterruptedException {
+        Object value = results.take();
+        if (value instanceof Throwable problem) throw new AssertionError(problem);
+        return (Effect) value;
+    }
+
     void finish() throws Exception {
         if (waiting) resume.add(false);
         if (request != null) request.join();
@@ -220,19 +233,14 @@ public class Attempt {
             }
             for (Attempt lane: lanes) {
                 if (line.equals("retry")) {
-                    if (!lane.waiting) throw new AssertionError("no retry offered by policy");
-                    lane.resume.add(true);
+                    lane.retry();
                 } else {
                     String[] parts = line.split(" ");
                     lane.submit(parts[0].equals("other"), Integer.parseInt(parts[1]));
                 }
             }
             Set<Effect> seen = new HashSet<>();
-            for (Attempt lane: lanes) {
-                Object value = lane.results.take();
-                if (value instanceof Throwable problem) throw new AssertionError(problem);
-                seen.add((Effect)value);
-            }
+            for (Attempt lane: lanes) seen.add(lane.result());
             if (seen.size()!=1) throw new AssertionError("scope disagreement: " + seen);
             Effect e = seen.iterator().next();
             System.out.printf("{\"invoked\":%b,\"wrote\":%b,\"receipt\":%b}%n", e.invoked, e.wrote, e.receipt);

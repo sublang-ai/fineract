@@ -78,6 +78,7 @@ events:
     effect: { refused: bool, dispatched: bool, applied: bool, state: status?, checker: user? }
 # Every Fineract source the binding's build reads (java/Build.java).
 files:
+  - guard-tests/spex/ProbeRecords.java
   - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandProcessingResultType.java
   - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandSource.java
   - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandWrapper.java
@@ -133,3 +134,13 @@ code:
 # their collaborators and its driver, into build/ of the copy (review.md).
 commands:
   - [java, guards/bindings/maker-checker-approval/java/Build.java, ., build/guard-maker-checker, guards/bindings/maker-checker-approval/java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  # Generates the AppUser ID and username accessors and the transaction proxies.
+  - guards/bindings/maker-checker-approval/java/Build.java
+  - guards/bindings/maker-checker-approval/java/driver/org/apache/fineract/guard/makerchecker/DetachedApprovalTest.java
+  - guards/bindings/maker-checker-approval/java/driver/org/apache/fineract/guard/makerchecker/Driver.java
+  - guards/bindings/maker-checker-approval/java/driver/org/apache/fineract/guard/makerchecker/Json.java
+  - guards/bindings/maker-checker-approval/java/driver/org/apache/fineract/guard/makerchecker/Store.java
+  - guards/bindings/maker-checker-approval/java/driver/org/apache/fineract/guard/makerchecker/Tx.java
+tests: [java, -cp, build/guard-maker-checker/classes, org.apache.fineract.guard.makerchecker.DetachedApprovalTest]

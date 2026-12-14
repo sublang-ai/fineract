@@ -31,6 +31,8 @@ events:
     effect:
       balance: -30..160 # selected stored running, summary or withdrawable amount in currency units
 files:
+  - guard-tests/SavingsReplayTest.java
+  - guard-tests/spex/ProbeRecords.java
   - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
   - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountSummary.java
   - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountTransaction.java
@@ -53,4 +55,10 @@ code:
   - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/SavingsAccountTransactionType.java
   - fineract-core/src/main/java/org/apache/fineract/portfolio/TransactionEntryType.java
 commands:
-  - [java, guards/bindings/savings-replay/Build.java, guards/bindings/savings-replay]
+  - [java, -cp, ., guards/bindings/savings-replay/Build.java, guards/bindings/savings-replay]
+  - [javac, -proc:none, -cp, ., -d, ., guard-tests/spex/ProbeRecords.java, guards/bindings/savings-replay/SavingsReplayProbe.java, guard-tests/SavingsReplayTest.java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  - guards/bindings/savings-replay/SavingsReplayProbe.java
+  - guards/bindings/savings-replay/Replay.java.in
+tests: [java, -cp, ., SavingsReplayTest]

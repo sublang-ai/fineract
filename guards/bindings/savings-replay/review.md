@@ -3,7 +3,7 @@
 ## savings-replay-2
 
 Each `replay` is a complete independent domain replay and summary refresh.
-The Java process starts with a new account, so no state survives into the next observation.
+Every view starts with a new account, including the views recorded in a single test process.
 The module waits for that process to exit before returning its integer output.
 No account is shared between invocations.
 
@@ -47,12 +47,29 @@ After has no history to retain.
 For savings-replay-1, When is completion of replay and refresh, While covers the stated account and transaction restrictions imposed by every fixture, and Shall compares the selected amount with the signed effective prefix, closing total or closing total less the hold.
 No expected amount is computed in the module.
 
+### Same-day order and saved balances
+
+The driver's 127 records cover all 112 steps with distinct live dates, unsaved rows and a fresh summary.
+`SavingsReplayTest` adds `correctedRowsFromZero` and `correctedRowsFromPivot`.
+For each view `SavingsReplayProbe` gives the copied domain methods two same-day deposits of 60 and 45 and a withdrawal of 30, supplied in reverse order.
+Creation time puts deposit 13 first. Deposit 11 and withdrawal 12 tie on time, so their IDs decide.
+The fee changes from 15 to 10 while the hold row and summary still carry the prior closing balance.
+TLC matched all 14 observations. The hold row and summary both showed 65 from zero and 75 from the pivot, leaving 55 and 65 available.
+
+Three faults escaped every driver sequence. TLC rejected each in both tests.
+`ignore-creation` changed the first credit's running balance, `ignore-id` changed the second's, and `stale-hold` left 60 or 70 on the hold despite a corrected summary.
+
+`SavingsAccountWithdrawalFeeOrderTest` replays a withdrawal and its percentage fee.
+`SavingsAccountTransactionSummaryWrapperTest` uses mocked charges to check totals.
+The backdated reversal in `ClientSavingsIntegrationTest` checks a server balance with interest.
+None observes all seven amounts for this correction.
+
 ### Limits
 
 This exercises the entity fields immediately after domain methods return, before any database round trip.
 It checks two posted credits together, without concurrent writers, transaction isolation, optimistic locking or retries.
 It supplies the correction history and checks its treatment during replay.
-It does not exercise selection or creation of a replacement by a service, interest-driven copying of paid-by links, pivot discovery, overdraft, rounding, same-day live ordering, withdrawals under minimum-balance rules, other hold types, or the alternate scheduled interest writer.
+It does not exercise selection or creation of a replacement by a service, interest-driven copying of paid-by links, pivot discovery, overdraft, rounding, missing creation times, withdrawals under minimum-balance rules, other hold types, or the alternate scheduled interest writer.
 The fixture drives the calculator and domain methods directly, so service orchestration, DTO projections, API responses, ORM mappings and persistence failures remain outside this observation.
 
 ### Translation coverage
@@ -60,4 +77,4 @@ The fixture drives the calculator and domain methods directly, so service orches
 Three independent drafts agreed on all 112 steps in TLC, including both permitted cases and all four forbidden cases.
 TLAPM 3d9a552 rejected the recursive operators in draft c with `Expr.Anon: Recursive` before proof checking.
 That draft was retained separately in full.
-The guard uses drafts a and b with the same declaration, cases and faults.
+Drafts a and b remain in use with the original event and cases.

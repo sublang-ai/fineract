@@ -36,6 +36,7 @@ events:
       third: 0..6 # Third contractual installment.
       applications: 0..2 # Times the supplied due-date variation was marked processed.
 files:
+  - guard-tests/spex/ProbeRecords.java
   - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/loanschedule/domain/AbstractCumulativeLoanScheduleGenerator.java
   - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/loanschedule/domain/DefaultScheduledDateGenerator.java
   - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/data/LoanTermVariationsDataWrapper.java
@@ -45,4 +46,10 @@ code:
   - fineract-loan/src/main/java/org/apache/fineract/portfolio/loanaccount/data/LoanTermVariationsDataWrapper.java
 commands:
   - [java, guards/bindings/recalculation/Build.java]
-  - [javac, -proc:none, -cp, schedule-build, schedule-build/Fixture.java]
+  - [javac, -proc:none, -cp, schedule-build, -d, schedule-build, schedule-build/Fixture.java,
+     guard-tests/spex/ProbeRecords.java, guards/bindings/recalculation/SchedulePreviewTest.java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  - guards/bindings/recalculation/Fixture.java.in
+  - guards/bindings/recalculation/SchedulePreviewTest.java
+tests: [java, -cp, schedule-build, SchedulePreviewTest]

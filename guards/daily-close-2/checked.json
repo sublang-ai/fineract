@@ -5,7 +5,7 @@
   "format": 1,
   "model": {
     "proofs": "3d9a552",
-    "sha256": "41d95c78d8777ae5ffb3c2dde4fc8ce177bf074986c0ccb56b8b06518759bd9b",
+    "sha256": "712df89ae002fbf7659d7c13a898070dc8b270e85ecfc9d73ed863d242150664",
     "spex": "8.0.0-beta.2",
     "tlc": "2.19"
   }

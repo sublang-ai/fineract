@@ -32,10 +32,10 @@ class Build {
         String name = method.getName().toString();
         return switch (type) {
             case "AccountTransfersWritePlatformServiceImpl" -> methods.contains(name);
-            case "SavingsAccount" -> name.equals("validateAttemptToUndoTransferRelatedTransactions")
+            case "SavingsAccount" -> Set.of("validateAttemptToUndoTransferRelatedTransactions", "reverseAccrualsFrom").contains(name)
                     || (name.equals("undoTransaction") && method.getParameters().size() == 1);
             case "SavingsAccountTransaction" -> Set.of("getSavingsAccount", "getTransactionDate",
-                    "isIdentifiedBy", "isReversed", "reverse").contains(name);
+                    "getDateOf", "isAccrual", "isIdentifiedBy", "isReversed", "reverse").contains(name);
             default -> true;
         };
     }

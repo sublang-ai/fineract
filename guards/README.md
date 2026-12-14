@@ -11,6 +11,10 @@ npx @sublang/spex@8.0.0-beta.2 verify maker-checker-2
 
 Compare the [rule and cases](../specs/packages/maker-checker.md) with the [steps](maker-checker-2/guard.yaml) and [Java observations](bindings/maker-checker-approval/review.md). The proof covers the model. The Java checks cover the exercised scenarios. See [which rules passed and what they cover](../docs/guard-selection/implementations.md). For a real defect caught during drafting, see [the repayment example](../docs/guard-selection/implementations.md#what-the-repayment-guard-caught).
 
+## Revisit a guard
+
+Ask “Revisit maker-checker-2 and strengthen validation against the implementation. Decide what evidence adds meaningful coverage.” Check the named test sequences with `verify --keep` when tests contribute observations. See [the ten reviews](../docs/guard-selection/revalidation.md) for the comparison, the driver-only transfer check and two unresolved differences in the scheduled savings job.
+
 ## Add one
 
 1. Install both skills with `npx skills add sublang-ai/spex --skill rule-miner guard`. Ask “Use rule-miner to suggest three unguarded rules from tests, fixes and recent changes.” Discovery works without `specs/`.

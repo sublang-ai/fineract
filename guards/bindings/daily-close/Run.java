@@ -77,7 +77,7 @@ public class Run {
         }
     }
 
-    static BatchStatus run(Step step, boolean large, boolean pause) throws Exception {
+    static BatchStatus run(Step step, boolean large, boolean pause, List<String> configured) throws Exception {
         first.set(pause);
         var repo = metadata.get();
         var params = new JobParameters();
@@ -87,7 +87,9 @@ public class Run {
         var execution = repo.createStepExecution(large ? "large" : "small", job);
         execution.getExecutionContext().put(COBConstant.COB_PARAMETER,
             large ? new COBParameter(1L, 3L) : new COBParameter(4L, 4L));
-        execution.getExecutionContext().put(COBConstant.BUSINESS_STEPS, Set.of(new BusinessStepNameAndOrder("daily", 1L)));
+        var steps = new LinkedHashSet<BusinessStepNameAndOrder>();
+        for (String name : configured) steps.add(new BusinessStepNameAndOrder(name, steps.size() + 1L));
+        execution.getExecutionContext().put(COBConstant.BUSINESS_STEPS, steps);
         // Batch requires a positive limit. Set the number of skips already
         // consumed on entry to the assigned range to give a budget of 0 or 1.
         execution.setWriteSkipCount(skip ? 0 : 1);
@@ -99,14 +101,26 @@ public class Run {
         return execution.getStatus();
     }
 
+    record Effect(boolean completed, boolean worked, boolean advanced, boolean unlocked) {
+        String json() {
+            return "{\"completed\":%b,\"worked\":%b,\"advanced\":%b,\"unlocked\":%b}".formatted(completed, worked, advanced, unlocked);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
-        date = LocalDate.parse(args[0]);
-        fails = Boolean.parseBoolean(args[1]);
-        skip = Boolean.parseBoolean(args[2]);
-        boolean reverse = Boolean.parseBoolean(args[3]);
+        var effect = closeDay(LocalDate.parse(args[0]), Boolean.parseBoolean(args[1]), Boolean.parseBoolean(args[2]),
+            Boolean.parseBoolean(args[3]), List.of("daily"));
+        System.out.println(effect.json());
+    }
+
+    static Effect closeDay(LocalDate scheduled, boolean failSecond, boolean skipAvailable, boolean reverse, List<String> configured)
+            throws Exception {
+        date = scheduled;
+        fails = failSecond;
+        skip = skipAvailable;
         ds.setURL("jdbc:h2:mem:worker;DB_CLOSE_DELAY=-1");
         db.execute("create table loans(id bigint primary key, closed date, locked boolean)");
-        db.execute("create table work(id bigint, worked date)");
+        db.execute("create table work(id bigint, worked date, step_name varchar)");
         for (long id=1; id<=4; id++) db.update("insert into loans values(?,?,true)", id, date.minusDays(1));
         try (var ctx = new AnnotationConfigApplicationContext()) {
             var beans = ctx.getBeanFactory();
@@ -124,12 +138,12 @@ public class Run {
             ctx.register(WorkingCapitalLoanCOBWorkerConfiguration.class);
             ctx.refresh();
             var step = ctx.getBean(Step.class);
-            var future = new FutureTask<>(() -> run(step, !reverse, true));
+            var future = new FutureTask<>(() -> run(step, !reverse, true, configured));
             new Thread(future).start();
             BatchStatus other;
             try {
                 await(initialized);
-                other = run(step, reverse, false);
+                other = run(step, reverse, false, configured);
             } finally {
                 drained.countDown();
             }
@@ -138,7 +152,10 @@ public class Run {
             boolean worked = true, advanced = true, unlocked = true;
             for (long id=1; id<=4; id++) {
                 if (id == 2 && fails) continue;
-                worked &= db.queryForObject("select count(*) from work where id=? and worked=?", Integer.class, id, date) > 0;
+                for (String name : configured) {
+                    worked &= db.queryForObject("select count(*) from work where id=? and worked=? and step_name=?",
+                        Integer.class, id, date, name) > 0;
+                }
                 advanced &= date.equals(db.queryForObject("select closed from loans where id=?", LocalDate.class, id));
                 unlocked &= !db.queryForObject("select locked from loans where id=?", Boolean.class, id);
             }
@@ -146,8 +163,7 @@ public class Run {
                 System.err.println(db.queryForList("select * from loans"));
                 System.err.println(db.queryForList("select * from work"));
             }
-            System.out.printf("{\"completed\":%b,\"worked\":%b,\"advanced\":%b,\"unlocked\":%b}%n",
-                completed, worked, advanced, unlocked);
+            return new Effect(completed, worked, advanced, unlocked);
         }
     }
 }
@@ -186,10 +202,8 @@ class WorkingCapitalLoanRepository implements JpaRepository<WorkingCapitalLoan, 
 class COBBusinessStepService {
     <I extends AbstractPersistableCustom<Long>> I run(SortedMap<Long,String> steps, I loan) {
         for (String step : steps.values()) {
-            if (Run.fails && loan.getId() == 2L) throw new BusinessStepException("Loan 2 failed");
-            if (step.equals("daily")) {
-                Run.db.update("insert into work values(?,?)", loan.getId(), ThreadLocalContextUtil.getBusinessDate());
-            }
+            if (Run.fails && loan.getId() == 2L && step.equals("daily")) throw new BusinessStepException("Loan 2 failed");
+            Run.db.update("insert into work values(?,?,?)", loan.getId(), ThreadLocalContextUtil.getBusinessDate(), step);
         }
         return loan;
     }

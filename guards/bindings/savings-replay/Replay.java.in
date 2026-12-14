@@ -40,7 +40,6 @@ class Replay {
         boolean corrected = Boolean.parseBoolean(args[3]);
         int view = Integer.parseInt(args[4]);
         var account = new SavingsAccount();
-        var opening = units(pivot ? 10 : 0);
         var rows = pivot ? account.savingsAccountTransactions : account.transactions;
         var live = List.of(
             SavingsAccountTransaction.deposit(account, null, null, DAY, units(60), null),
@@ -57,6 +56,12 @@ class Replay {
             rows.add(SavingsAccountTransaction.reversal(old));
         }
         Collections.reverse(rows);
+        System.out.println(replay(account, live, pivot, view));
+    }
+
+    static int replay(SavingsAccount account, List<SavingsAccountTransaction> live, boolean pivot, int view) {
+        var opening = units(pivot ? 10 : 0);
+        var rows = pivot ? account.savingsAccountTransactions : account.transactions;
         account.recalculateDailyBalances(opening, DAY.plusDays(6), pivot, true);
         if (pivot) {
             account.summary.updateSummaryWithPivotConfig(SavingsAccountTransactionSummaryWrapper
@@ -76,7 +81,7 @@ class Replay {
             case 7 -> account.getWithdrawableBalanceWithoutMinimumBalance();
             default -> live.get(view - 1).getRunningBalance();
         };
-        System.out.println(result.intValueExact());
+        return result.intValueExact();
     }
 
     // TYPES
@@ -114,8 +119,10 @@ class Replay {
         String refNo;
         Long originalTxnId;
         Set<SavingsAccountChargePaidBy> savingsAccountChargesPaid = new HashSet<>();
-        Long getId() { return null; }
-        LocalDateTime getCreatedDate() { return DAY.atStartOfDay(); }
+        Long id;
+        OffsetDateTime created = DAY.atStartOfDay().atOffset(ZoneOffset.UTC);
+        Long getId() { return id; }
+        Optional<OffsetDateTime> getCreatedDate() { return Optional.ofNullable(created); }
         // ROW
     }
 
@@ -159,8 +166,8 @@ class Replay {
         static LocalDate getBusinessLocalDate() { return DAY.plusDays(6); }
         static int compare(LocalDate x, LocalDate y) { return x.compareTo(y); }
         static boolean isBefore(LocalDate x, LocalDate y) { return x.isBefore(y); }
-        static int compareWithNullsLast(LocalDateTime x, LocalDateTime y) {
-            return Comparator.nullsLast(LocalDateTime::compareTo).compare(x, y);
+        static int compareWithNullsLast(Optional<OffsetDateTime> x, Optional<OffsetDateTime> y) {
+            return Comparator.nullsLast(OffsetDateTime.timeLineOrder()).compare(x.orElse(null), y.orElse(null));
         }
     }
     record LocalDateInterval(int daysInPeriodInclusiveOfEndDate) {

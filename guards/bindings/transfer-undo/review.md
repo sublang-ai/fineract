@@ -11,7 +11,7 @@ In particular, no test infers a request from a simulated balance change.
 
 The build uses the JDK compiler's syntax trees and source positions to compile whole method declarations from the five copied files.
 This includes undo, validateAccessRights, throwUnsupported, all three account-type predicates and every method and constructor of both transfer domain classes.
-The savings classes contribute SavingsAccount.undoTransaction(Long), validateAttemptToUndoTransferRelatedTransactions and SavingsAccountTransaction.isIdentifiedBy, getSavingsAccount, getTransactionDate, isReversed and reverse.
+The savings classes contribute SavingsAccount.undoTransaction(Long), validateAttemptToUndoTransferRelatedTransactions, reverseAccrualsFrom and SavingsAccountTransaction.isIdentifiedBy, getSavingsAccount, getTransactionDate, getDateOf, isAccrual, isReversed and reverse.
 It also copies transfer domain fields with their initializers, omitting persistence annotations.
 Driver.java.in supplies the service fields, the inherited row ID, three Lombok accessors and narrow collaborator types.
 A change to class wiring, inherited behavior, annotations or generated accessors alone may escape this check.
@@ -42,6 +42,9 @@ The context accepts both office hierarchies.
 SavingsAccountWritePlatformService.undoTransaction receives an account ID, movement ID and allowAccountTransferModification flag.
 The savings adapter records every tuple. For each distinct authorized pair present on the named account, it calls SavingsAccount.undoTransaction(Long) with the requested movement ID.
 That domain method scans both movements on the account and invokes SavingsAccountTransaction.reverse on the one it finds.
+It then runs the production reverseAccrualsFrom scan on the same rows.
+The fixture supplies the complete list already in date order and labels the rows WITHDRAWAL or DEPOSIT.
+The scan must exclude both types even when the sibling falls on or after the selected date.
 The fixture supplies ordinary withdrawal and deposit rows with no charges, accruals or client transfer date restrictions.
 The adapter returns success even for malformed or repeated requests so that they remain observable after return.
 In production the savings platform service or domain can reject those requests.
@@ -70,6 +73,14 @@ The test imposes isolation and makes no concurrency claim.
 The sweep, omit, cross and detach patches change request scope, omit a deposit, cross occurrences and break links respectively.
 Duplicate and unmarked isolate the extra-request check and the reversal marker.
 The live and same-date patches leave requests intact and change only the resulting savings flags.
+The earlier driver stubbed out the follow-up scan. The accrual-sweep fault removes its type check.
+With the same 25 observations covering all 16 steps, undoing one same-day execution now exposes all four savings rows reversed despite only two authorized requests.
+The scan can also reach a sibling dated later.
+
+AccountTransfersWritePlatformServiceImplTest covers loan transfers and already-reversed executions.
+AccountTransferTest.testUndoAccountTransferUsesSubResourceId checks one transfer and its restored balances through a server.
+Neither test observes the request tuples and two sets of linked movements, so this guard uses the driver alone.
+
 No assertion concerns request order or transient link changes restored before return.
 Other paths such as reverseTransfersWithFromAccountTransactions, loan reversals, withdrawals with fees, tranche undo, repeated undo of an already reversed row, lookup failures and access denials lie outside this call.
 No controller, authorization infrastructure, persistence mapping or savings platform service implementation is executed.

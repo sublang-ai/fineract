@@ -20,15 +20,15 @@
 // Stub for the harness: a collaborator of the code under test. Paths the guard does not drive throw.
 package org.apache.fineract.infrastructure.core.domain;
 
-public class ExternalId {
+public record ExternalId(String value) {
 
-    private static final ExternalId EMPTY = new ExternalId();
+    private static final ExternalId EMPTY = new ExternalId(null);
 
     public static ExternalId empty() {
         return EMPTY;
     }
 
     public boolean isEmpty() {
-        return true;
+        return value == null;
     }
 }

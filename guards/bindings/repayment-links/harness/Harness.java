@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.apache.fineract.infrastructure.core.domain.ExternalId;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
 import org.apache.fineract.infrastructure.core.service.ExternalIdFactory;
@@ -134,8 +135,12 @@ public class Harness {
     // (ReprocessLoanTransactionsServiceImpl.reprocessTransactions); a replayed repayment whose portions change is
     // replaced by a new live one, which joins the loan.
     String undo(int which) {
+        return undo(which, LoanTransaction::reverse);
+    }
+
+    String undo(int which, Consumer<LoanTransaction> reverse) {
         LoanTransaction undone = posted.get(which - 1);
-        undone.reverse();
+        reverse.accept(undone);
         List<LoanTransaction> replay = live();
         ChangedTransactionDetail changed = processor.reprocessLoanTransactions(DISBURSED, replay, USD,
                 loan.getRepaymentScheduleInstallments(), new HashSet<LoanCharge>());

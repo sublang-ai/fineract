@@ -26,6 +26,10 @@ class Driver {
     record Client(Long id) {}
     // Active accounts with ordinary savings withdrawals and deposits only.
     enum SavingsEvent { SAVINGS_UNDO_TRANSACTION }
+    enum SavingsAccountTransactionType {
+        WITHDRAWAL, DEPOSIT, ACCRUAL;
+        boolean isAccrual() { return this == ACCRUAL; }
+    }
     record SavingsAccountChargePaidBy(Object getSavingsAccountCharge) {}
     static class SavingsAccountTransactionNotFoundException extends RuntimeException {
         SavingsAccountTransactionNotFoundException(Long account, Long movement) {}
@@ -42,22 +46,26 @@ class Driver {
         SavingsAccount(Long id, Office office) { this.id = id; this.office = office; }
         Office office() { return office; }
         void validateActivityNotBeforeClientOrGroupTransferDate(SavingsEvent event, LocalDate date) {}
-        void reverseAccrualsFrom(LocalDate date, boolean backdated) {}
+        // Ordinary undo uses the full list, already in date order, including the sibling.
+        List<SavingsAccountTransaction> retrieveListOfTransactions() { return new ArrayList<>(transactions); }
+        List<SavingsAccountTransaction> retrieveSortedTransactions() { throw new AssertionError("unexpected pivot"); }
         void undoChargeTransaction(SavingsAccountTransaction tx, Object charge) { throw new AssertionError(); }
         /*SavingsAccount*/
     }
     static class SavingsAccountTransaction extends Row {
         final SavingsAccount savingsAccount;
+        final SavingsAccountTransactionType type;
         final LocalDate dateOf;
         boolean reversed;
-        SavingsAccountTransaction(Long id, SavingsAccount account, LocalDate date) {
+        SavingsAccountTransaction(Long id, SavingsAccount account, LocalDate date, SavingsAccountTransactionType type) {
             this.id = id;
+            this.type = type;
             savingsAccount = account;
             dateOf = date;
             account.transactions.add(this);
         }
         boolean isTransferRelatedTransaction() { return false; } // No office transfer events.
-        boolean isAccrual() { return false; }
+        SavingsAccountTransactionType getTransactionType() { return type; }
         boolean isChargeTransaction() { return false; }
         boolean isWaiveCharge() { return false; }
         Set<SavingsAccountChargePaidBy> getSavingsAccountChargesPaid() { throw new AssertionError(); }
@@ -170,8 +178,8 @@ class Driver {
     }
     static Run post(Repository repository, String name, AccountTransferDetails details, Long id,
                     Long withdrawal, Long deposit, LocalDate date) {
-        var debit = new SavingsAccountTransaction(withdrawal, source, date);
-        var credit = new SavingsAccountTransaction(deposit, destination, date);
+        var debit = new SavingsAccountTransaction(withdrawal, source, date, SavingsAccountTransactionType.WITHDRAWAL);
+        var credit = new SavingsAccountTransaction(deposit, destination, date, SavingsAccountTransactionType.DEPOSIT);
         var amount = new Money(new MonetaryCurrency("USD"), new BigDecimal("32.15"));
         var row = AccountTransferTransaction.savingsToSavingsTransfer(details, debit, credit, date, amount, "recurring");
         row.id = id;

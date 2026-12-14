@@ -24,7 +24,16 @@ After both workers finish, read both StepExecution statuses and query committed 
 The three booleans summarize all IDs separately for dated business work, last closed date and processing lock absence.
 The queries use the original IDs even if both queues lost them.
 They expose omission, wrong progress and missed release independently.
-The work check is existential per loan and date, so duplicate work and wrong financial amounts are outside the claim.
+The work check requires a row per configured step, loan and date. Duplicate work, execution order and wrong financial amounts are outside the claim.
+
+`WorkingCapitalLoanCOBWorkerStepScopeTest` inspects the bean annotations.
+`FeignWorkingCapitalLoanCobCatchUpAmortizationTest` checks amounts and dates against a running server.
+Neither observes a partially completed chunk on the copied worker.
+`CloseRecoveryTest.multiStepLeapDayRecovery` runs a fresh worker pair on February 29, 2028 with the small partition paused first.
+It configures `prepare` before `daily`, which fails for loan 2 after the first insert.
+With one skip, both partitions completed. TLC matched the test's one record with work, progress and release all true.
+The test also found no partial work for loan 2 after rollback.
+The driver configures only `daily`. Both sources caught the six original faults below.
 
 | Fault | Observation |
 | --- | --- |
@@ -34,10 +43,11 @@ The work check is existential per loan and date, so duplicate work and wrong fin
 | changed-day | Subtracting a day again in `beforeBusinessSteps` changes the worker's thread-local close date. Business work lands a day early while the writer records the correct progress date. |
 | yesterday | Dated work and release cannot mask a stale last closed date. |
 | omit-release | Successful work and progress leave a lock behind. |
+| last-step-only | All 24 driver records matched. Only the two-step test exposed successful completion with progress and release but no committed `prepare` for healthy loans. |
 
 ### Boundaries and reproduction
 
-The binding builds from the ten Java files copied by Spex. Only package and import lines are redirected into a common package with typed collaborators.
+The binding builds from the ten production Java files copied by Spex. Only package and import lines are redirected into a common package with typed collaborators.
 The original class bodies, annotations and conditional paths run with Lombok, Spring and JDBC transactions.
 The local collaborators supply date and range contexts, current loan models, JDBC lookups, a fresh managed list per transaction, flush, processing locks and a business step inserting a dated row.
 They stand in for JPA, the full product steps and model recalculation.
