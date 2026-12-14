@@ -124,8 +124,9 @@ class SavingsSchedularInterestPosterReversalTest {
                 .containsOnly(tuple(3L, "USD", 2, 1L));
     }
 
-    @Test
-    void recalculatingABalanceBelowTheInterestMinimumReversesTheOriginalPostingInTheLedger() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void recalculatingBelowTheMinimumReversesOnlyTheStoredInterest(boolean wasSplit) throws Exception {
         final LocalDate start = DATE.withDayOfMonth(1);
         final SavingsHelper helper = new SavingsHelper(mock(AccountTransfersReadPlatformService.class));
         final SavingsAccountData account = spy(
@@ -147,6 +148,11 @@ class SavingsSchedularInterestPosterReversalTest {
                 SavingsAccountTransactionData.create(16L, SavingsEnumerations.transactionType(SavingsAccountTransactionType.DEPOSIT), null,
                         1L, null, start, CURRENCY, BigDecimal.TEN, null, BigDecimal.TEN, false, start, false, null, DATE, false));
         final SavingsAccountTransactionData original = interest(1L, 17L, 7);
+        if (wasSplit) {
+            // Reallocating the 5 that used to repay overdraft creates a temporary copy of the posting.
+            // The same calculation then cancels that copy because the interest due is now zero.
+            original.updateOverdraftAmount(BigDecimal.valueOf(5));
+        }
         account.updateTransactions(original);
         final SavingsAccountInterestPostingServiceImpl engine = new SavingsAccountInterestPostingServiceImpl(helper);
         when(writeService.postInterest(account, false, null, false)).thenAnswer(invocation -> {
@@ -158,16 +164,31 @@ class SavingsSchedularInterestPosterReversalTest {
             result.setExistingReversedTransactionIds(reversed);
             return result;
         });
-        when(jdbcTemplate.queryForList(anyString(), eq("S17"))).thenReturn(List.of(booked(101L, DEBIT, 7), booked(102L, CREDIT, 7)));
-
-        post(List.of(account), 1);
+        when(jdbcTemplate.queryForList(anyString(), eq("S17"))).thenReturn(
+                wasSplit ? List.of(booked(101L, DEBIT, 5), booked(106L, CREDIT, 5), booked(101L, DEBIT, 2), booked(102L, CREDIT, 2))
+                        : List.of(booked(101L, DEBIT, 7), booked(102L, CREDIT, 7)));
+        when(jdbcTemplate.batchUpdate(anyString(), anyList())).thenAnswer(invocation -> {
+            final String sql = invocation.getArgument(0);
+            assertThat(sql).doesNotStartWith("INSERT INTO m_savings_account_transaction");
+            return new int[] { 1 };
+        });
+        final SavingsSchedularInterestPoster poster = new SavingsSchedularInterestPoster(writeService, jdbcTemplate, readService,
+                securityContext);
+        poster.setSavingAccounts(List.of(account));
+        poster.postInterest();
 
         assertThat(original.isReversed()).isTrue();
         assertThat(account.getSummary().getAccountBalance()).isEqualByComparingTo(BigDecimal.TEN);
         verifyNoInteractions(readService);
-        verify(jdbcTemplate, never()).batchUpdate(startsWith("INSERT INTO m_savings_account_transaction"), anyList());
-        assertThat(journalRows()).extracting(row -> row[4], row -> row[0], row -> row[11], row -> row[12]).containsExactlyInAnyOrder(
-                tuple("S17", 101L, CREDIT, BigDecimal.valueOf(7)), tuple("S17", 102L, DEBIT, BigDecimal.valueOf(7)));
+        final List<Object[]> entries = journalRows();
+        if (wasSplit) {
+            assertThat(entries).extracting(row -> row[4], row -> row[0], row -> row[11], row -> row[12]).containsExactlyInAnyOrder(
+                    tuple("S17", 101L, CREDIT, BigDecimal.valueOf(5)), tuple("S17", 106L, DEBIT, BigDecimal.valueOf(5)),
+                    tuple("S17", 101L, CREDIT, BigDecimal.valueOf(2)), tuple("S17", 102L, DEBIT, BigDecimal.valueOf(2)));
+        } else {
+            assertThat(entries).extracting(row -> row[4], row -> row[0], row -> row[11], row -> row[12]).containsExactlyInAnyOrder(
+                    tuple("S17", 101L, CREDIT, BigDecimal.valueOf(7)), tuple("S17", 102L, DEBIT, BigDecimal.valueOf(7)));
+        }
     }
 
     @ParameterizedTest
