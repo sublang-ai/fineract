@@ -1,0 +1,334 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+import java.math.*;
+import java.time.*;
+import java.time.temporal.*;
+import java.util.*;
+
+interface Posting {
+    Driver.SavingsAccountData postInterest(MathContext mc, LocalDate until, boolean transfer, boolean atEnd,
+        Integer fiscalMonth, LocalDate manual, boolean pivot, Driver.SavingsAccountData account);
+}
+
+class Driver implements Posting {
+    static final LocalDate MARCH = LocalDate.of(2026, 3, 1);
+    static final MonetaryCurrency USD = new MonetaryCurrency();
+
+    /* service */
+
+    record LocalDateInterval(LocalDate start, LocalDate end) {
+        static LocalDateInterval create(LocalDate start, LocalDate end) { return new LocalDateInterval(start, end); }
+        LocalDate endDate() { return end; }
+    }
+    static class DateUtils {
+        static boolean isAfter(LocalDate a, LocalDate b) { return a.isAfter(b); }
+        static boolean isAfterInclusive(LocalDate a, LocalDate b) { return !a.isBefore(b); }
+        static boolean isEqual(LocalDate a, LocalDate b) { return a.equals(b); }
+    }
+    static class MathUtil {
+        static boolean isZero(BigDecimal x) { return x.signum() == 0; }
+        static boolean isLessThanZero(BigDecimal x) { return x.signum() < 0; }
+    }
+    // The producer supplies the original signed amount and interval together.
+    // Preserve those facts across operations independently of the posting value.
+    record Money(int units, LocalDateInterval origin, int supplied) {
+        Money(int units, LocalDateInterval origin) { this(units, origin, units); }
+        static Money of(MonetaryCurrency currency, BigDecimal amount) { return new Money(amount.intValueExact(), null); }
+        static Money zero(MonetaryCurrency currency) { return new Money(0, null); }
+        BigDecimal getAmount() { return BigDecimal.valueOf(units); }
+        Money negated() { return new Money(-units, origin, supplied); }
+        Money plus(Money m) { return new Money(units + m.units, origin, supplied); }
+        boolean isGreaterThanOrEqualTo(Money m) { return units >= m.units; }
+        boolean isZero() { return units == 0; }
+        boolean isGreaterThanZero() { return units > 0; }
+    }
+    static class PostingPeriod {
+        SavingsAccountData account;
+        LocalDateInterval interval;
+        LocalDate date;
+        Money earned, opening, closing;
+        boolean manual, overdraft;
+        static PostingPeriod createFromDTO(LocalDateInterval interval, Money opening, List<SavingsAccountTransactionData> activity,
+                MonetaryCurrency currency, SavingsCompoundingInterestPeriodType compound, SavingsInterestCalculationType calculation,
+                BigDecimal rate, int days, LocalDate until, Collection<Long> transfers, boolean transfer, Money min, boolean atEnd,
+                BigDecimal odRate, Money odMin, boolean manual, Integer fiscalMonth, boolean allowOverdraft) {
+            var p = new PostingPeriod();
+            p.account = activity.getFirst().account;
+            if (p.account.hasInterestReceivableMapping() && activity.size() != 1)
+                throw new AssertionError("each split component should receive its own activity");
+            p.interval = interval;
+            p.date = atEnd ? interval.end : interval.end.plusDays(1);
+            p.opening = opening;
+            p.closing = Money.of(currency, activity.getLast().getRunningBalance());
+            p.manual = manual;
+            return p;
+        }
+        Money closingBalance() { return closing; }
+        Money getOpeningBalance() { return opening; }
+        void setOverdraftInterest(Boolean overdraft) { this.overdraft = overdraft; }
+        void setSecondPartOfInterval(PostingPeriod part) {}
+        boolean isOverdraftInterest() { return overdraft; }
+        boolean isUserPosting() { return manual; }
+        Money getInterestEarned() { return earned; }
+        LocalDate dateOfPostingTransaction() { return date; }
+    }
+
+    enum Kind {
+        ACTIVITY, CREDIT, DEBIT;
+        boolean isOverDraftInterestPosting() { return this == DEBIT; }
+    }
+    static class SavingsAccountTransactionData {
+        final SavingsAccountData account;
+        final LocalDate date;
+        final Money amount;
+        final Kind kind;
+        final boolean manual;
+        boolean reversed;
+
+        SavingsAccountTransactionData(SavingsAccountData a, LocalDate d, Money m, Kind k, boolean user) {
+            account = a;
+            date = d;
+            amount = m;
+            kind = k;
+            manual = user;
+        }
+        // Set by the reader's factory.
+        LocalDate transactionDate, balanceEndDate;
+        BigDecimal cumulativeBalance;
+
+        // The constructor the reader's factory reaches, keeping the facts the engine reads: type, date, amount,
+        // reversal and manual marker. The account and the amount's test metadata are attached by readAsJob.
+        SavingsAccountTransactionData(final Long id, final SavingsAccountTransactionEnumData transactionType,
+                final PaymentDetailData paymentDetailData, final Long savingsId, final String savingsAccountNo, final ExternalId externalId,
+                final LocalDate transactionDate, final CurrencyData currency, final BigDecimal amount, final BigDecimal outstandingChargeAmount,
+                final BigDecimal runningBalance, final boolean reversed, final AccountTransferData transfer,
+                final Collection<PaymentTypeData> paymentTypeOptions, final LocalDate submittedOnDate, final boolean interestedPostedAsOn,
+                final String submittedByUsername, final String note, final Boolean isReversal, final Long originalTransactionId,
+                boolean isManualTransaction, final Boolean lienTransaction, final Long releaseTransactionId, final String reasonForBlock,
+                final Boolean isOverdraft) {
+            this(null, transactionDate, Money.of(null, amount), transactionType.kind(), isManualTransaction);
+            this.reversed = reversed;
+        }
+
+        // The reader's factory and the createData overloads it delegates to, from SavingsAccountTransactionData.
+        /* factory */
+        static SavingsAccountTransactionData interestPosting(SavingsAccountData a, LocalDate d, Money m, boolean user) {
+            return new SavingsAccountTransactionData(a, d, m, Kind.CREDIT, user);
+        }
+        static SavingsAccountTransactionData overdraftInterest(SavingsAccountData a, LocalDate d, Money m, boolean user, boolean split) {
+            return new SavingsAccountTransactionData(a, d, m, Kind.DEBIT, user);
+        }
+        boolean isInterestPostingAndNotReversed() { return kind == Kind.CREDIT && !reversed; }
+        Kind getTransactionType() { return kind; }
+        boolean isOverdraftInterestAndNotReversed() { return getTransactionType().isOverDraftInterestPosting() && !reversed; }
+        boolean isInterestPosting() { return kind != Kind.ACTIVITY; }
+        boolean isReversalTransaction() { return false; }
+        boolean isNotReversed() { return !reversed; }
+        boolean isManualTransaction() { return manual; }
+        LocalDate getTransactionDate() { return date; }
+        boolean occursOn(LocalDate d) { return date.equals(d); }
+        boolean hasNotAmount(Money money) { return amount.units != money.units; }
+        void reverse() { reversed = true; }
+        BigDecimal getRunningBalance() { return amount.getAmount(); }
+        boolean fallsWithin(LocalDateInterval i) { return !date.isBefore(i.start) && !date.isAfter(i.end); }
+        boolean spansAnyPortionOf(LocalDateInterval i) { return !date.isAfter(i.end); }
+    }
+    // Types the reader's factory names. Only the transaction type is read.
+    record SavingsAccountTransactionEnumData(Kind kind) {}
+    static class PaymentDetailData {}
+    static class CurrencyData {}
+    static class AccountTransferData {}
+    static class PaymentTypeData {}
+    static class ExternalId {
+        static ExternalId empty() { return new ExternalId(); }
+    }
+
+    // One row of the batch job's query, SavingAccountMapperForInterestPosting. Only the column the mapper reads for
+    // the manual marker is supplied: tr.is_manual under the query's alias.
+    static class ResultSet {
+        final boolean isManual;
+        ResultSet(boolean isManual) { this.isManual = isManual; }
+        boolean getBoolean(String column) {
+            if (!column.equals("/* reader alias */")) throw new AssertionError("Unsupplied column " + column);
+            return isManual;
+        }
+    }
+    // The value the mapper passes as the factory's manual marker argument, from the mapper's own source.
+    static boolean readerManualFlag(ResultSet rs) {
+        return /* reader manual */;
+    }
+
+    // The scheduler job loads the account again before each run: every stored row, reversed ones included, ordered by
+    // date and then id, rebuilt through the reader's factory. tr.is_manual holds the marker the row was stored with.
+    static void readAsJob(SavingsAccountData a) {
+        var stored = new ArrayList<>(a.rows);
+        stored.sort(new SavingsAccountTransactionDataComparator());
+        a.rows.clear();
+        long id = 0;
+        for (var row : stored) {
+            var data = SavingsAccountTransactionData.create(++id, new SavingsAccountTransactionEnumData(row.kind), null, a.getId(), "1",
+                row.date, null, row.amount.getAmount(), null, row.getRunningBalance(), row.reversed, row.date,
+                readerManualFlag(new ResultSet(row.manual)), BigDecimal.ZERO, null);
+            if (data.amount.units() != row.amount.units() || !data.date.equals(row.date) || !row.date.equals(data.transactionDate))
+                throw new AssertionError("The reader changed a stored row");
+            var read = new SavingsAccountTransactionData(a, data.date, row.amount, data.kind, data.manual);
+            read.reversed = data.reversed;
+            a.rows.add(read);
+        }
+    }
+
+    static class SavingsAccountTransactionDataComparator implements Comparator<SavingsAccountTransactionData> {
+        public int compare(SavingsAccountTransactionData a, SavingsAccountTransactionData b) { return a.date.compareTo(b.date); }
+    }
+    static class SavingsAccountData {
+        final String product;
+        boolean negative, earns, owes;
+        final List<SavingsAccountTransactionData> rows = new ArrayList<>();
+        SavingsAccountData(String product) {
+            this.product = product;
+            rows.add(new SavingsAccountTransactionData(this, MARCH, new Money(100, null), Kind.ACTIVITY, false));
+            if (hasInterestReceivableMapping())
+                rows.add(new SavingsAccountTransactionData(this, MARCH.plusDays(15), new Money(-50, null), Kind.ACTIVITY, false));
+        }
+        List<SavingsAccountTransactionData> getSavingsAccountTransactionData() { return rows; }
+        void updateTransactions(SavingsAccountTransactionData t) { rows.add(t); }
+        boolean isAllowOverdraft() { return product.equals("net") || product.equals("split"); }
+        boolean hasInterestReceivableMapping() { return product.equals("split"); }
+        boolean isWithHoldTax() { return false; }
+        DepositAccountType depositAccountType() { return DepositAccountType.SAVINGS_DEPOSIT; }
+        MonetaryCurrency getCurrency() { return USD; }
+        Long getId() { return 1L; }
+        LocalDate getActivationLocalDate() { return MARCH; }
+        LocalDate start;
+        LocalDate getStartInterestCalculationDate() { return start; }
+        void setStartInterestCalculationDate(LocalDate d) { start = d; }
+        Summary getSummary() { return new Summary(); }
+        Object getSavingsAccountTransactionSummaryWrapper() { return null; }
+        int getInterestPostingPeriodTypeId() { return 4; }
+        int getInterestCompoundingPeriodTypeId() { return 1; }
+        int getInterestCalculationDaysInYearTypeId() { return 365; }
+        int getInterestCalculationTypeId() { return 1; }
+        BigDecimal getMinOverdraftForInterestCalculation() { return BigDecimal.ZERO; }
+    }
+
+    // No pivot, withholding, compounding, transfers or summary persistence.
+    enum DepositAccountType { SAVINGS_DEPOSIT }
+    enum SavingsPostingInterestPeriodType {
+        INVALID, DAILY, MONTHLY, QUATERLY, BIANNUAL, ANNUAL, ANNIVERSARY_MONTHLY,
+        ANNIVERSARY_QUARTERLY, ANNIVERSARY_BIANNUAL, ANNIVERSARY_ANNUAL;
+        static SavingsPostingInterestPeriodType fromInt(int n) { return MONTHLY; }
+    }
+    enum SavingsCompoundingInterestPeriodType {
+        DAILY;
+        static SavingsCompoundingInterestPeriodType fromInt(int n) { return DAILY; }
+    }
+    enum SavingsInterestCalculationType {
+        DAILY;
+        static SavingsInterestCalculationType fromInt(int n) { return DAILY; }
+    }
+    enum SavingsInterestCalculationDaysInYearType {
+        FIXED;
+        static SavingsInterestCalculationDaysInYearType fromInt(int n) { return FIXED; }
+        int getValue() { return 365; }
+    }
+    static class MonetaryCurrency {
+        static MonetaryCurrency fromCurrencyData(MonetaryCurrency c) { return c; }
+    }
+    static class Summary {
+        LocalDate getInterestPostedTillDate() { return null; }
+        LocalDate getLastInterestCalculationDate() { throw new AssertionError(); }
+        BigDecimal getRunningBalanceOnPivotDate() { throw new AssertionError(); }
+        BigDecimal getTotalInterestPosted() { throw new AssertionError(); }
+        void updateSummary(MonetaryCurrency c, Object wrapper, List<SavingsAccountTransactionData> rows) {}
+        void updateSummaryWithPivotConfig(Object... args) { throw new AssertionError(); }
+        void updateFromInterestPeriodSummaries(MonetaryCurrency currency, List<PostingPeriod> periods) {}
+    }
+    List<SavingsAccountTransactionData> findWithHoldSavingsTransactionsWithPivotConfig(SavingsAccountData a) { return List.of(); }
+    void createWithHoldTransaction(BigDecimal amount, LocalDate date, SavingsAccountData a) { throw new AssertionError(); }
+    void recalculateDailyBalances(Money opening, LocalDate date, boolean pivot, SavingsAccountData a) {}
+    SavingsAccountTransactionData retrieveLastTransaction(SavingsAccountData a) { throw new AssertionError(); }
+    LocalDate getLockedInUntilLocalDate(SavingsAccountData a) { return MARCH; }
+    BigDecimal minBalanceForInterestCalculation(SavingsAccountData a) { return BigDecimal.ZERO; }
+    BigDecimal getEffectiveInterestRateAsFraction(MathContext mc, LocalDate d, SavingsAccountData a) { return BigDecimal.ZERO; }
+    BigDecimal getEffectiveOverdraftInterestRateAsFraction(MathContext mc, SavingsAccountData a) { return BigDecimal.ZERO; }
+    // At this revision the service reaches the period helpers through its SavingsHelper.
+    static class SavingsHelper {
+        Collection<Long> fetchPostInterestTransactionIds(Long id) { return List.of(); }
+
+        /* periods */
+
+        // Exogenous earnings, in whole units. Preserve the originating interval
+        // on each amount so it can be read back on the ledger after a rerun.
+        void calculateInterestForAllPostingPeriods(MonetaryCurrency c, List<PostingPeriod> periods,
+                LocalDate lock, boolean immediate) {
+            for (var p : periods) {
+                int units = switch (p.account.product) {
+                    case "net" -> p.account.negative ? -5 : 7;
+                    case "split" -> p.closing.getAmount().signum() < 0 ? (p.account.owes ? -5 : 0) : (p.account.earns ? 7 : 0);
+                    default -> (int) ChronoUnit.DAYS.between(p.interval.start, p.interval.end) + 1;
+                };
+                p.earned = new Money(units, p.interval);
+            }
+        }
+    }
+    final SavingsHelper savingsHelper = new SavingsHelper();
+
+    static String observe(SavingsAccountData a) {
+        boolean changed = false;
+        int early = 0, tail = 0, credit = 0, debit = 0, other = 0, balance = 0;
+        for (var row : a.rows) {
+            if (row.kind == Kind.ACTIVITY || row.reversed) continue;
+            boolean regular = row.kind == Kind.CREDIT;
+            int signed = regular ? row.amount.units : -row.amount.units;
+            balance += signed;
+            changed |= row.amount.origin == null || signed != row.amount.supplied;
+            var i = row.amount.origin;
+            if (i == null || !row.date.equals(i.end)) other++;
+            else if (regular && i.equals(new LocalDateInterval(MARCH, MARCH.withDayOfMonth(24)))) early++;
+            else if (regular && i.equals(new LocalDateInterval(MARCH.withDayOfMonth(25), MARCH.withDayOfMonth(31)))) tail++;
+            else if (i.equals(new LocalDateInterval(MARCH, MARCH.withDayOfMonth(31)))) {
+                if (regular) credit++;
+                else debit++;
+            } else other++;
+        }
+        return String.format(Locale.ROOT, "{\"creditDays1to24\":%d,\"creditDays25to31\":%d,\"creditDays1to31\":%d,\"debitDays1to31\":%d,\"other\":%d,\"balance\":%d,\"amountChanged\":%b}",
+            early, tail, credit, debit, other, balance, changed);
+    }
+
+    public static void main(String[] args) throws Exception {
+        var service = new Driver();
+        var input = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
+        SavingsAccountData account = null;
+        for (String line; (line = input.readLine()) != null;) {
+            var parts = line.split(" ");
+            boolean manual = parts[0].equals("manual");
+            if (account == null) account = new SavingsAccountData(parts[0]);
+            account.negative = Boolean.parseBoolean(parts[1]);
+            account.earns = Boolean.parseBoolean(parts[2]);
+            account.owes = Boolean.parseBoolean(parts[3]);
+            // A manual posting is a request on the account; every other event is the scheduler job.
+            if (!manual) readAsJob(account);
+            LocalDate until = MARCH.withDayOfMonth(manual ? 25 : 31);
+            account = service.postInterest(MathContext.DECIMAL64, until, false, true, 1,
+                manual ? until : null, false, account);
+            System.out.println(observe(account));
+        }
+    }
+}
