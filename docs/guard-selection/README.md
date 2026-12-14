@@ -10,6 +10,7 @@ Two reviewers independently selected the same ten and retained them after exchan
 - [Test assertions and changes to production code](evidence.md) show which cases existing tests distinguish and where a guard could help.
 - [Patch review](history/cases.md) records the observed failure or reason for exclusion for each of 62 reviewed issues.
 - [Selection method](history/method.md) and [tracker snapshot](history/issues.md) explain the sample, priorities and counting rules.
+- [Replaying history](replay.md) reports what the implemented guards print when run at the defects' own revisions.
 
 | ID | Proposed rule | Distinguishing case and observation | One place to start |
 | --- | --- | --- | --- |

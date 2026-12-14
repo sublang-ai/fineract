@@ -1,6 +1,6 @@
 # Historical failures and exclusions
 
-The issue numbers link to Apache Jira. The patches are in the study revision’s history. A dagger (†) means the retrieved issue still showed Unresolved. Use the linked production change for evidence of the repair. All types are Bug unless indicated. See [the method](method.md) for sampling limits and [issue metadata](issues.md).
+The issue numbers link to Apache Jira. The patches are in the study revision’s history. A dagger (†) means the retrieved issue still showed Unresolved. Use the linked production change for evidence of the repair. All types are Bug unless indicated. See [the method](method.md) for sampling limits and [issue metadata](issues.md). See [the replay](../replay.md) for what the implemented guards report at these defects' own revisions.
 
 The rule column records the two reviewers’ agreed attributions at the historical screening stage. The [final review](../README.md#why-the-cutoff-moved) later accepted 2521 for the unselected alternative H only. A dash means no credit, including out-of-scope fixes. Alternative rules can have evidence without being selected.
 
