@@ -495,6 +495,27 @@ public class AccountingProcessorHelperImpl implements AccountingProcessorHelper 
     }
 
     /**
+     * Books the opposite of every entry stored for a reversed savings transaction, so the reversal nets to zero on each
+     * GL account however the transaction was booked: by an accounting processor, or by the Post Interest For Savings
+     * job, which writes its own entries, and under GL mappings that may have changed since. A transaction with nothing
+     * booked gets no reversal entries.
+     */
+    @Override
+    public void createJournalEntriesForReversedSavingsTransaction(final String transactionId, final LocalDate transactionDate) {
+        // looked up by transaction id alone, because the job stores its credit entries with another entity type
+        final List<JournalEntry> journalEntries = this.glJournalEntryRepository
+                .findUnReversedSystemJournalEntriesByTransactionId(SAVINGS_TRANSACTION_IDENTIFIER + transactionId);
+        for (final JournalEntry journalEntry : journalEntries) {
+            persistJournalEntry(JournalEntry.createNew(journalEntry.getOffice(), journalEntry.getPaymentDetail(),
+                    journalEntry.getGlAccount(), journalEntry.getCurrencyCode(), journalEntry.getTransactionId(), Boolean.FALSE,
+                    transactionDate, journalEntry.isDebitEntry() ? JournalEntryType.CREDIT : JournalEntryType.DEBIT,
+                    journalEntry.getAmount(), journalEntry.getDescription(), journalEntry.getEntityType(), journalEntry.getEntityId(),
+                    journalEntry.getReferenceNumber(), journalEntry.getLoanTransactionId(), journalEntry.getSavingsTransactionId(),
+                    journalEntry.getClientTransactionId(), journalEntry.getShareTransactionId()));
+        }
+    }
+
+    /**
      * Convenience method that creates a pair of related Debits and Credits for Cash Based accounting.
      *
      * The target accounts for debits and credits are switched in case of a reversal
@@ -849,33 +870,26 @@ public class AccountingProcessorHelperImpl implements AccountingProcessorHelper 
             final Long savingsProductId, final Long paymentTypeId, final Long loanId, final String transactionId,
             final LocalDate transactionDate, final BigDecimal totalAmount, final Boolean isReversal,
             final List<ChargePaymentDTO> chargePaymentDTOs) {
-        // TODO Vishwas: Remove this validation, as and when appropriate Junit
-        // tests are written for accounting
-        /**
-         * Accounting module currently supports a single charge per transaction, throw an error if this is not the case
-         * here so any developers changing the expected portfolio behavior would also take care of modifying the
-         * accounting code appropriately
-         **/
-        if (chargePaymentDTOs.size() != 1) {
-            throw new PlatformDataIntegrityException("Recent Portfolio changes w.r.t Charges for Savings have Broken the accounting code",
-                    "Recent Portfolio changes w.r.t Charges for Savings have Broken the accounting code");
-        }
-        ChargePaymentDTO chargePaymentDTO = chargePaymentDTOs.get(0);
-        GLAccount chargeSpecificAccount = getLinkedGLAccountForSavingsCharges(savingsProductId, accountTypeToBeCredited.getValue(),
-                chargePaymentDTO.getChargeId());
+        createCashBasedJournalEntriesAndReversalsForSavingsCharges(office, currencyCode, accountTypeToBeDebited, accountTypeToBeCredited,
+                savingsProductId, paymentTypeId, loanId, transactionId, transactionDate, totalAmount, isReversal, chargePaymentDTOs,
+                List.of());
+    }
 
-        final GLAccount savingsControlAccount = getLinkedGLAccountForSavingsProduct(savingsProductId, accountTypeToBeDebited.getValue(),
-                paymentTypeId);
-        if (isReversal) {
-            createDebitJournalEntryForSavings(office, currencyCode, chargeSpecificAccount, loanId, transactionId, transactionDate,
-                    totalAmount);
-            createCreditJournalEntryForSavings(office, currencyCode, savingsControlAccount, loanId, transactionId, transactionDate,
-                    totalAmount);
-        } else {
-            createDebitJournalEntryForSavings(office, currencyCode, savingsControlAccount, loanId, transactionId, transactionDate,
-                    totalAmount);
-            createCreditJournalEntryForSavings(office, currencyCode, chargeSpecificAccount, loanId, transactionId, transactionDate,
-                    totalAmount);
+    @Override
+    public void createCashBasedJournalEntriesAndReversalsForSavingsCharges(final Office office, final String currencyCode,
+            final CashAccountsForSavings accountTypeToBeDebited, final CashAccountsForSavings accountTypeToBeCredited,
+            final Long savingsProductId, final Long paymentTypeId, final Long savingsId, final String transactionId,
+            final LocalDate transactionDate, final BigDecimal totalAmount, final Boolean isReversal,
+            final List<ChargePaymentDTO> chargePaymentDTOs, final List<TaxPaymentDTO> taxPayments) {
+        final List<TaxPaymentDTO> chargeTaxPayments = chargeTaxPayments(taxPayments);
+        createJournalEntriesAndReversalsForSavingsCharges(office, currencyCode,
+                getLinkedGLAccountForSavingsProduct(savingsProductId, accountTypeToBeDebited.getValue(), paymentTypeId),
+                getLinkedGLAccountForSavingsCharges(savingsProductId, accountTypeToBeCredited.getValue(),
+                        singleChargePayment(chargePaymentDTOs).getChargeId()),
+                savingsId, transactionId, transactionDate, totalAmount, isReversal, chargeTaxPayments);
+        for (TaxPaymentDTO taxPayment : chargeTaxPayments) {
+            createCashBasedCreditJournalEntriesAndReversalsForSavings(office, currencyCode, taxPayment.getCreditAccountId(), savingsId,
+                    transactionId, transactionDate, taxPayment.getAmount(), isReversal);
         }
     }
 
@@ -885,8 +899,50 @@ public class AccountingProcessorHelperImpl implements AccountingProcessorHelper 
             final AccountingConstants.AccrualAccountsForSavings accountTypeToBeCredited, final Long savingsProductId,
             final Long paymentTypeId, final Long loanId, final String transactionId, final LocalDate transactionDate,
             final BigDecimal totalAmount, final Boolean isReversal, final List<ChargePaymentDTO> chargePaymentDTOs) {
-        // TODO Vishwas: Remove this validation, as and when appropriate Junit
-        // tests are written for accounting
+        createAccrualBasedJournalEntriesAndReversalsForSavingsCharges(office, currencyCode, accountTypeToBeDebited, accountTypeToBeCredited,
+                savingsProductId, paymentTypeId, loanId, transactionId, transactionDate, totalAmount, isReversal, chargePaymentDTOs,
+                List.of());
+    }
+
+    @Override
+    public void createAccrualBasedJournalEntriesAndReversalsForSavingsCharges(final Office office, final String currencyCode,
+            final AccountingConstants.AccrualAccountsForSavings accountTypeToBeDebited,
+            final AccountingConstants.AccrualAccountsForSavings accountTypeToBeCredited, final Long savingsProductId,
+            final Long paymentTypeId, final Long savingsId, final String transactionId, final LocalDate transactionDate,
+            final BigDecimal totalAmount, final Boolean isReversal, final List<ChargePaymentDTO> chargePaymentDTOs,
+            final List<TaxPaymentDTO> taxPayments) {
+        final List<TaxPaymentDTO> chargeTaxPayments = chargeTaxPayments(taxPayments);
+        createJournalEntriesAndReversalsForSavingsCharges(office, currencyCode,
+                getLinkedGLAccountForSavingsProduct(savingsProductId, accountTypeToBeDebited.getValue(), paymentTypeId),
+                getLinkedGLAccountForSavingsCharges(savingsProductId, accountTypeToBeCredited.getValue(),
+                        singleChargePayment(chargePaymentDTOs).getChargeId()),
+                savingsId, transactionId, transactionDate, totalAmount, isReversal, chargeTaxPayments);
+        for (TaxPaymentDTO taxPayment : chargeTaxPayments) {
+            createAccrualBasedBasedCreditJournalEntriesAndReversalsForSavings(office, currencyCode, taxPayment.getCreditAccountId(),
+                    savingsId, transactionId, transactionDate, taxPayment.getAmount(), isReversal);
+        }
+    }
+
+    private void createJournalEntriesAndReversalsForSavingsCharges(final Office office, final String currencyCode,
+            final GLAccount savingsControlAccount, final GLAccount chargeSpecificAccount, final Long savingsId, final String transactionId,
+            final LocalDate transactionDate, final BigDecimal totalAmount, final Boolean isReversal,
+            final List<TaxPaymentDTO> chargeTaxPayments) {
+        final BigDecimal netAmount = totalAmount
+                .subtract(chargeTaxPayments.stream().map(TaxPaymentDTO::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
+        if (isReversal) {
+            createDebitJournalEntryForSavings(office, currencyCode, chargeSpecificAccount, savingsId, transactionId, transactionDate,
+                    netAmount);
+            createCreditJournalEntryForSavings(office, currencyCode, savingsControlAccount, savingsId, transactionId, transactionDate,
+                    totalAmount);
+        } else {
+            createDebitJournalEntryForSavings(office, currencyCode, savingsControlAccount, savingsId, transactionId, transactionDate,
+                    totalAmount);
+            createCreditJournalEntryForSavings(office, currencyCode, chargeSpecificAccount, savingsId, transactionId, transactionDate,
+                    netAmount);
+        }
+    }
+
+    private static ChargePaymentDTO singleChargePayment(final List<ChargePaymentDTO> chargePaymentDTOs) {
         /**
          * Accounting module currently supports a single charge per transaction, throw an error if this is not the case
          * here so any developers changing the expected portfolio behavior would also take care of modifying the
@@ -896,23 +952,12 @@ public class AccountingProcessorHelperImpl implements AccountingProcessorHelper 
             throw new PlatformDataIntegrityException("Recent Portfolio changes w.r.t Charges for Savings have Broken the accounting code",
                     "Recent Portfolio changes w.r.t Charges for Savings have Broken the accounting code");
         }
-        ChargePaymentDTO chargePaymentDTO = chargePaymentDTOs.get(0);
-        GLAccount chargeSpecificAccount = getLinkedGLAccountForSavingsCharges(savingsProductId, accountTypeToBeCredited.getValue(),
-                chargePaymentDTO.getChargeId());
+        return chargePaymentDTOs.get(0);
+    }
 
-        final GLAccount savingsControlAccount = getLinkedGLAccountForSavingsProduct(savingsProductId, accountTypeToBeDebited.getValue(),
-                paymentTypeId);
-        if (isReversal) {
-            createDebitJournalEntryForSavings(office, currencyCode, chargeSpecificAccount, loanId, transactionId, transactionDate,
-                    totalAmount);
-            createCreditJournalEntryForSavings(office, currencyCode, savingsControlAccount, loanId, transactionId, transactionDate,
-                    totalAmount);
-        } else {
-            createDebitJournalEntryForSavings(office, currencyCode, savingsControlAccount, loanId, transactionId, transactionDate,
-                    totalAmount);
-            createCreditJournalEntryForSavings(office, currencyCode, chargeSpecificAccount, loanId, transactionId, transactionDate,
-                    totalAmount);
-        }
+    private static List<TaxPaymentDTO> chargeTaxPayments(final List<TaxPaymentDTO> taxPayments) {
+        return taxPayments.stream().filter(taxPayment -> taxPayment.getCreditAccountId() != null && taxPayment.getAmount() != null
+                && taxPayment.getAmount().signum() > 0).toList();
     }
 
     @Override

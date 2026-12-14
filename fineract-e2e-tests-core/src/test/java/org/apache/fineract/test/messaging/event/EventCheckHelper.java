@@ -23,6 +23,7 @@ import static org.apache.fineract.test.stepdef.loan.LoanRepaymentStepDef.DATE_FO
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.google.gson.JsonParser;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.Duration;
@@ -35,6 +36,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
@@ -51,6 +53,7 @@ import org.apache.fineract.avro.loan.v1.LoanTransactionDataV1;
 import org.apache.fineract.avro.workingcapitalloan.v1.WorkingCapitalBreachDataV1;
 import org.apache.fineract.avro.workingcapitalloan.v1.WorkingCapitalLoanAccountDataV1;
 import org.apache.fineract.avro.workingcapitalloan.v1.WorkingCapitalLoanChargeDataV1;
+import org.apache.fineract.avro.workingcapitalloan.v1.WorkingCapitalLoanChargePaidByDataV1;
 import org.apache.fineract.avro.workingcapitalloan.v1.WorkingCapitalLoanCollectionDataV1;
 import org.apache.fineract.avro.workingcapitalloan.v1.WorkingCapitalLoanDelinquencyDataV1;
 import org.apache.fineract.avro.workingcapitalloan.v1.WorkingCapitalLoanDelinquencySchedulePeriodDataV1;
@@ -86,6 +89,7 @@ import org.apache.fineract.test.data.LoanStatus;
 import org.apache.fineract.test.data.TransactionType;
 import org.apache.fineract.test.helper.ErrorMessageHelper;
 import org.apache.fineract.test.helper.GlobalConfigurationHelper;
+import org.apache.fineract.test.messaging.BulkEventMessage;
 import org.apache.fineract.test.messaging.EventAssertion;
 import org.apache.fineract.test.messaging.EventMessage;
 import org.apache.fineract.test.messaging.event.assetexternalization.LoanAccountSnapshotEvent;
@@ -113,6 +117,7 @@ import org.apache.fineract.test.messaging.event.loan.transaction.LoanTransaction
 import org.apache.fineract.test.messaging.event.loan.transaction.LoanTransactionMerchantIssuedRefundPostEvent;
 import org.apache.fineract.test.messaging.event.loan.transaction.LoanTransactionPayoutRefundPostEvent;
 import org.apache.fineract.test.messaging.event.loan.transaction.LoanUndoContractTerminationBusinessEvent;
+import org.apache.fineract.test.messaging.event.loan.transaction.LoanUndoLoanWithdrawalBusinessEvent;
 import org.apache.fineract.test.messaging.event.workingcapitalloan.charge.WorkingCapitalLoanAddChargeEvent;
 import org.apache.fineract.test.messaging.event.workingcapitalloan.journalentry.WorkingCapitalLoanJournalEntryCreatedEvent;
 import org.apache.fineract.test.messaging.event.workingcapitalloan.loan.AbstractWorkingCapitalLoanEvent;
@@ -357,6 +362,11 @@ public class EventCheckHelper {
         eventAssertion.assertEventRaised(LoanUndoContractTerminationBusinessEvent.class, transaction.getId());
     }
 
+    public void loanUndoLoanWithdrawalEventCheck(final GetLoansLoanIdTransactions transaction) {
+        waitForTransactionCommit();
+        eventAssertion.assertEventRaised(LoanUndoLoanWithdrawalBusinessEvent.class, transaction.getId());
+    }
+
     private static void assertAmountEquals(final String description, final BigDecimal actual, final BigDecimal expected) {
         assertThat(actual).as(description).isEqualByComparingTo(expected);
     }
@@ -564,6 +574,20 @@ public class EventCheckHelper {
         final PageExternalTransferData response = ok(() -> fineractClient.externalAssetOwners().getTransfers(Map.of("loanId", loanId)));
         return response.getContent().stream().filter(t -> transferId.equals(t.getTransferId())).reduce((first, second) -> second)
                 .orElseThrow(() -> new IllegalStateException("No element found"));
+    }
+
+    public void workingCapitalLoanAdjustTransactionPartialEventCheck(final Long loanId, final String transactionType,
+            final BigDecimal newAmount, final Long newTransactionId) {
+        waitForTransactionCommit();
+        final GetWorkingCapitalLoanTransactionIdResponse reversedTransaction = findLastWorkingCapitalLoanTransaction(loanId,
+                transactionType, true, "Reversed " + transactionType + " transaction not found");
+        eventAssertion.assertEvent(WorkingCapitalLoanAdjustTransactionBusinessEvent.class, reversedTransaction.getId())//
+                .extractingData(data -> data.getTransactionToAdjust().getWcLoanId()).isEqualTo(loanId)//
+                .extractingData(data -> data.getTransactionToAdjust().getId()).isEqualTo(reversedTransaction.getId())//
+                .extractingData(data -> data.getTransactionToAdjust().getReversed()).isEqualTo(true)//
+                .extractingData(data -> data.getNewTransactionDetail().getId()).isEqualTo(newTransactionId)//
+                .extractingBigDecimal(data -> data.getNewTransactionDetail().getTransactionAmount()).isEqualTo(newAmount)//
+                .extractingData(data -> data.getNewTransactionDetail().getReversed()).isEqualTo(false);
     }
 
     private record ExpectedTransferAmounts(BigDecimal totalOutstanding, BigDecimal principal, BigDecimal fee, BigDecimal penalty,
@@ -786,11 +810,32 @@ public class EventCheckHelper {
     }
 
     public void workingCapitalLoanStatusChangedEventCheck(final Long loanId) {
-        workingCapitalLoanAccountDataV1Check(WorkingCapitalLoanStatusChangedEvent.class, loanId);
+        workingCapitalLoanStatusChangedEventMatchesApiCheck(loanId, this::assertWorkingCapitalLoanAccountData);
     }
 
     private GetWorkingCapitalLoansLoanIdResponse fetchWorkingCapitalLoan(final Long loanId) {
         return ok(() -> fineractClient.workingCapitalLoans().retrieveWorkingCapitalLoanById(loanId));
+    }
+
+    // A loan raises one status changed event per transition and the events reach the test asynchronously: wait until
+    // every one the server has persisted for the loan is received, so the latest received is the latest raised.
+    private void workingCapitalLoanStatusChangedEventMatchesApiCheck(final Long loanId,
+            final BiConsumer<WorkingCapitalLoanAccountDataV1, GetWorkingCapitalLoansLoanIdResponse> payloadAsserts) {
+        waitForTransactionCommit();
+        final GetWorkingCapitalLoansLoanIdResponse body = fetchWorkingCapitalLoan(loanId);
+        final long persisted = countPersistedEvents(new WorkingCapitalLoanStatusChangedEvent().getEventName(), loanId);
+        eventAssertion.assertLatestEvent(WorkingCapitalLoanStatusChangedEvent.class, loanId, persisted).extractingData(event -> {
+            payloadAsserts.accept(event, body);
+            return null;
+        });
+    }
+
+    private long countPersistedEvents(final String eventName, final Long aggregateRootId) {
+        if (!eventProperties.isEventVerificationEnabled()) {
+            return 0;
+        }
+        final String rawJson = ok(() -> fineractClient.internalExternalEvents().getExternalEvents(eventName, aggregateRootId));
+        return JsonParser.parseString(rawJson).getAsJsonArray().size();
     }
 
     private void workingCapitalLoanEventMatchesApiCheck(final Class<? extends AbstractWorkingCapitalLoanEvent> eventClazz,
@@ -1055,14 +1100,14 @@ public class EventCheckHelper {
     }
 
     public void workingCapitalLoanStatusChangedEventTimelineCheck(final Long loanId) {
-        workingCapitalLoanEventMatchesApiCheck(WorkingCapitalLoanStatusChangedEvent.class, loanId, (event, body) -> {
+        workingCapitalLoanStatusChangedEventMatchesApiCheck(loanId, (event, body) -> {
             assertWorkingCapitalLoanAccountData(event, body);
             assertWorkingCapitalLoanTimelineData(event.getTimeline(), body.getTimeline());
         });
     }
 
     public void workingCapitalLoanStatusChangedEventOverpaidOnDateCheck(final Long loanId) {
-        workingCapitalLoanEventMatchesApiCheck(WorkingCapitalLoanStatusChangedEvent.class, loanId,
+        workingCapitalLoanStatusChangedEventMatchesApiCheck(loanId,
                 (event, body) -> assertEventDateEqualsApiDate("overpaidOnDate", event.getOverpaidOnDate(), body.getOverpaidOnDate()));
     }
 
@@ -1297,18 +1342,17 @@ public class EventCheckHelper {
                 .extractingData(WorkingCapitalLoanTransactionAdjustmentDataV1::getNewTransactionDetail).isEqualTo(null);
     }
 
-    public void workingCapitalLoanAdjustTransactionPartialEventCheck(final Long loanId, final String transactionType,
-            final BigDecimal newAmount, final Long newTransactionId) {
-        waitForTransactionCommit();
-        final GetWorkingCapitalLoanTransactionIdResponse reversedTransaction = findLastWorkingCapitalLoanTransaction(loanId,
-                transactionType, true, "Reversed " + transactionType + " transaction not found");
-        eventAssertion.assertEvent(WorkingCapitalLoanAdjustTransactionBusinessEvent.class, reversedTransaction.getId())//
-                .extractingData(data -> data.getTransactionToAdjust().getWcLoanId()).isEqualTo(loanId)//
-                .extractingData(data -> data.getTransactionToAdjust().getId()).isEqualTo(reversedTransaction.getId())//
+    public void workingCapitalLoanAdjustTransactionChargePaidByCheck(final Long transactionId,
+            final Function<WorkingCapitalLoanChargePaidByDataV1, List<String>> rowMapper, final List<List<String>> expectedRows) {
+        eventAssertion.assertEventReceived(WorkingCapitalLoanAdjustTransactionBusinessEvent.class, transactionId)//
                 .extractingData(data -> data.getTransactionToAdjust().getReversed()).isEqualTo(true)//
-                .extractingData(data -> data.getNewTransactionDetail().getId()).isEqualTo(newTransactionId)//
-                .extractingBigDecimal(data -> data.getNewTransactionDetail().getTransactionAmount()).isEqualTo(newAmount)//
-                .extractingData(data -> data.getNewTransactionDetail().getReversed()).isEqualTo(false);
+                .extractingData(data -> sortedRows(Optional.ofNullable(data.getTransactionToAdjust().getChargePaidByList())
+                        .orElse(List.of()).stream().map(rowMapper).toList()))//
+                .isEqualTo(sortedRows(expectedRows));
+    }
+
+    private List<List<String>> sortedRows(final List<List<String>> rows) {
+        return rows.stream().sorted(Comparator.comparing(Object::toString)).toList();
     }
 
     public void workingCapitalLoanAdjustTransactionReprocessEventCheck(final Long loanId, final String transactionType,
@@ -1325,6 +1369,34 @@ public class EventCheckHelper {
                 .extractingBigDecimal(data -> data.getTransactionToAdjust().getFeeChargesPortion()).isEqualTo(previousFeeChargesPortion)//
                 .extractingBigDecimal(data -> data.getNewTransactionDetail().getPrincipalPortion()).isEqualTo(newPrincipalPortion)//
                 .extractingBigDecimal(data -> data.getNewTransactionDetail().getFeeChargesPortion()).isEqualTo(newFeeChargesPortion);
+    }
+
+    public void workingCapitalLoanAdjustTransactionNotRaisedCheck(final Long loanId, final String transactionType,
+            final String transactionDate) {
+        final GetWorkingCapitalLoanTransactionIdResponse transaction = workingCapitalLoanTransactionDetails(loanId, transactionType,
+                transactionDate);
+        eventAssertion.assertEventNotRaised(WorkingCapitalLoanAdjustTransactionBusinessEvent.class, transaction.getId());
+    }
+
+    public void workingCapitalLoanAdjustTransactionBulkEventCheck(final Long loanId, final LocalDate businessDate,
+            final int expectedCount) {
+        if (eventProperties.isEventVerificationDisabled()) {
+            return;
+        }
+        final List<BulkEventMessage> bulkEvents = eventAssertion.assertBulkEvent(bulkEvent -> businessDate.equals(bulkEvent.businessDate())
+                && bulkEvent.items().stream().anyMatch(item -> isWorkingCapitalLoanAdjustment(item, loanId)));
+        assertThat(bulkEvents).hasSize(1);
+        final List<EventMessage<?>> items = bulkEvents.getFirst().items();
+        assertThat(items).hasSize(expectedCount).allMatch(item -> isWorkingCapitalLoanAdjustment(item, loanId));
+        final List<WorkingCapitalLoanTransactionDataV1> adjustedTransactions = items.stream()
+                .map(item -> ((WorkingCapitalLoanTransactionAdjustmentDataV1) item.getData()).getTransactionToAdjust()).toList();
+        assertThat(adjustedTransactions).isSortedAccordingTo(Comparator.comparing(WorkingCapitalLoanTransactionDataV1::getTransactionDate)
+                .thenComparing(WorkingCapitalLoanTransactionDataV1::getId));
+    }
+
+    private static boolean isWorkingCapitalLoanAdjustment(final EventMessage<?> item, final Long loanId) {
+        return item.getData() instanceof WorkingCapitalLoanTransactionAdjustmentDataV1 adjustment
+                && loanId.equals(adjustment.getTransactionToAdjust().getWcLoanId());
     }
 
     public void workingCapitalLoanAccrualTransactionEventCheck(final Long loanId, final BigDecimal expectedAmount) {
@@ -1453,6 +1525,24 @@ public class EventCheckHelper {
     private static BigDecimal sumJournalEntries(final List<WorkingCapitalLoanJournalEntryDataV1> entries, final String type) {
         return entries.stream().filter(entry -> entry.getType() != null && type.equals(entry.getType().getId()))
                 .map(WorkingCapitalLoanJournalEntryDataV1::getAmount).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public void workingCapitalLoanAdjustTransactionEventNotRaisedCheck(final Long transactionId) {
+        waitForTransactionCommit();
+        eventAssertion.assertEventNotRaised(WorkingCapitalLoanAdjustTransactionBusinessEvent.class, transactionId);
+    }
+
+    public void workingCapitalLoanAdjustTransactionEventRaisedOnceCheck(final Long transactionId) {
+        waitForTransactionCommit();
+        // Asserting the event consumes it, so any second one for the same transaction is still there to be caught.
+        eventAssertion.assertEvent(WorkingCapitalLoanAdjustTransactionBusinessEvent.class, transactionId);
+        eventAssertion.assertEventNotRaised(WorkingCapitalLoanAdjustTransactionBusinessEvent.class, transactionId);
+    }
+
+    public void workingCapitalLoanStatusChangedEventNotRaisedOnCheck(final Long loanId, final LocalDate businessDate) {
+        waitForTransactionCommit();
+        eventAssertion.assertEventNotRaised(WorkingCapitalLoanStatusChangedEvent.class,
+                eventMessage -> loanId.equals(eventMessage.getData().getId()) && businessDate.equals(eventMessage.getBusinessDate()));
     }
 
     public void workingCapitalLoanStatusChangedEventNotRaisedCheck(final Long loanId) {

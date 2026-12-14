@@ -36,6 +36,7 @@ swaggerBrake {
     outputFilePath = "${project.buildDir}/swagger-brake"
     deprecatedApiDeletionAllowed = true
     strictValidation = false
+    excludedPaths = ['/v1/internal']
 }
 
 // Resolved here: onlyIf runs at execution time, where project lookups are unsupported with the configuration cache.
@@ -341,7 +342,7 @@ tasks.withType(com.google.cloud.tools.jib.gradle.JibTask).configureEach {
 
 jib {
     from {
-        image = 'azul/zulu-openjdk-alpine:25'
+        image = 'azul/zulu-openjdk-alpine:25-jre-headless'
         platforms {
             platform {
                 architecture = System.getProperty("os.arch").equals("aarch64")?"arm64":"amd64"

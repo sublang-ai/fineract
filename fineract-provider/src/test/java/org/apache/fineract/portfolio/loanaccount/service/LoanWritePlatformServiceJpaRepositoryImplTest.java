@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -87,13 +88,13 @@ import org.apache.fineract.portfolio.loanaccount.domain.LoanTransaction;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanTransactionRepository;
 import org.apache.fineract.portfolio.loanaccount.domain.LoanTransactionType;
 import org.apache.fineract.portfolio.loanaccount.serialization.LoanTransactionValidator;
+import org.apache.fineract.portfolio.loanaccount.service.LoanDisbursementService.DownPaymentFeesPreparation;
 import org.apache.fineract.portfolio.loanorigination.exception.LoanOriginatorNotActiveException;
 import org.apache.fineract.portfolio.loanorigination.exception.LoanOriginatorNotFoundException;
 import org.apache.fineract.portfolio.loanproduct.domain.LoanProduct;
 import org.apache.fineract.portfolio.loanproduct.domain.LoanProductRelatedDetail;
 import org.apache.fineract.portfolio.loanproduct.exception.LinkedAccountRequiredException;
 import org.apache.fineract.portfolio.paymentdetail.service.PaymentDetailWritePlatformService;
-import org.apache.fineract.useradministration.domain.AppUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -186,22 +187,38 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
     @Mock
     private LoanOriginatorLinkingService loanOriginatorLinkingService;
 
+    @Mock
+    private LoanChargeService loanChargeService;
+
+    @Mock
+    private LoanDownPaymentFeeEventNotifier loanDownPaymentFeeEventNotifier;
+
     @InjectMocks
     private LoanWritePlatformServiceJpaRepositoryImpl loanWritePlatformService;
 
     private Loan loan;
-    private AppUser appUser;
     private JsonCommand command;
     private static final Long LOAN_ID = 1L;
 
     @BeforeEach
     public void setUp() {
-        appUser = mock(AppUser.class);
-
         ThreadLocalContextUtil
                 .setBusinessDates(new HashMap<>(Map.of(BusinessDateType.BUSINESS_DATE, DateUtils.parseLocalDate("2025-05-20"))));
 
-        when(context.getAuthenticatedUserIfPresent()).thenReturn(appUser);
+    }
+
+    @Test
+    public void closeLoan_shouldLoadLoanInUserScope() {
+        Loan loan = mock(Loan.class);
+        JsonCommand command = mock(JsonCommand.class);
+        when(loanAssembler.assembleFromInUserScope(LOAN_ID)).thenReturn(loan);
+        when(command.json()).thenReturn("{}");
+        doThrow(new IllegalStateException("Stop after loading the loan")).when(loan).isChargedOff();
+
+        assertThrows(IllegalStateException.class, () -> loanWritePlatformService.closeLoan(LOAN_ID, command));
+
+        verify(loanAssembler).assembleFromInUserScope(LOAN_ID);
+        verify(loanAssembler, never()).assembleFrom(LOAN_ID);
     }
 
     private void setupMoneyHelper() {
@@ -221,7 +238,7 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
         when(loanProduct.getLoanProductRelatedDetail()).thenReturn(loanProductDetail);
         loan = new LoanBuilder(loanProduct).withId(LOAN_ID).build();
 
-        when(loanAssembler.assembleFrom(anyLong())).thenReturn(loan);
+        when(loanAssembler.assembleFromInUserScope(anyLong())).thenReturn(loan);
 
         command = mock(JsonCommand.class);
 
@@ -239,7 +256,7 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
         when(loanProduct.getLoanProductRelatedDetail()).thenReturn(loanProductDetail);
         loan = new LoanBuilder(loanProduct).withId(LOAN_ID).withLoanStatus(LoanStatus.ACTIVE).withChargedOff(true).build();
 
-        when(loanAssembler.assembleFrom(anyLong())).thenReturn(loan);
+        when(loanAssembler.assembleFromInUserScope(anyLong())).thenReturn(loan);
 
         command = mock(JsonCommand.class);
 
@@ -262,7 +279,7 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
 
         loan = new LoanBuilder(loanProduct).withId(LOAN_ID).withLoanStatus(LoanStatus.ACTIVE).withLoanTransactions(List.of(t1)).build();
 
-        when(loanAssembler.assembleFrom(anyLong())).thenReturn(loan);
+        when(loanAssembler.assembleFromInUserScope(anyLong())).thenReturn(loan);
 
         command = mock(JsonCommand.class);
         when(command.localDateValueOfParameterNamed("transactionDate")).thenReturn(DateUtils.parseLocalDate("2025-05-14"));
@@ -287,7 +304,7 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
 
         loan = new LoanBuilder(loanProduct).withId(LOAN_ID).withLoanStatus(LoanStatus.ACTIVE).withLoanTransactions(List.of(t1)).build();
 
-        when(loanAssembler.assembleFrom(anyLong())).thenReturn(loan);
+        when(loanAssembler.assembleFromInUserScope(anyLong())).thenReturn(loan);
 
         command = mock(JsonCommand.class);
         when(command.localDateValueOfParameterNamed("transactionDate")).thenReturn(DateUtils.parseLocalDate("2025-05-24"));
@@ -324,7 +341,7 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
         loan.addLoanTransaction(t1);
         loan.addLoanTransaction(t2);
 
-        when(loanAssembler.assembleFrom(anyLong())).thenReturn(loan);
+        when(loanAssembler.assembleFromInUserScope(anyLong())).thenReturn(loan);
 
         command = mock(JsonCommand.class);
         when(command.localDateValueOfParameterNamed("transactionDate")).thenReturn(DateUtils.parseLocalDate("2025-05-12"));
@@ -402,9 +419,11 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
         when(command.dateFormat()).thenReturn("dd MMMM yyyy");
 
         // Setup service mocks
-        when(loanAssembler.assembleFrom(LOAN_ID)).thenReturn(loan);
+        when(loanAssembler.assembleFromInUserScope(LOAN_ID)).thenReturn(loan);
         when(loanLifecycleStateMachine.dryTransition(any(), any())).thenReturn(LoanStatus.ACTIVE);
         when(loanDisbursementService.adjustDisburseAmount(any(), any(), any())).thenReturn(Money.of(currency, BigDecimal.valueOf(20000)));
+        lenient().when(loanDisbursementService.prepareDownPaymentFeesForDisbursement(any(), any(), any(), anyBoolean(), any()))
+                .thenReturn(new DownPaymentFeesPreparation(false, null));
         when(externalIdFactory.createFromCommand(any(), any())).thenReturn(ExternalId.empty());
 
         PortfolioAccountData linkedAccount = PortfolioAccountData.lookup(2L, "SA001");
@@ -486,9 +505,11 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
         when(command.dateFormat()).thenReturn("dd MMMM yyyy");
 
         // Setup service mocks
-        when(loanAssembler.assembleFrom(LOAN_ID)).thenReturn(loan);
+        when(loanAssembler.assembleFromInUserScope(LOAN_ID)).thenReturn(loan);
         when(loanLifecycleStateMachine.dryTransition(any(), any())).thenReturn(LoanStatus.ACTIVE);
         when(loanDisbursementService.adjustDisburseAmount(any(), any(), any())).thenReturn(Money.of(currency, BigDecimal.valueOf(20000)));
+        lenient().when(loanDisbursementService.prepareDownPaymentFeesForDisbursement(any(), any(), any(), anyBoolean(), any()))
+                .thenReturn(new DownPaymentFeesPreparation(false, null));
         when(externalIdFactory.createFromCommand(any(), any())).thenReturn(ExternalId.empty());
 
         // The loan has NO linked savings account — this is the bug scenario that used to NPE.
@@ -567,9 +588,11 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
         when(command.dateFormat()).thenReturn("dd MMMM yyyy");
 
         // Setup service mocks
-        when(loanAssembler.assembleFrom(LOAN_ID)).thenReturn(loan);
+        when(loanAssembler.assembleFromInUserScope(LOAN_ID)).thenReturn(loan);
         when(loanLifecycleStateMachine.dryTransition(any(), any())).thenReturn(LoanStatus.ACTIVE);
         when(loanDisbursementService.adjustDisburseAmount(any(), any(), any())).thenReturn(Money.of(currency, BigDecimal.valueOf(20000)));
+        lenient().when(loanDisbursementService.prepareDownPaymentFeesForDisbursement(any(), any(), any(), anyBoolean(), any()))
+                .thenReturn(new DownPaymentFeesPreparation(false, null));
         when(externalIdFactory.createFromCommand(any(), any())).thenReturn(ExternalId.empty());
         PortfolioAccountData linkedAccount = PortfolioAccountData.lookup(2L, "SA001");
         when(accountAssociationsReadPlatformService.retriveLoanLinkedAssociation(LOAN_ID)).thenReturn(linkedAccount);
@@ -730,7 +753,7 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
         fixture.command = mock(JsonCommand.class);
         fixture.loan = loan;
 
-        when(loanAssembler.assembleFrom(LOAN_ID)).thenReturn(loan);
+        when(loanAssembler.assembleFromInUserScope(LOAN_ID)).thenReturn(loan);
         when(loan.loanProduct()).thenReturn(loanProduct);
         when(loan.getLoanProduct()).thenReturn(loanProduct);
         when(loan.getLoanProductRelatedDetail()).thenReturn(loanProductRelatedDetail);
@@ -749,6 +772,8 @@ public class LoanWritePlatformServiceJpaRepositoryImplTest {
         when(configurationDomainService.isPaymentTypeApplicableForDisbursementCharge()).thenReturn(false);
         when(loan.getPrincipal()).thenReturn(principal);
         when(loanDisbursementService.adjustDisburseAmount(loan, fixture.command, actualDisbursementDate)).thenReturn(principal);
+        lenient().when(loanDisbursementService.prepareDownPaymentFeesForDisbursement(any(), any(), any(), anyBoolean(), any()))
+                .thenReturn(new DownPaymentFeesPreparation(false, null));
         when(externalIdFactory.createFromCommand(fixture.command, LoanApiConstants.externalIdParameterName)).thenReturn(ExternalId.empty());
         when(loan.getTotalOverpaidAsMoney()).thenReturn(Money.zero(currency));
         when(loan.getOffice()).thenReturn(office);

@@ -284,6 +284,10 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
                 .fromInt(savingsAccountData.getInterestCalculationDaysInYearTypeId());
 
         List<LocalDate> postedAsOnDates = getManualPostingDates(savingsAccountData);
+        if (isSavingsInterestPostingAtCurrentPeriodEnd) {
+            // With this configuration manual postings are dated on their period end, not on the day after it
+            postedAsOnDates.replaceAll(postedAsOnDate -> postedAsOnDate.plusDays(1));
+        }
         if (postInterestOnDate != null) {
             postedAsOnDates.add(postInterestOnDate);
         }
@@ -338,6 +342,7 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
                 List<SavingsAccountTransactionData> secondaryInterestPublication = isOverdraftAccountType ? interestPostingTxs
                         : overdraftTxs;
 
+                final int periodsBeforeInterval = allPostingPeriods.size();
                 periodStartingBalance = appendPostingPeriodIfAny(periodInterval, periodStartingBalance, primaryInterestPublication,
                         monetaryCurrency, compoundingPeriodType, interestCalculationType, interestRateAsFraction, daysInYearType.getValue(),
                         upToInterestCalculationDate, interestPostTransactions, isInterestTransfer, minBalanceForInterestCalculation,
@@ -351,6 +356,12 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
                         isSavingsInterestPostingAtCurrentPeriodEnd, overdraftInterestRateAsFraction, minOverdraftForInterestCalculation,
                         isUserPosting, financialYearBeginningMonth, savingsAccountData.isAllowOverdraft(), allPostingPeriods,
                         isOverdraftAccountType ? false : true, false);
+
+                // the second part starts from the closing balance of the first, so the two are calculated together. A
+                // part without balance is not added and leaves nothing to link
+                if (allPostingPeriods.size() == periodsBeforeInterval + 2) {
+                    allPostingPeriods.get(periodsBeforeInterval).setSecondPartOfInterval(allPostingPeriods.get(periodsBeforeInterval + 1));
+                }
 
             } else {
                 periodStartingBalance = appendPostingPeriodIfAny(periodInterval, periodStartingBalance,
@@ -534,7 +545,7 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
             } else {
                 Money overdraftAmount = Money.zero(savingsAccountData.getCurrency());
                 Money transactionAmount = Money.zero(savingsAccountData.getCurrency());
-                if (transaction.isCredit() || transaction.isAmountRelease()) {
+                if (transaction.isCredit()) {
                     if (runningBalance.isLessThanZero()) {
                         Money diffAmount = Money.of(savingsAccountData.getCurrency(), transaction.getAmount()).plus(runningBalance);
                         if (diffAmount.isGreaterThanZero()) {
@@ -544,7 +555,7 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
                         }
                     }
                     transactionAmount = transactionAmount.plus(transaction.getAmount());
-                } else if (transaction.isDebit() || transaction.isAmountOnHold()) {
+                } else if (transaction.isDebit()) {
                     if (runningBalance.isLessThanZero()) {
                         overdraftAmount = Money.of(savingsAccountData.getCurrency(), transaction.getAmount());
                     }
@@ -556,7 +567,7 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
                     transaction.updateRunningBalance(runningBalance);
                 }
                 // transaction.updateRunningBalance(runningBalance);
-                if (overdraftAmount.isZero() && runningBalance.isLessThanZero()) {
+                if (overdraftAmount.isZero() && runningBalance.isLessThanZero() && !transaction.isAmountOnHold()) {
                     overdraftAmount = overdraftAmount.plus(runningBalance.getAmount().negate());
                 }
                 if (transaction.getId() == null && overdraftAmount.isGreaterThanZero()) {

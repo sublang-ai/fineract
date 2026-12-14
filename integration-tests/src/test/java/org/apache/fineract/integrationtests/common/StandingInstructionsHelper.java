@@ -27,6 +27,7 @@ import org.apache.fineract.client.models.GetStandingInstructionRunHistoryRespons
 import org.apache.fineract.client.models.GetStandingInstructionsStandingInstructionIdResponse;
 import org.apache.fineract.client.models.PostStandingInstructionsResponse;
 import org.apache.fineract.client.models.StandingInstructionCreationRequest;
+import org.apache.fineract.client.models.StandingInstructionUpdatesRequest;
 
 public class StandingInstructionsHelper {
 
@@ -60,6 +61,26 @@ public class StandingInstructionsHelper {
                 () -> FineractFeignClientHelper.getFineractFeignClient().standingInstructions().createStandingInstruction(
                         build(clientId, fromAccountId, toAccountId, fromAccountType, toAccountType, validFrom, validTo, monthDay)));
         return response.getResourceId();
+    }
+
+    /**
+     * Creates a standing instruction for a fixed amount that may exceed the balance available on the from account,
+     * optionally letting the job transfer whatever is available instead of nothing.
+     */
+    public Integer createStandingInstruction(final String clientId, final String fromAccountId, final String toAccountId,
+            final String fromAccountType, final String toAccountType, final String validFrom, final String validTo, final String monthDay,
+            final String amount, final Boolean allowPartialTransfer) {
+        PostStandingInstructionsResponse response = ok(
+                () -> FineractFeignClientHelper.getFineractFeignClient().standingInstructions().createStandingInstruction(
+                        build(clientId, fromAccountId, toAccountId, fromAccountType, toAccountType, validFrom, validTo, monthDay)
+                                .amount(amount).allowPartialTransfer(allowPartialTransfer)));
+        return response.getResourceId();
+    }
+
+    /** Marks the instruction as deleted so later runs of the job in the same database skip it. */
+    public void deleteStandingInstruction(final Long standingInstructionId) {
+        ok(() -> FineractFeignClientHelper.getFineractFeignClient().standingInstructions().updateStandingInstruction(standingInstructionId,
+                "delete", new StandingInstructionUpdatesRequest()));
     }
 
     public GetStandingInstructionsStandingInstructionIdResponse getStandingInstructionById(final Long standingInstructionId) {
