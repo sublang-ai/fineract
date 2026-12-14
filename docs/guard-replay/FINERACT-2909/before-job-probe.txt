@@ -1,0 +1,81 @@
+Protect critical behavior on every change
+
+savings-journal-routing-3 — checks the rule savings-journal-routing-2:
+  Where a savings product has cash or accrual accounting, when the product's accounting books an
+  interest posting, a deposit, a withdrawal or an overdraft interest charge on one of its savings
+  accounts, the system shall book the movement's overdrawn part [savings-journal-routing-1] to the
+  product's overdraft portfolio control account and the rest to its savings control account, both on
+  the side the table gives for the movement, and the whole amount on the opposite side as the table
+  prescribes, booking the movement to no other account:
+  Approval: approved
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: 455 steps tested, each after a shortest sequence from a fresh start: 329 gave the model's effect, 126 an effect the rule forbids, 0 another effect, 0 not reached
+    7 of 11 permitted cases went as their steps state
+    the project's tests ran with the probes on: 5 sequences of records, each whole
+    483 records in 478 sequences: 338 matched, 140 gave an effect the rule forbids, 0 not the model's, 5 not judged; the rule applied at 478; they reached 329 of the model's 455 steps
+    Violated on the code — found at step 1 of the permitted case "interest pays down part of an overdraft"
+      1. postInterest accrual=true amount=7 overdrawn=5
+         the model gives overdraftControl=-5 savingsControl=-2 contra=4 contraAmount=7
+         the code gave   overdraftControl=-5 savingsControl=-2 contra=3 contraAmount=7
+         forbidden by the rule
+    Case failed — case "interest pays down part of an overdraft", step 1, field contra: stated 4, observed 3
+    Case failed — case "overdraft interest partly paid from the balance", step 1, field overdraftControl: stated 5, observed 0
+    Case failed — case "overdraft interest partly paid from the balance", step 1, field savingsControl: stated 2, observed 0
+    Case failed — case "overdraft interest partly paid from the balance", step 1, field contra: stated 5, observed 7
+    Case failed — case "overdraft interest partly paid from the balance", step 1, field contraAmount: stated -7, observed 0
+    Case failed — case "accrued overdraft interest settled", step 1, field overdraftControl: stated 5, observed 7
+    Case failed — case "accrued overdraft interest settled", step 1, field savingsControl: stated 2, observed 0
+    Case failed — case "cash charge exhausts the balance", step 1, field savingsControl: stated 7, observed 0
+    Case failed — case "cash charge exhausts the balance", step 1, field contra: stated 5, observed 7
+    Case failed — case "cash charge exhausts the balance", step 1, field contraAmount: stated -7, observed 0
+  Result: Violated on the code
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision a9a8b6c165, copied files sha256 09082ec94d37
+    limits: 1200 seconds for each run of a tool and each command
+  Kept fault overdraft-transfer-in-as-deposit: caught at step 1 of the permitted case "interest pays down part of an overdraft"
+    1. postInterest accrual=true amount=7 overdrawn=5
+       the model gives overdraftControl=-5 savingsControl=-2 contra=4 contraAmount=7
+       the code gave   overdraftControl=-5 savingsControl=-2 contra=3 contraAmount=7
+       forbidden by the rule
+  Kept fault overdraft-transfer-out-reversed: caught at step 1 of the permitted case "interest pays down part of an overdraft"
+    1. postInterest accrual=true amount=7 overdrawn=5
+       the model gives overdraftControl=-5 savingsControl=-2 contra=4 contraAmount=7
+       the code gave   overdraftControl=-5 savingsControl=-2 contra=3 contraAmount=7
+       forbidden by the rule
+  Kept fault scheduled-settlement-as-income: caught at step 1 of the permitted case "interest pays down part of an overdraft"
+    1. postInterest accrual=true amount=7 overdrawn=5
+       the model gives overdraftControl=-5 savingsControl=-2 contra=4 contraAmount=7
+       the code gave   overdraftControl=-5 savingsControl=-2 contra=3 contraAmount=7
+       forbidden by the rule
+  Forbidden case "all interest credited to savings control": reproduced by kept faults overdraft-transfer-in-as-deposit, overdraft-transfer-out-reversed, scheduled-settlement-as-income
+    overdraft-transfer-in-as-deposit: "scheduled accrual interest pays down part of an overdraft" (96256.jsonl, seq "4")
+    overdraft-transfer-out-reversed: "scheduled accrual interest pays down part of an overdraft" (96634.jsonl, seq "4")
+    scheduled-settlement-as-income: "scheduled accrual interest pays down part of an overdraft" (97296.jsonl, seq "4")
+  Forbidden case "accrued interest expensed again": reproduced by kept faults overdraft-transfer-in-as-deposit, overdraft-transfer-out-reversed, scheduled-settlement-as-income
+    overdraft-transfer-in-as-deposit: the module, the forbidden case "accrued interest expensed again"
+    overdraft-transfer-out-reversed: the module, the forbidden case "accrued interest expensed again"
+    scheduled-settlement-as-income: the module, the forbidden case "accrued interest expensed again"
+  Forbidden case "a transfer in debited to savings reference": reproduced by kept fault overdraft-transfer-in-as-deposit
+    overdraft-transfer-in-as-deposit: the module, the forbidden case "a transfer in debited to savings reference"
+  Forbidden case "a transfer out booked as money coming in": reproduced by kept fault overdraft-transfer-out-reversed
+    overdraft-transfer-out-reversed: the module, the forbidden case "a transfer out booked as money coming in"
+  Forbidden case "overdraft interest debited to savings reference": reproduced by kept faults overdraft-transfer-in-as-deposit, overdraft-transfer-out-reversed, scheduled-settlement-as-income
+    overdraft-transfer-in-as-deposit: the module, the forbidden case "overdraft interest debited to savings reference"
+    overdraft-transfer-out-reversed: the module, the forbidden case "overdraft interest debited to savings reference"
+    scheduled-settlement-as-income: the module, the forbidden case "overdraft interest debited to savings reference"
+  Forbidden case "accrued overdraft interest counted twice": reproduced by no kept fault
+  Forbidden case "scheduled debit ignores the savings balance": reproduced by kept faults overdraft-transfer-in-as-deposit, overdraft-transfer-out-reversed
+    overdraft-transfer-in-as-deposit: the module, the forbidden case "scheduled debit ignores the savings balance"
+    overdraft-transfer-out-reversed: the module, the forbidden case "scheduled debit ignores the savings balance"
+  Does not pass — the result is Violated on the code; forbidden case "accrued overdraft interest counted twice" reproduced by no kept fault
+
+0 of 1 guards pass.

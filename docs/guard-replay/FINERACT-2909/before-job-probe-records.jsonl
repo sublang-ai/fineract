@@ -1,0 +1,20 @@
+{"spex":"start","seq":"1","n":0,"test":"scheduled settlement crosses zero"}
+{"spex":"record","seq":"1","n":1,"event":"chargeOverdraftInterest","params":{"accrual":true,"settlement":true,"amount":7,"overdrawn":5},"effect":{"overdraftControl":7,"savingsControl":0,"contra":8,"contraAmount":-7}}
+{"spex":"record","seq":"1","n":2,"event":"chargeOverdraftInterest","params":{"accrual":false,"settlement":false,"amount":4,"overdrawn":0},"effect":{"overdraftControl":0,"savingsControl":4,"contra":5,"contraAmount":-4}}
+{"spex":"end","seq":"1","n":3}
+{"spex":"start","seq":"2","n":0,"test":"scheduled charges exhaust savings"}
+{"spex":"record","seq":"2","n":1,"event":"chargeOverdraftInterest","params":{"accrual":false,"settlement":false,"amount":7,"overdrawn":0},"effect":{"overdraftControl":7,"savingsControl":0,"contra":5,"contraAmount":-7}}
+{"spex":"record","seq":"2","n":2,"event":"chargeOverdraftInterest","params":{"accrual":true,"settlement":true,"amount":4,"overdrawn":0},"effect":{"overdraftControl":4,"savingsControl":0,"contra":8,"contraAmount":-4}}
+{"spex":"end","seq":"2","n":3}
+{"spex":"start","seq":"3","n":0,"test":"scheduled cash charges cross or stay below zero"}
+{"spex":"record","seq":"3","n":1,"event":"chargeOverdraftInterest","params":{"accrual":false,"settlement":false,"amount":7,"overdrawn":5},"effect":{"overdraftControl":7,"savingsControl":0,"contra":5,"contraAmount":-7}}
+{"spex":"record","seq":"3","n":2,"event":"chargeOverdraftInterest","params":{"accrual":false,"settlement":false,"amount":3,"overdrawn":3},"effect":{"overdraftControl":3,"savingsControl":0,"contra":5,"contraAmount":-3}}
+{"spex":"end","seq":"3","n":3}
+{"spex":"start","seq":"4","n":0,"test":"scheduled accrual interest pays down part of an overdraft"}
+{"spex":"record","seq":"4","n":1,"event":"postInterest","params":{"accrual":true,"amount":7,"overdrawn":5},"effect":{"overdraftControl":0,"savingsControl":-7,"contra":4,"contraAmount":7}}
+{"spex":"record","seq":"4","n":2,"event":"postInterest","params":{"accrual":true,"amount":7,"overdrawn":0},"effect":{"overdraftControl":0,"savingsControl":-7,"contra":4,"contraAmount":7}}
+{"spex":"end","seq":"4","n":3}
+{"spex":"start","seq":"5","n":0,"test":"scheduled cash interest pays down part of an overdraft"}
+{"spex":"record","seq":"5","n":1,"event":"postInterest","params":{"accrual":false,"amount":7,"overdrawn":5},"effect":{"overdraftControl":0,"savingsControl":-7,"contra":3,"contraAmount":7}}
+{"spex":"record","seq":"5","n":2,"event":"postInterest","params":{"accrual":false,"amount":3,"overdrawn":3},"effect":{"overdraftControl":0,"savingsControl":-3,"contra":3,"contraAmount":3}}
+{"spex":"end","seq":"5","n":3}
