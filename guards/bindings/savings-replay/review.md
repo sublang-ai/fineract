@@ -51,15 +51,23 @@ No expected amount is computed in the module.
 
 The driver's 127 records cover all 112 steps with distinct live dates, unsaved rows and a fresh summary.
 `SavingsReplayTest` adds `correctedRowsFromZero` and `correctedRowsFromPivot`.
-For each view `SavingsReplayProbe` gives the copied domain methods two same-day deposits of 60 and 45 and a withdrawal of 30, supplied in reverse order.
-Creation time puts deposit 13 first. Deposit 11 and withdrawal 12 tie on time, so their IDs decide.
+
+`savings-replay-1` requires date order and leaves same-day ties open.
+For these saved rows, `SavingsAccount.transactions` uses `@OrderBy("dateOf, createdDate, id")` and `SavingsAccountTransactionRepository.findTransactionsAfterPivotDate` specifies the same order.
+Those two loading paths establish the input history independently of the replay comparator.
+Deposit 13 (60) was created first. Deposit 11 (45) and withdrawal 12 (30) share a creation time, so the lower ID comes first.
+`SavingsReplayProbe` keeps those row references in that order for views 1–3 and passes the rows to replay in reverse order.
+
 The fee changes from 15 to 10 while the hold row and summary still carry the prior closing balance.
 TLC matched all 14 observations. The hold row and summary both showed 65 from zero and 75 from the pivot, leaving 55 and 65 available.
 
 Three faults escaped every driver sequence. TLC rejected each in both tests.
+Only the stale hold establishes a violation independent of the ordering convention.
+The other two distinguish the supplied history under Fineract's persisted order.
+We do not count them as violations of an explicit same-day tie-break in the rule.
 `ignore-creation` changed the first credit's running balance, `ignore-id` changed the second's, and `stale-hold` left 60 or 70 on the hold despite a corrected summary.
 
-`SavingsAccountWithdrawalFeeOrderTest` replays a withdrawal and its percentage fee.
+`SavingsAccountWithdrawalFeeOrderTest` explains why running balances must agree with reload order for a withdrawal and its percentage fee (FINERACT-1957).
 `SavingsAccountTransactionSummaryWrapperTest` uses mocked charges to check totals.
 The backdated reversal in `ClientSavingsIntegrationTest` checks a server balance with interest.
 None observes all seven amounts for this correction.
@@ -69,7 +77,9 @@ None observes all seven amounts for this correction.
 This exercises the entity fields immediately after domain methods return, before any database round trip.
 It checks two posted credits together, without concurrent writers, transaction isolation, optimistic locking or retries.
 It supplies the correction history and checks its treatment during replay.
-It does not exercise selection or creation of a replacement by a service, interest-driven copying of paid-by links, pivot discovery, overdraft, rounding, missing creation times, withdrawals under minimum-balance rules, other hold types, or the alternate scheduled interest writer.
+It does not exercise selection or creation of a replacement by a service, interest-driven copying of paid-by links, pivot discovery, overdraft, rounding, missing creation times, withdrawals under minimum-balance rules or other hold types.
+`SavingsAccountInterestCalculationServiceImpl.calculateInterestUsing` calls these replay and summary methods even at zero interest.
+The scheduled job's `SavingsAccountWritePlatformServiceJpaRepositoryImpl.postInterest(SavingsAccountData, …)` skips its separate replay when both rates are zero.
 The fixture drives the calculator and domain methods directly, so service orchestration, DTO projections, API responses, ORM mappings and persistence failures remain outside this observation.
 
 ### Translation coverage

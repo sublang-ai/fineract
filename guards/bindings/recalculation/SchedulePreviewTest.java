@@ -25,15 +25,29 @@ import spex.ProbeRecords;
 /** The preview reads the periods of the returned schedule. Approval reads its installments. */
 public final class SchedulePreviewTest {
 
-    private static List<LocalDate> preview(String name, int advances, int cutoff, int change) throws IOException {
+    private record Preview(List<LocalDate> periods, List<LocalDate> installments) {
+        boolean agreesWith(List<LocalDate> expected) {
+            return periods.equals(expected) && periods.equals(installments);
+        }
+    }
+
+    private static Preview preview(String name, int advances, int cutoff, int change) throws IOException {
         try (var trace = new ProbeRecords("SchedulePreviewTest." + name)) {
             var result = Fixture.rebuild(advances, cutoff, change, true);
             var periods = result.dto().schedule().getPeriods().stream().filter(p -> p.isRepaymentPeriod()).toList();
+            // Only skip periods corresponding to the original advances that Fixture checked by identity.
+            for (int i = 0; i < advances; i++) {
+                var advance = result.dto().rows().get(i);
+                if (i >= periods.size() || !periods.get(i).isRecalculatedInterestComponent()
+                        || !advance.getDueDate().equals(periods.get(i).periodDueDate())) {
+                    throw new AssertionError("Missing or misplaced preview advance for " + advance.getDueDate());
+                }
+            }
             var dates = periods.stream().skip(advances)
                     .map(p -> p.isRecalculatedInterestComponent() ? null : p.periodDueDate()).toList();
             String params = "{\"advances\":%d,\"cutoff\":%d,\"change\":%d}".formatted(advances, cutoff, change);
             trace.record("rebuild", params, result.effect(dates));
-            return dates;
+            return new Preview(dates, result.installmentDates());
         }
     }
 
@@ -44,9 +58,9 @@ public final class SchedulePreviewTest {
         var january = LocalDate.of(2022, 1, 3);
         var february = january.plusMonths(1);
         var march = january.plusMonths(2);
-        if (!firstDueToday.equals(List.of(january, february, march))
-                || !single.equals(List.of(january, february.plusDays(1), march))
-                || !recurring.equals(List.of(january, february.plusDays(1), march.plusDays(1)))) {
+        if (!firstDueToday.agreesWith(List.of(january, february, march))
+                || !single.agreesWith(List.of(january, february.plusDays(1), march))
+                || !recurring.agreesWith(List.of(january, february.plusDays(1), march.plusDays(1)))) {
             throw new AssertionError("Unexpected previews: " + firstDueToday + ", " + single + ", " + recurring);
         }
     }

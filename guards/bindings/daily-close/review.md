@@ -12,6 +12,7 @@ There is no assertion about a transient state inside either transaction.
 ### Inputs and control
 
 * The fixture starts after assignment and lock acquisition. As in `CommonPartitioner`, each execution context has a min/max pair and the configured step names and order. The assigned IDs are 1–3 and 4, all one day behind and processing-locked.
+* The JDBC lookup orders eligible IDs so that loan 2 fails between two healthy loans. This fixes a reproducible scan order for the test. The production range query does not promise that order.
 * The job receives the scheduled date as an ISO string. The writer reads it through `BusinessDateResolver` for progress. A local listener models `InitialisationTasklet` by parsing the string separately at step start and storing the close date and following business day on the worker thread. The test business step reads the thread's close date, as `DateUtils.getBusinessLocalDate()` does in the COB action context. The listener clears those dates at step end. The check compares both committed dates to the original assignment.
 * The actual `WorkingCapitalLoanCOBWorkerConfiguration` registers the reader and writer with Spring step scope and builds the worker with the real no-retry policy, chunk size three and fault tolerance. A local StepBuilder replaces remote dispatch. Each thread has its own resourceless metadata repository. Both threads use the same transaction manager and loan database.
 * The ordering input chooses the worker paused in its first transaction begin, after reader initialization. The second worker initializes and drains before the first proceeds. Both orders make a shared queue overwrite reproducible. `BeforeStepLockingItemReaderHelper` and `RemainingDataFilter` use the range and locked-ID lookups to populate the queue read by each worker.
@@ -29,11 +30,19 @@ The work check requires a row per configured step, loan and date. Duplicate work
 `WorkingCapitalLoanCOBWorkerStepScopeTest` inspects the bean annotations.
 `FeignWorkingCapitalLoanCobCatchUpAmortizationTest` checks amounts and dates against a running server.
 Neither observes a partially completed chunk on the copied worker.
-`CloseRecoveryTest.multiStepLeapDayRecovery` runs a fresh worker pair on February 29, 2028 with the small partition paused first.
-It configures `prepare` before `daily`, which fails for loan 2 after the first insert.
-With one skip, both partitions completed. TLC matched the test's one record with work, progress and release all true.
-The test also found no partial work for loan 2 after rollback.
-The driver configures only `daily`. Both sources caught the six original faults below.
+
+`AbstractCOBItemWriter.write` sorts the configuration through `BusinessStepNameAndOrder.getBusinessStepMap`.
+For each loan, `runBusinessSteps` passes that map to `COBBusinessStepService.run` before setting progress.
+Production `COBBusinessStepServiceImpl.executeBusinessSteps` iterates the map values. The fixture substitutes a dated insert for each step it receives.
+The driver configures only `daily`. Both tests configure `prepare` before `daily`, which fails on loan 2 after its first insert.
+The work query checks the original list, so dropping `prepare` from the writer's map leaves a visible gap.
+
+Each test starts a fresh JVM, database and worker pair with one skip available and the small partition paused first.
+`CloseRecoveryTest.multiStepRecovery` uses the declared date October 7, 2026.
+`multiStepLeapDayRecovery` adds February 29, 2028 to check that the ISO date survives parsing, JDBC storage and recovery when the following business day is in March.
+On both dates the workers completed, committed both steps for every healthy loan, advanced progress and released locks. Neither run left partial work for loan 2.
+TLC matched all 24 driver records and the October test within the declared values. It matched the leap-day test beyond those values.
+The driver and both tests caught the six original faults below.
 
 | Fault | Observation |
 | --- | --- |
@@ -43,7 +52,7 @@ The driver configures only `daily`. Both sources caught the six original faults 
 | changed-day | Subtracting a day again in `beforeBusinessSteps` changes the worker's thread-local close date. Business work lands a day early while the writer records the correct progress date. |
 | yesterday | Dated work and release cannot mask a stale last closed date. |
 | omit-release | Successful work and progress leave a lock behind. |
-| last-step-only | All 24 driver records matched. Only the two-step test exposed successful completion with progress and release but no committed `prepare` for healthy loans. |
+| last-step-only | All 24 driver records matched. Both two-step tests exposed successful completion with progress and release but no committed `prepare` for healthy loans. |
 
 ### Boundaries and reproduction
 

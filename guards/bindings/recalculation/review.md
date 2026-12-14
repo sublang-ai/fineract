@@ -94,13 +94,24 @@ marking calls. Repeating the assignment can leave the final date unchanged.
 
 ## What the preview adds
 
-`LoanReschedulePreviewPlatformServiceImpl` reads the returned schedule's
-periods. They are assembled separately from the installment list.
-`SchedulePreviewTest` reads their due dates after the advance prefix.
-It shares the driver's row identity and variation observations. The copied
-`createLoanScheduleModelPeriod` converts retained rows, and the generator
-appends the newly generated periods. The test recorder writes one event per
-fresh loan.
+Each test reads one `LoanScheduleDTO` from one rebuild. It checks retained
+row identities on the installment list and reads the contractual dates from
+the same schedule's repayment periods. In `AbstractCumulativeLoanScheduleGenerator`,
+`createLoanScheduleModelPeriod` copies each retained row's date and recalculated
+interest flag in input order (lines 2390–2393 and 2715–2722). The test checks
+that each advance period has that flag and its original row's date before
+skipping it. A missing or misplaced advance fails the test.
+
+For the regenerated suffix, `addLoanRepaymentScheduleInstallment` takes each
+new installment's due date directly from `periodDueDate()` (lines 2694–2704).
+The generator separately appends those periods to the preview (lines 2498–2509).
+`LoanReschedulePreviewPlatformServiceImpl.previewLoanReschedule` returns that
+period list in the schedule model (lines 127–131), which
+`RescheduleLoansApiResource` serializes via `toData()` (lines 104–107).
+The test observes the generator's return, before API serialization.
+After recording all three previews it also checks each period sequence
+against the installment dates on that same DTO. This assertion is separate
+from the effects judged by TLC.
 
 All three preview records matched alongside the driver's 26 records.
 `firstDueToday` saw January 3 regenerated on the cutoff.

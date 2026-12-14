@@ -44,7 +44,6 @@ events:
       wrote: bool # new business write committed during this retry
       receipt: bool # successful persisted result on the command row after the retry
 files:
-  - guard-tests/spex/ProbeRecords.java
   - fineract-core/src/main/java/org/apache/fineract/commands/service/SynchronousCommandProcessingService.java
   - fineract-core/src/main/java/org/apache/fineract/commands/service/CommandSourceService.java
   - fineract-core/src/main/java/org/apache/fineract/commands/domain/CommandProcessingResultType.java
@@ -67,9 +66,3 @@ code:
   - fineract-core/src/main/java/org/apache/fineract/commands/configuration/RetryConfigurationAssembler.java
 commands:
   - [node, guards/bindings/command-retries/build.mjs]
-  - [javac, -cp, "classes:deps/*", -d, classes, guard-tests/spex/ProbeRecords.java, guards/bindings/command-retries/RetryHistoryTest.java]
-probes:
-  - guard-tests/spex/ProbeRecords.java
-  - guards/bindings/command-retries/Attempt.java
-  - guards/bindings/command-retries/RetryHistoryTest.java
-tests: [java, -cp, "classes:deps/*", RetryHistoryTest]

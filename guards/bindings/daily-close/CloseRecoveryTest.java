@@ -19,6 +19,7 @@
 
 package worker;
 
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import spex.ProbeRecords;
@@ -26,9 +27,18 @@ import spex.ProbeRecords;
 /** A second configured step fails after a write in the same chunk transaction. */
 public final class CloseRecoveryTest {
     public static void main(String[] args) throws Exception {
-        var day = LocalDate.of(2028, 2, 29);
+        if (args.length == 0) {
+            // Run owns process-wide latches and an in-memory database. Give each date a fresh worker pair.
+            int october = runScenario("multiStepRecovery", "2026-10-07");
+            int leapDay = runScenario("multiStepLeapDayRecovery", "2028-02-29");
+            if (october != 0 || leapDay != 0) {
+                throw new AssertionError("Worker exit codes for October and leap day were " + october + " and " + leapDay);
+            }
+            return;
+        }
+        var day = LocalDate.parse(args[1]);
         boolean fails = true, skip = true, reverse = true;
-        try (var trace = new ProbeRecords("CloseRecoveryTest.multiStepLeapDayRecovery")) {
+        try (var trace = new ProbeRecords("CloseRecoveryTest." + args[0])) {
             var effect = Run.closeDay(day, fails, skip, reverse, List.of("prepare", "daily"));
             var params = "{\"day\":\"%s\",\"fails\":%b,\"skip\":%b,\"reverse\":%b}".formatted(day, fails, skip, reverse);
             trace.record("closeDay", params, effect.json());
@@ -39,5 +49,11 @@ public final class CloseRecoveryTest {
                 throw new AssertionError("Loan 2 retained a partial write from the failed transaction");
             }
         }
+    }
+
+    private static int runScenario(String name, String date) throws Exception {
+        var java = Path.of(System.getProperty("java.home"), "bin", "java");
+        return new ProcessBuilder(java.toString(), "-XX:TieredStopAtLevel=1", "-cp", System.getProperty("java.class.path"),
+                CloseRecoveryTest.class.getName(), name, date).inheritIO().start().waitFor();
     }
 }
