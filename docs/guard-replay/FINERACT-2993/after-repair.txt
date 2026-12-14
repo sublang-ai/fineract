@@ -1,0 +1,77 @@
+Protect critical behavior on every change
+
+loan-repayment-links-3 — checks the rule loan-repayment-links-2:
+  Where a loan follows the Overdue/Due Fee/Int,Principal strategy and owes only principal and fees,
+  when a repayment is posted as the latest or an undo replays the loan [loan-repayment-links-1], the
+  loan shall keep each live repayment's installment links in agreement with what it paid.
+  Approval: approved
+  Check record: written, commit guards/loan-repayment-links-3/checked.json
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: 345 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 5 permitted cases went as their steps state
+    the project's tests ran with the probes on: 2 sequences of records, each whole
+    954 records in 357 sequences: 954 matched, 0 not judged; the rule applied at 954; they reached 345 of the model's 345 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision e89ec1aeaf, copied files sha256 ff4da72bea43
+    limits: 300 seconds for each run of a tool and each command
+  Kept fault adjustment-keeps-links: caught at record 3 of the sequence "AdjustmentReplayTest.moveLinksInPlace" (7540.jsonl, seq "1")
+    1. pay amount=2 late=false -> principal1=1 fee1=1 principal2=0 fee2=0 addedPrincipal1=1 addedFee1=1 addedPrincipal2=0 addedFee2=0 principal=1 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+    2. pay amount=2 late=true -> principal1=0 fee1=0 principal2=1 fee2=1 addedPrincipal1=0 addedFee1=0 addedPrincipal2=1 addedFee2=1 principal=1 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+    3. undo which=1
+       the model gives principal1=1 fee1=1 principal2=0 fee2=0 paidPrincipal1=1 paidFee1=1 paidPrincipal2=0 paidFee2=0 principal=1 fee=1 excess=0 reversedLinked=false foreignLinks=false duplicateLinks=false
+       the code gave   principal1=1 fee1=1 principal2=0 fee2=0 paidPrincipal1=1 paidFee1=1 paidPrincipal2=0 paidFee2=0 principal=1 fee=1 excess=0 reversedLinked=true foreignLinks=false duplicateLinks=false
+       forbidden by the rule
+  Kept fault fee-repeated-on-next-link: caught at step 1 of the permitted case "a late repayment reaches the next installment"
+    1. pay amount=3 late=true
+       the model gives principal1=1 fee1=1 principal2=1 fee2=0 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+       the code gave   principal1=1 fee1=1 principal2=1 fee2=1 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=0 principal=2 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+       forbidden by the rule
+  Kept fault overpayment-not-recorded: caught at step 1 of the permitted case "an early overpayment keeps its excess apart"
+    1. pay amount=5 late=false
+       the model gives principal1=1 fee1=1 principal2=1 fee2=1 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=1 principal=2 fee=2 excess=1 foreignLinks=false duplicateLinks=false
+       the code gave   principal1=1 fee1=1 principal2=1 fee2=1 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=1 principal=2 fee=2 excess=0 foreignLinks=false duplicateLinks=false
+       forbidden by the rule
+  Kept fault principal-replaced-by-fee: caught at step 1 of the permitted case "principal survives the later fee allocation"
+    1. pay amount=4 late=true
+       the model gives principal1=1 fee1=1 principal2=1 fee2=1 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=1 principal=2 fee=2 excess=0 foreignLinks=false duplicateLinks=false
+       the code gave   principal1=1 fee1=1 principal2=0 fee2=1 addedPrincipal1=1 addedFee1=1 addedPrincipal2=1 addedFee2=1 principal=2 fee=2 excess=0 foreignLinks=false duplicateLinks=false
+       forbidden by the rule
+  Kept fault replayed-link-kept-on-copy: caught at step 3 of the permitted case "an undo moves the later repayment onto the first installment"
+    1. pay amount=2 late=false -> principal1=1 fee1=1 principal2=0 fee2=0 addedPrincipal1=1 addedFee1=1 addedPrincipal2=0 addedFee2=0 principal=1 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+    2. pay amount=2 late=true -> principal1=0 fee1=0 principal2=1 fee2=1 addedPrincipal1=0 addedFee1=0 addedPrincipal2=1 addedFee2=1 principal=1 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+    3. undo which=1
+       the model gives principal1=1 fee1=1 principal2=0 fee2=0 paidPrincipal1=1 paidFee1=1 paidPrincipal2=0 paidFee2=0 principal=1 fee=1 excess=0 reversedLinked=false foreignLinks=false duplicateLinks=false
+       the code gave   principal1=1 fee1=1 principal2=0 fee2=0 paidPrincipal1=1 paidFee1=1 paidPrincipal2=0 paidFee2=0 principal=1 fee=1 excess=0 reversedLinked=false foreignLinks=true duplicateLinks=false
+       forbidden by the rule
+  Kept fault reversal-keeps-links: caught at step 3 of the permitted case "an undo moves the later repayment onto the first installment"
+    1. pay amount=2 late=false -> principal1=1 fee1=1 principal2=0 fee2=0 addedPrincipal1=1 addedFee1=1 addedPrincipal2=0 addedFee2=0 principal=1 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+    2. pay amount=2 late=true -> principal1=0 fee1=0 principal2=1 fee2=1 addedPrincipal1=0 addedFee1=0 addedPrincipal2=1 addedFee2=1 principal=1 fee=1 excess=0 foreignLinks=false duplicateLinks=false
+    3. undo which=1
+       the model gives principal1=1 fee1=1 principal2=0 fee2=0 paidPrincipal1=1 paidFee1=1 paidPrincipal2=0 paidFee2=0 principal=1 fee=1 excess=0 reversedLinked=false foreignLinks=false duplicateLinks=false
+       the code gave   principal1=1 fee1=1 principal2=0 fee2=0 paidPrincipal1=1 paidFee1=1 paidPrincipal2=0 paidFee2=0 principal=1 fee=1 excess=0 reversedLinked=true foreignLinks=false duplicateLinks=false
+       forbidden by the rule
+  Forbidden case "a fee replaces the principal on the next link": reproduced by kept faults fee-repeated-on-next-link, principal-replaced-by-fee
+    fee-repeated-on-next-link: the module, the forbidden case "a fee replaces the principal on the next link"
+    principal-replaced-by-fee: the module, the forbidden case "a fee replaces the principal on the next link"
+  Forbidden case "the first installment's fee repeated on the next link": reproduced by kept fault fee-repeated-on-next-link
+    fee-repeated-on-next-link: the module, the forbidden case "the first installment's fee repeated on the next link"
+  Forbidden case "an overpayment counted as paid": reproduced by kept fault overpayment-not-recorded
+    overpayment-not-recorded: the module, the forbidden case "an overpayment counted as paid"
+  Forbidden case "an undone repayment keeps its links": reproduced by kept faults adjustment-keeps-links, reversal-keeps-links
+    adjustment-keeps-links: "AdjustmentReplayTest.moveLinksInPlace" (7540.jsonl, seq "1")
+    reversal-keeps-links: the module, the forbidden case "an undone repayment keeps its links"
+  Forbidden case "a replayed link names another transaction": reproduced by kept fault replayed-link-kept-on-copy
+    replayed-link-kept-on-copy: the module, the forbidden case "a replayed link names another transaction"
+  Passes
+
+1 of 1 guards pass.
