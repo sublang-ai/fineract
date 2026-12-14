@@ -1,0 +1,58 @@
+Protect critical behavior on every change
+
+loan-dates-2 — checks the rule loan-dates-1:
+  Where a monthly cumulative loan has an explicit first due date, positive interest on retained rows
+  and no holiday or term-length adjustment, when Fineract partially rebuilds its schedule after
+  advance payments, it shall retain only rows strictly before the cutoff and regenerate the complete
+  ordered contractual sequence from the first affected installment, including one due on the cutoff,
+  without counting advances as scheduled installments and applying each authorized date change
+  exactly once to its designated installment and to subsequent dates only for a recurring change.
+  Approval: approved
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: 18 steps tested, each after a shortest sequence from a fresh start: 6 gave the model's effect, 12 an effect the rule forbids, 0 another effect, 0 not reached
+    1 of 4 permitted cases went as their steps state
+    the project's tests ran with the probes on: 3 sequences of records, each whole
+    29 records in 29 sequences: 11 matched, 18 gave an effect the rule forbids, 0 not the model's, 0 not judged; the rule applied at 29; they reached 6 of the model's 18 steps
+    Violated on the code — found at step 1 of the permitted case "two advances"
+      1. rebuild advances=2 cutoff=0 change=0
+         the model gives retained=2 originals={} first=2 second=3 third=5 applications=0
+         the code gave   retained=2 originals={} first=1 second=0 third=0 applications=0
+         forbidden by the rule
+    Case failed — case "two advances", step 1, field first: stated 2, observed 1
+    Case failed — case "two advances", step 1, field second: stated 3, observed 0
+    Case failed — case "two advances", step 1, field third: stated 5, observed 0
+    Case failed — case "first due today", step 1, field first: stated 2, observed 0
+    Case failed — case "first due today", step 1, field second: stated 3, observed 0
+    Case failed — case "first due today", step 1, field third: stated 5, observed 0
+    Case failed — case "change continues", step 1, field first: stated 2, observed 0
+    Case failed — case "change continues", step 1, field second: stated 4, observed 0
+    Case failed — case "change continues", step 1, field third: stated 6, observed 0
+    Case failed — case "change continues", step 1, field applications: stated 1, observed 0
+  Result: Violated on the code
+    the tests ended with status 1: Exception in thread "main" java.lang.AssertionError: Unexpected previews: Preview[periods=[2022-01-29, 2022-02-28, 2022-03-28], installments=[2022-01-29, 2022-02-28, 2022-03-28]], Preview[periods=[2022-01-03, 2022-02-04, 2022-03-03], installments=[2022-01-03, 2022-02-04, 2022-03-03]], Preview[periods=[2022-01-03, 2022-02-04, 2022-03-04], installments=[2022-01-03, 2022-02-04, 2022-03-04]]
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 3d9a552 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
+    Spex 8.0.0-beta.2, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 3d9a552 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 0d8fef5c03, copied files sha256 ce1b2b7c1056
+    limits: 180 seconds for each run of a tool and each command
+  Kept fault exclude-equality: caught at step 1 of the permitted case "two advances"
+    1. rebuild advances=2 cutoff=0 change=0
+       the model gives retained=2 originals={} first=2 second=3 third=5 applications=0
+       the code gave   retained=2 originals={} first=1 second=0 third=0 applications=0
+       forbidden by the rule
+  Forbidden case "advance consumes first date": reproduced by kept fault exclude-equality
+    exclude-equality: the module, the forbidden case "advance consumes first date"
+  Forbidden case "equality skips first date": reproduced by kept fault exclude-equality
+    exclude-equality: the module, the forbidden case "equality skips first date"
+  Forbidden case "move lost": reproduced by no kept fault
+  Forbidden case "move leaks": reproduced by no kept fault
+  Does not pass — the result is Violated on the code; forbidden case "move lost" reproduced by no kept fault; forbidden case "move leaks" reproduced by no kept fault
+
+0 of 1 guards pass.
