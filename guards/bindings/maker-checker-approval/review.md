@@ -58,10 +58,10 @@ The driver reads every observation after the call returns, with no transaction o
 
 What each observation exposes:
 
-- **A self-approval:** a commit with the maker recorded as checker (fault `same-maker-approves`, which restores the FINERACT-1977 defect).
+- **A self-approval:** a commit with the maker recorded as checker (fault `same-maker-approves`, the reverse of the comparison the FINERACT-1977 fix added).
 - **An unqualified approver:** a commit by an approver without checker permission (`checker-permission-unchecked`).
 - **A change not held at submission:** it is committed and processed when submitted (`submission-not-held`).
-- **A held write that was not rolled back:** `applied` turns true while the row still waits (`held-write-not-rolled-back`). This would stay hidden if only the status were read.
+- **A held write that was not rolled back:** `applied` turns true while the row still waits (`held-write-not-rolled-back`). This would stay hidden if only the status were read. It is the other defect the FINERACT-1977 fix removed, and the one the before-stage report prints.
 
 ## Reauthentication while the change waits
 
