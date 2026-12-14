@@ -31,7 +31,8 @@ class Build {
         var compiler = ToolProvider.getSystemJavaCompiler();
         try (var files = compiler.getStandardFileManager(null, null, null)) {
             for (String line : Files.readAllLines(folder.resolve("binding.yaml"))) {
-                if (!line.endsWith(".java")) continue;
+                if (line.equals("code:")) break;
+                if (!line.startsWith("  - fineract-") || !line.endsWith(".java")) continue;
                 Path source = Path.of(line.strip().substring(2));
                 String code = Files.readString(source);
                 var task = (JavacTask) compiler.getTask(null, files, null, List.of("-proc:none"), null,
@@ -56,7 +57,9 @@ class Build {
         }
         Files.createDirectory(Path.of("compiled"));
         Files.writeString(Path.of("compiled/Journal.java"), fixture);
-        if (compiler.run(null, null, null, "-proc:none", "-classpath", "compiled", "compiled/Journal.java") != 0)
+        if (compiler.run(null, null, null, "-proc:none", "-classpath", "compiled", "-d", "compiled",
+                "fineract-core/src/main/java/org/apache/fineract/accounting/journalentry/domain/JournalEntryType.java",
+                "compiled/Journal.java") != 0)
             throw new IllegalStateException("Journal fixture failed to compile");
     }
 }

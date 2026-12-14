@@ -15,52 +15,79 @@
 \* KIND, either express or implied. See the License for the
 \* specific language governing permissions and limitations
 \* under the License.
-\* The proofs of translation b: its model keeps the rule, and it agrees with a.
 EXTENDS SpexStatements_b, TLAPS
 
-\* The rule holds of the model's effect in every state, reached or not.
+\* The closing withdrawal is new to the inner snapshot. Interest, when
+\* present, is new only to the outer one. Neither writer repeats the deposit.
+LEMMA Closure == \A e \in Events :
+  e.event = "close" =>
+    /\ T!TimesBooked(e, "withdrawal") = 1
+    /\ T!TimesBooked(e, "interest") = (IF e.interest THEN 1 ELSE 0)
+    /\ T!TimesBooked(e, "deposit") = 0
+BY DEF T!TimesBooked, T!InnerBooked, T!OuterBooked, T!OuterExisting,
+       T!OuterOpening, T!IdsBeforeWithdrawal, T!CloseTxns
+
+\* The bridge and job book legs for a new posting and mirror the stored
+\* rows for a new reversal. Neither books a replay.
+LEMMA Selection == \A e \in Events :
+  e.event # "close" =>
+    /\ T!BridgeBooksLegs(e) = T!JobBooksLegs(e)
+    /\ T!BridgeMirrors(e) = T!JobMirrors(e)
+    /\ T!SetBooked(e) = (e.stage = 0 \/ e.stage = 2)
+BY DEF T!SetBooked, T!BridgeBooksLegs, T!BridgeMirrors, T!JobBooksLegs,
+       T!JobMirrors, T!BridgePasses, T!InOpening, T!ReversedInOpening, T!ReversedNow
+
+\* With or without overdraft, the leg counts match the required portions.
+LEMMA Portions == \A e \in Events :
+  e.event # "close" => T!LegCounts(e) = T!InterestSet(T!Repaid(e))
+BY DEF T!LegCounts, T!SavingsLegAmount, T!Overdraft, T!InterestSet, T!Repaid
+
 LEMMA RuleAnyState == \A s : RuleAt(s)
-<1> SUFFICES ASSUME NEW s, NEW e \in Events
-             PROVE  (T!Legal(s, e) /\ T!When(e) /\ T!While(s, e))
-                      => T!Shall(s, e, T!Effect(s, e))
-  BY DEF RuleAt
-<1>1. CASE e.event = "close"
-  BY <1>1 DEF T!Legal, T!When, T!While, T!Shall, T!Effect
-<1>2. CASE e.event = "reconcile"
-  BY <1>2 DEF T!Legal, T!When, T!While, T!Shall, T!Effect, T!RowsDue
-<1> QED BY <1>1, <1>2 DEF Events
+BY Closure, Selection, Portions
+  DEF RuleAt, T!Shall, T!Effect, T!Sat, T!DueSets, T!InterestSet, T!Repaid
 
 THEOREM RuleProved == KeepsRule
 <1>1. RuleAt(state) BY RuleAnyState
 <1> QED BY <1>1, PTL DEF KeepsRule
 
-\* At any two states, the two translations give the same four answers.
-LEMMA AgreeAny == \A x, y : AgreeAt(x, y)
-<1> SUFFICES ASSUME NEW x, NEW y, NEW e \in Events
-             PROVE  /\ F!Legal(x, e) = T!Legal(y, e)
-                    /\ F!Legal(x, e) =>
-                         /\ (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e))
-                         /\ F!Effect(x, e) = T!Effect(y, e)
-                         /\ (F!When(e) /\ F!While(x, e)) =>
-                              \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(y, e, f)
-  BY DEF AgreeAt
-<1>1. CASE e.event = "close"
-  BY <1>1 DEF F!Legal, T!Legal, F!When, T!When, F!While, T!While,
-              F!Effect, T!Effect, F!Shall, T!Shall
-<1>2. CASE e.event = "reconcile"
-  <2>1. e.split \in BOOLEAN BY <1>2 DEF Events
-  <2>2. F!PortionsDue(e).regular = (IF T!RowsDue(e) /\ ~e.split THEN 1 ELSE 0)
-        /\ F!PortionsDue(e).debt = (IF T!RowsDue(e) /\ e.split THEN 1 ELSE 0)
-        /\ F!PortionsDue(e).remainder = (IF T!RowsDue(e) /\ e.split THEN 1 ELSE 0)
-    BY <2>1 DEF F!PortionsDue, T!RowsDue
-  <2>3. F!Effect(x, e) = T!Effect(y, e)
-    BY <1>2, <2>2 DEF F!Effect, T!Effect
-  <2>4. \A f : F!Shall(x, e, f) = T!Shall(y, e, f)
-    BY <1>2, <2>2 DEF F!Shall, T!Shall
-  <2> QED BY <1>2, <2>3, <2>4 DEF F!Legal, T!Legal, F!When, T!When, F!While, T!While
-<1> QED BY <1>1, <1>2 DEF Events
+\* The two ways of combining the snapshots give the same closing counts.
+LEMMA SameClosure == \A e \in Events :
+  e.event = "close" =>
+    F!CloseEffect(e) = [payout |-> T!Sat(T!TimesBooked(e, "withdrawal")),
+                        credit |-> T!Sat(T!TimesBooked(e, "interest")),
+                        other  |-> T!TimesBooked(e, "deposit") > 0]
+BY Closure DEF F!CloseEffect, F!InnerBooksPayout, F!OuterBooksPayout,
+               F!InnerBooksInterest, F!OuterBooksInterest, F!InnerSnapHasInterest,
+               F!OuterSnapHasInterest, F!B2N, T!Sat
+
+\* The first translation counts exactly the sets the second books,
+\* including the change of direction at reversal.
+LEMMA SameSelection == \A e \in Events :
+  e.event # "close" =>
+    /\ F!Selected(e) = T!SetBooked(e)
+    /\ F!Counted(e) = T!SetBooked(e)
+BY Selection DEF F!Selected, F!BridgeSelects, F!InSnapshot, F!ReversedNow,
+                 F!InReversedSnapshot, F!Counted, F!WritesMirrors, F!CountsMirrors
+
+LEMMA SameEffect == \A x, y : \A e \in Events :
+  F!Effect(x, e) = T!Effect(y, e)
+BY SameClosure, SameSelection, Portions
+  DEF F!Effect, T!Effect, F!ReconcileEffect, F!ReconcileOther, F!SavingsLeg,
+      F!SavingsLegAmount, F!OverdraftLeg, F!Interest, F!Repaid, F!B2N,
+      T!Sat, T!InterestSet, T!Repaid
+
+\* Agreement on the rule includes all candidate effects, even those
+\* rejected for missing or extra rows.
+LEMMA SameRule == \A x, y : \A e \in Events : \A f \in Effects(e) :
+  F!Shall(x, e, f) = T!Shall(y, e, f)
+BY DEF F!Shall, T!Shall, F!DueAtUpdate, F!DueForBooked, F!NewInterestSet,
+       F!NoRows, F!Interest, F!Repaid, F!B2N, T!InterestSet, T!Repaid, T!DueSets
+
+LEMMA AgreeAnyStates == \A x, y : AgreeAt(x, y)
+BY SameEffect, SameRule
+  DEF AgreeAt, F!Legal, T!Legal, F!When, T!When, F!While, T!While
 
 THEOREM AgreementProved == Agrees
-<1>1. AgreeAt(first, other) BY AgreeAny
+<1>1. AgreeAt(first, other) BY AgreeAnyStates
 <1> QED BY <1>1, PTL DEF Agrees
 ====

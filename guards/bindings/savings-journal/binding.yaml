@@ -29,8 +29,9 @@ events:
     # credit counts regular interest pairs for the new transaction of 7.
     effect: { payout: 0..2, credit: 0..2, other: bool }
   reconcile:
-    # A fresh call to the savings bridge then journal service with one interest
-    # transaction of 7. split means 5 repays overdraft. stage describes
+    # A fresh cash interest update through the savings bridge and journal service
+    # or the scheduled JDBC writer, with one interest transaction of 7.
+    # split means 5 repays overdraft. stage describes
     # opening and current transaction snapshots and prior journal history:
     # 0 new, 1 booked unchanged, 2 booked now reversed, 3 already reversed.
     params: { split: bool, stage: 0..3 }
@@ -46,5 +47,29 @@ files:
   - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/domain/DepositAccountDomainServiceJpa.java
   - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountDomainServiceJpa.java
   - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+  - fineract-core/src/main/java/org/apache/fineract/accounting/journalentry/domain/JournalEntryType.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountTransactionData.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+  - guard-tests/spex/ProbeRecords.java
+code:
+  - fineract-core/src/main/java/org/apache/fineract/accounting/common/SavingsInterestPostingLegs.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/AccountingProcessorHelperImpl.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/CashBasedAccountingProcessorForSavings.java
+  - fineract-provider/src/main/java/org/apache/fineract/accounting/journalentry/service/JournalEntryWritePlatformServiceImpl.java
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/domain/DepositAccountDomainServiceJpa.java
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountDomainServiceJpa.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+  - fineract-core/src/main/java/org/apache/fineract/accounting/journalentry/domain/JournalEntryType.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountTransactionData.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
 commands:
   - [java, guards/bindings/savings-journal/Build.java]
+  - [javac, -proc:none, -cp, compiled, -d, compiled, guard-tests/spex/ProbeRecords.java, guards/bindings/savings-journal/InterestReversalTest.java, guards/bindings/savings-journal/ScheduledReversalTest.java]
+probes:
+  - guard-tests/spex/ProbeRecords.java
+  - guards/bindings/savings-journal/InterestReversalTest.java
+  - guards/bindings/savings-journal/ScheduledReversalTest.java
+  - guards/bindings/savings-journal/Journal.java.in
+tests: [java, -cp, compiled, ScheduledReversalTest]

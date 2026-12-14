@@ -21,6 +21,7 @@ import java.math.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import org.apache.fineract.accounting.journalentry.domain.JournalEntryType;
 
 class Journal {
     // Keep annotated source verbatim in these stand-alone classes.
@@ -41,7 +42,12 @@ class Journal {
         int getValue() { return id; }
     }
     enum AccrualAccountsForSavings {
-        INTEREST_PAYABLE, OVERDRAFT_PORTFOLIO_CONTROL, SAVINGS_CONTROL;
+        INTEREST_PAYABLE, INTEREST_ON_SAVINGS, OVERDRAFT_PORTFOLIO_CONTROL, SAVINGS_CONTROL;
+        static AccrualAccountsForSavings fromInt(int id) {
+            // The job looks up the cash product's mapping types by their shared numeric IDs.
+            for (var account : CashAccountsForSavings.values()) if (account.id == id) return valueOf(account.name());
+            throw new AssertionError(id);
+        }
         int getValue() { throw new AssertionError(); }
     }
     enum FinancialActivity {
@@ -50,6 +56,7 @@ class Journal {
     }
     static class MathUtil {
         static boolean isGreaterThanZero(BigDecimal n) { return n != null && n.signum() > 0; }
+        static boolean isZero(BigDecimal n) { return n.signum() == 0; }
     }
     @SavingsInterestPostingLegs.Leg@
     static class SavingsInterestPostingLegs {
@@ -59,7 +66,6 @@ class Journal {
     record GLAccount(int id) {}
     record PaymentDetail() {}
     record GLClosure() {}
-    enum JournalEntryType { DEBIT, CREDIT }
     enum PortfolioProductType {
         SAVING, WORKING_CAPITAL_LOAN;
         Integer getValue() { return ordinal() + 2; }
@@ -104,6 +110,12 @@ class Journal {
         WITHDRAWAL, INTEREST, DEPOSIT;
         boolean isWithdrawal() { return this == WITHDRAWAL; }
         boolean isInterestPosting() { return this == INTEREST; }
+        boolean isOverDraftInterestPosting() { return false; }
+        Long getId() {
+            if (this != INTEREST) throw new AssertionError();
+            return 3L;
+        }
+        String getCode() { return name(); }
         boolean isDeposit() { return this == DEPOSIT; }
         boolean isDividendPayout() { return false; }
         boolean isEscheat() { return false; }
@@ -254,7 +266,10 @@ class Journal {
     static class DepositAccountTransactionNotAllowedException extends RuntimeException {
         DepositAccountTransactionNotAllowedException(Object... args) {}
     }
-    static class DateUtils { static LocalDate getBusinessLocalDate() { return DATE; } }
+    static class DateUtils {
+        static LocalDate getBusinessLocalDate() { return DATE; }
+        static OffsetDateTime getAuditOffsetDateTime() { return DATE.atStartOfDay().atOffset(ZoneOffset.UTC); }
+    }
     class Savings extends Services {
         final Savings context = this, savingsAccountTransfersService = this, savingsAccountPostInterestService = this,
                 savingsAccountInterestCalculationService = this, depositAccountOnHoldTransactionRepository = this;
@@ -401,5 +416,188 @@ class Journal {
             case "reconcile" -> fixture.reconcile(Boolean.parseBoolean(args[1]), Integer.parseInt(args[2]));
             default -> throw new IllegalArgumentException();
         }
+    }
+}
+
+// A completed calculation supplies its original IDs and one persistent posting. Only the job's own
+// JDBC batch can change the ledger here.
+class ScheduledJournal extends Journal {
+    static class SavingsAccountTransactionData extends SavingsAccountTransaction {
+        final SavingsAccountTransactionEnumData transactionType;
+        final Boolean isReversal = false;
+        String refNo;
+        SavingsAccountTransactionData(SavingsAccountTransaction credit) {
+            super(credit.type, credit.amount, credit.overdraft.intValueExact());
+            transactionType = credit.type;
+            id = credit.id;
+        }
+        SavingsAccountTransactionData(BigDecimal amount) {
+            super(SavingsAccountTransactionEnumData.INTEREST, amount, 0);
+            transactionType = type;
+        }
+        @SavingsAccountTransactionData.reverse/0@
+        @SavingsAccountTransactionData.isInterestPosting/0@
+        @SavingsAccountTransactionData.isReversalTransaction/0@
+        SavingsAccountTransactionEnumData getTransactionType() { return transactionType; }
+        BigDecimal getAmount() { return amount; }
+        BigDecimal getOverdraftAmount() { return overdraft.signum() == 0 ? null : overdraft; }
+        LocalDate getTransactionDate() { return DATE; }
+        boolean isWithHoldTaxAndNotReversed() { return false; }
+        boolean isWithHoldTaxAndReversed() { return false; }
+        boolean isManualTransaction() { return false; }
+        boolean isForceTransaction() { return false; }
+        LocalDate getBalanceEndDate() { return null; }
+        Integer getBalanceNumberOfDays() { return null; }
+        BigDecimal getRunningBalance() { return null; }
+        BigDecimal getCumulativeBalance() { return null; }
+        OffsetTime getTransactionTime() { return null; }
+        void setId(Long id) { this.id = id; }
+        void setRefNo(String value) { refNo = value; }
+        String getRefNo() { return refNo; }
+    }
+
+    static class SavingsAccountData extends SavingsAccount {
+        List<SavingsAccountTransactionData> savingsAccountTransactionData;
+        final Set<Long> existingTransactionIds = new HashSet<>(), existingReversedTransactionIds = new HashSet<>();
+        SavingsAccountData(SavingsAccountTransactionData credit) {
+            savingsAccountTransactionData = List.of(credit);
+            setExistingTransactionIds(Set.copyOf(findCurrentTransactionIdsWithPivotDateConfig()));
+            setExistingReversedTransactionIds(Set.copyOf(findCurrentReversedTransactionIdsWithPivotDateConfig()));
+        }
+        @SavingsAccountData.findCurrentTransactionIdsWithPivotDateConfig/0@
+        @SavingsAccountData.findCurrentReversedTransactionIdsWithPivotDateConfig/0@
+        @SavingsAccountData.setExistingTransactionIds/1@
+        @SavingsAccountData.setExistingReversedTransactionIds/1@
+        @SavingsAccountData.setUpdatedTransactions/1@
+        List<SavingsAccountTransactionData> getSavingsAccountTransactionData() { return savingsAccountTransactionData; }
+        Set<Long> getExistingTransactionIds() { return existingTransactionIds; }
+        Set<Long> getExistingReversedTransactionIds() { return existingReversedTransactionIds; }
+        Long getOfficeId() { return 19L; } // The historical entries still belong to office 9.
+        Integer getVersion() { return 1; }
+        Long getGlAccountIdForSavingsControl() { return 2L; }
+        Long getGlAccountIdForInterestOnSavings() { return 3L; }
+        Long getGlAccountIdForOverdraftPorfolio() { return 11L; }
+        Long getGlAccountIdForInterestPayable() { throw new AssertionError(); }
+        SavingsAccountSummaryData getSummary() { return new SavingsAccountSummaryData(); }
+    }
+
+    // The fake store accepts the versioned summary and transaction updates. Their balances are outside the GL delta.
+    static class SavingsAccountSummaryData {
+        BigDecimal getTotalDeposits() { return null; }
+        BigDecimal getTotalWithdrawals() { return null; }
+        BigDecimal getTotalInterestEarned() { return null; }
+        BigDecimal getTotalInterestPosted() { return null; }
+        BigDecimal getTotalWithdrawalFees() { return null; }
+        BigDecimal getTotalFeeCharge() { return null; }
+        BigDecimal getTotalPenaltyCharge() { return null; }
+        BigDecimal getTotalAnnualFees() { return null; }
+        BigDecimal getAccountBalance() { return null; }
+        BigDecimal getTotalOverdraftInterestDerived() { return null; }
+        BigDecimal getTotalWithholdTax() { return null; }
+        LocalDate getLastInterestCalculationDate() { return DATE; }
+        LocalDate getInterestPostedTillDate() { return null; }
+    }
+
+    class LedgerJdbc {
+        final Map<String,SavingsAccountTransactionData> inserted = new HashMap<>();
+
+        List<SavingsAccountTransactionData> retrieveAllTransactionData(List<String> refs) {
+            return refs.stream().map(inserted::get).filter(Objects::nonNull).toList();
+        }
+
+        List<Map<String,Object>> queryForList(String statement, String transactionId) {
+            String sql = statement.strip().replaceAll("\\s+", " ");
+            String where = " FROM acc_gl_journal_entry WHERE transaction_id = ? AND reversed = false AND manual_entry = false";
+            if (!sql.startsWith("SELECT ") || !sql.endsWith(where)) throw new AssertionError(sql);
+            var columns = Set.of(sql.substring(7, sql.length() - where.length()).split(",\\s*"));
+            var originals = new ArrayList<Map<String,Object>>();
+            for (var entry : glJournalEntryRepository.findUnReversedSystemJournalEntriesByTransactionId(transactionId)) {
+                var row = new HashMap<String,Object>();
+                row.put("account_id", (long) entry.getGlAccount().id());
+                row.put("office_id", entry.getOffice().id());
+                row.put("currency_code", entry.getCurrencyCode());
+                row.put("transaction_id", entry.getTransactionId());
+                row.put("savings_transaction_id", entry.getSavingsTransactionId());
+                row.put("type_enum", entry.side().getValue());
+                row.put("amount", entry.getAmount());
+                row.put("entity_type_enum", entry.getEntityType());
+                row.put("entity_id", entry.getEntityId());
+                row.put("ref_num", entry.getReferenceNumber());
+                row.put("description", entry.getDescription());
+                row.put("payment_details_id", entry.getPaymentDetail());
+                row.keySet().retainAll(columns);
+                originals.add(row);
+            }
+            return originals;
+        }
+
+        int[] batchUpdate(String sql, List<Object[]> params) {
+            boolean savingsInsert = sql.startsWith("INSERT INTO m_savings_account_transaction (");
+            if (savingsInsert || sql.startsWith("INSERT INTO acc_gl_journal_entry(")) {
+                // Decode the production INSERT by its own column names, independently of parameter order.
+                var columns = sql.substring(sql.indexOf('(') + 1, sql.indexOf(')')).split(",\\s*");
+                for (var values : params) {
+                    if (values.length != columns.length) throw new AssertionError(sql);
+                    var row = new HashMap<String,Object>();
+                    for (int i = 0; i < columns.length; i++) row.put(columns[i], values[i]);
+                    if (savingsInsert) {
+                        // The batch read service returns only the generated ID and ref_no, even for reversed rows.
+                        var fetched = new SavingsAccountTransactionData((BigDecimal) row.get("amount"));
+                        transactions.saveAndFlush(fetched);
+                        fetched.setRefNo((String) row.get("ref_no"));
+                        inserted.put(fetched.getRefNo(), fetched);
+                        continue;
+                    }
+                    if (Boolean.TRUE.equals(row.get("reversed")) || row.get("reversal_id") != null
+                            || row.get("payment_details_id") != null) throw new AssertionError(row);
+                    glJournalEntryRepository.saveAndFlush(JournalEntry.createNew(
+                            new Office((Long) row.get("office_id")), null, new GLAccount(((Number) row.get("account_id")).intValue()),
+                            (String) row.get("currency_code"), (String) row.get("transaction_id"), (Boolean) row.get("manual_entry"),
+                            (LocalDate) row.get("entry_date"), JournalEntryType.fromInt(((Number) row.get("type_enum")).intValue()),
+                            (BigDecimal) row.get("amount"), (String) row.get("description"),
+                            ((Number) row.get("entity_type_enum")).intValue(), (Long) row.get("entity_id"),
+                            (String) row.get("ref_num"), null, (Long) row.get("savings_transaction_id"),
+                            (Long) row.get("client_transaction_id"), (Long) row.get("share_transaction_id")));
+                }
+            } else if (!sql.startsWith("update m_savings_account set ") && !sql.startsWith("UPDATE m_savings_account_transaction ")) {
+                throw new AssertionError(sql);
+            }
+            int[] updates = new int[params.size()];
+            Arrays.fill(updates, 1);
+            return updates;
+        }
+    }
+
+    void post(SavingsAccountData account) { new ScheduledPoster().batchUpdate(List.of(account)); }
+
+    class ScheduledPoster {
+        final LedgerJdbc jdbcTemplate = new LedgerJdbc();
+        final LedgerJdbc savingsAccountReadPlatformService = jdbcTemplate;
+        final ScheduledPoster platformSecurityContext = this, log = this;
+        ScheduledPoster authenticatedUser() { return this; }
+        Long getId() { return 1L; }
+        void warn(Object... args) { throw new AssertionError(); }
+        void debug(Object... args) {}
+        static final String CREATED_DATE_DB_FIELD = "created_on_utc", CREATED_BY_DB_FIELD = "created_by",
+                LAST_MODIFIED_DATE_DB_FIELD = "last_modified_on_utc", LAST_MODIFIED_BY_DB_FIELD = "last_modified_by";
+        void batchInsertTaxDetails(Object... args) {} // No tax transactions.
+        void addWithholdTaxJournalEntries(Object... args) { throw new AssertionError(); }
+        void addOverdraftInterestJournalEntries(Object... args) { throw new AssertionError(); }
+        void addJournalEntryReversalsForWithholdTax(Object... args) { throw new AssertionError(); }
+
+        @SavingsSchedularInterestPoster.SAVINGS_TRANSACTION_IDENTIFIER@
+        @SavingsSchedularInterestPoster.batchUpdate/1@
+        @SavingsSchedularInterestPoster.batchUpdateJournalEntries/2@
+        @SavingsSchedularInterestPoster.fetchTransactionsFromIds/1@
+        @SavingsSchedularInterestPoster.glAccountId/2@
+        @SavingsSchedularInterestPoster.addJournalEntryPair/9@
+        @SavingsSchedularInterestPoster.journalEntryParams/8@
+        @SavingsSchedularInterestPoster.isNewPosting/1@
+        @SavingsSchedularInterestPoster.isNewlyReversedInterest/2@
+        @SavingsSchedularInterestPoster.addJournalEntryReversalsForInterest/3@
+        @SavingsSchedularInterestPoster.batchQueryForJournalEntries/0@
+        @SavingsSchedularInterestPoster.batchQueryForSavingsSummaryUpdate/0@
+        @SavingsSchedularInterestPoster.batchQueryForTransactionInsertion/0@
+        @SavingsSchedularInterestPoster.batchQueryForTransactionsUpdate/0@
     }
 }
