@@ -1,0 +1,161 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+Undo the FINERACT-2855 fix: use the typed lookup for every overdraft product and post zero amounts for every period, reading the receivable mapping in the service.
+
+diff --git a/fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java b/fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
+index d90eee30df..6733c2325f 100644
+--- a/fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
++++ b/fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
+@@ -975,12 +975,4 @@ public final class SavingsAccountData implements Serializable {
+         return this.isDormancyTrackingActive;
+     }
+ 
+-    /**
+-     * An unmapped GL account is read as 0 by the interest posting row mapper, but may also be left null, so both mean
+-     * the product has no interest receivable mapping.
+-     */
+-    public boolean hasInterestReceivableMapping() {
+-        return this.glAccountIdForInterestReceivable != null && this.glAccountIdForInterestReceivable != 0L;
+-    }
+-
+ }
+diff --git a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
+index 4bbd215a2f..7b409e039f 100644
+--- a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
++++ b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
+@@ -82,44 +82,37 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
+         for (final PostingPeriod interestPostingPeriod : postingPeriods) {
+             final LocalDate interestPostingTransactionDate = interestPostingPeriod.dateOfPostingTransaction();
+             final Money interestEarnedToBePostedForPeriod = interestPostingPeriod.getInterestEarned();
+-            final boolean isOverdraft = interestPostingPeriod.isOverdraftInterest();
++            final Boolean isOverdraft = interestPostingPeriod.isOverdraftInterest();
+ 
+             if (!DateUtils.isAfter(interestPostingTransactionDate, interestPostingUpToDate)) {
+                 interestPostedToDate = interestPostedToDate.plus(interestEarnedToBePostedForPeriod);
+                 SavingsAccountTransactionData postingTransaction = null;
+-                // Products mapped to an interest receivable GL account build two posting periods per interval, one
+-                // for the positive balance days and one for the overdraft days, sharing the posting date (see
+-                // calculateInterestUsing). Only there does the lookup have to tell the two apart. Anywhere else a
+-                // single period is posted per date, so the lookup must match either transaction type: an overdraft
+-                // interest posting searched as a regular interest posting would never be matched and would be
+-                // duplicated on every run, and a posting whose interest later changes sign has to be found so it can
+-                // be reversed and replaced.
+-                final boolean postsTypedPeriods = this.depositAccountType(savingsAccountData) == DepositAccountType.SAVINGS_DEPOSIT
+-                        && savingsAccountData.isAllowOverdraft() && savingsAccountData.hasInterestReceivableMapping();
+-                if (postsTypedPeriods) {
++                if (this.depositAccountType(savingsAccountData) == DepositAccountType.SAVINGS_DEPOSIT
++                        && savingsAccountData.isAllowOverdraft()) {
+                     postingTransaction = findInterestPostingTransactionForInterest(interestPostingTransactionDate, savingsAccountData,
+                             isOverdraft);
+                 } else {
+                     postingTransaction = findInterestPostingTransactionFor(interestPostingTransactionDate, savingsAccountData);
+                 }
+ 
+-                // With two periods sharing one posting date, one of them regularly earns zero. A zero amount is
+-                // posted as a regular interest posting whatever the period type, so the typed lookup of a zero earning
+-                // overdraft period would never match it and would post it again on every run. Products with a single
+-                // period per date keep posting zero amounts as before.
+-                final boolean hasInterestToPost = !postsTypedPeriods || !interestEarnedToBePostedForPeriod.isZero();
+-
+                 if (postingTransaction == null) {
+-                    if (hasInterestToPost) {
+-                        savingsAccountData.updateTransactions(newPostingTransaction(savingsAccountData, interestPostingPeriod,
+-                                interestPostingTransactionDate, interestEarnedToBePostedForPeriod, isOverdraft));
++                    SavingsAccountTransactionData newPostingTransaction;
++                    if (interestEarnedToBePostedForPeriod.isGreaterThanOrEqualTo(Money.zero(savingsAccountData.getCurrency()))) {
++                        newPostingTransaction = SavingsAccountTransactionData.interestPosting(savingsAccountData,
++                                interestPostingTransactionDate, interestEarnedToBePostedForPeriod, interestPostingPeriod.isUserPosting());
++                    } else {
++                        newPostingTransaction = SavingsAccountTransactionData.overdraftInterest(savingsAccountData,
++                                interestPostingTransactionDate, interestEarnedToBePostedForPeriod.negated(),
++                                interestPostingPeriod.isUserPosting(), isOverdraft);
++                    }
+ 
+-                        if (applyWithHoldTax) {
+-                            createWithHoldTransaction(interestEarnedToBePostedForPeriod.getAmount(), interestPostingTransactionDate,
+-                                    savingsAccountData);
+-                        }
+-                        recalucateDailyBalanceDetails = true;
++                    savingsAccountData.updateTransactions(newPostingTransaction);
++
++                    if (applyWithHoldTax) {
++                        createWithHoldTransaction(interestEarnedToBePostedForPeriod.getAmount(), interestPostingTransactionDate,
++                                savingsAccountData);
+                     }
++                    recalucateDailyBalanceDetails = true;
+                 } else {
+                     boolean correctionRequired = false;
+                     if (postingTransaction.isInterestPostingAndNotReversed()) {
+@@ -138,16 +131,22 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
+                             withholdTransaction.reverse();
+                             applyWithHoldTaxForOldTransaction = true;
+                         }
++                        SavingsAccountTransactionData newPostingTransaction;
++                        if (interestEarnedToBePostedForPeriod.isGreaterThanOrEqualTo(Money.zero(savingsAccountData.getCurrency()))) {
++                            newPostingTransaction = SavingsAccountTransactionData.interestPosting(savingsAccountData,
++                                    interestPostingTransactionDate, interestEarnedToBePostedForPeriod,
++                                    interestPostingPeriod.isUserPosting());
++                        } else {
++                            newPostingTransaction = SavingsAccountTransactionData.overdraftInterest(savingsAccountData,
++                                    interestPostingTransactionDate, interestEarnedToBePostedForPeriod.negated(),
++                                    interestPostingPeriod.isUserPosting(), isOverdraft);
++                        }
+ 
+-                        // The period no longer earns anything, so the reversal above is the whole correction.
+-                        if (hasInterestToPost) {
+-                            savingsAccountData.updateTransactions(newPostingTransaction(savingsAccountData, interestPostingPeriod,
+-                                    interestPostingTransactionDate, interestEarnedToBePostedForPeriod, isOverdraft));
++                        savingsAccountData.updateTransactions(newPostingTransaction);
+ 
+-                            if (applyWithHoldTaxForOldTransaction) {
+-                                createWithHoldTransaction(interestEarnedToBePostedForPeriod.getAmount(), interestPostingTransactionDate,
+-                                        savingsAccountData);
+-                            }
++                        if (applyWithHoldTaxForOldTransaction) {
++                            createWithHoldTransaction(interestEarnedToBePostedForPeriod.getAmount(), interestPostingTransactionDate,
++                                    savingsAccountData);
+                         }
+                         recalucateDailyBalanceDetails = true;
+                     }
+@@ -187,17 +186,6 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
+         return savingsAccountData;
+     }
+ 
+-    private SavingsAccountTransactionData newPostingTransaction(final SavingsAccountData savingsAccountData,
+-            final PostingPeriod interestPostingPeriod, final LocalDate interestPostingTransactionDate, final Money interestEarned,
+-            final boolean isOverdraft) {
+-        if (interestEarned.isGreaterThanOrEqualTo(Money.zero(savingsAccountData.getCurrency()))) {
+-            return SavingsAccountTransactionData.interestPosting(savingsAccountData, interestPostingTransactionDate, interestEarned,
+-                    interestPostingPeriod.isUserPosting());
+-        }
+-        return SavingsAccountTransactionData.overdraftInterest(savingsAccountData, interestPostingTransactionDate, interestEarned.negated(),
+-                interestPostingPeriod.isUserPosting(), isOverdraft);
+-    }
+-
+     protected SavingsAccountTransactionData findTransactionFor(final LocalDate postingDate,
+             final List<SavingsAccountTransactionData> transactions) {
+         SavingsAccountTransactionData transaction = null;
+@@ -326,7 +314,7 @@ public class SavingsAccountInterestPostingServiceImpl implements SavingsAccountI
+             if (postedAsOnDates.contains(periodInterval.endDate().plusDays(1))) {
+                 isUserPosting = true;
+             }
+-            if (savingsAccountData.isAllowOverdraft() && savingsAccountData.hasInterestReceivableMapping()) {
++            if (savingsAccountData.isAllowOverdraft() && !MathUtil.isZero(savingsAccountData.getGlAccountIdForInterestReceivable())) {
+ 
+                 List<SavingsAccountTransactionData> overdraftTxs = listForOverdraft(savingsAccountData, periodInterval);
+                 List<SavingsAccountTransactionData> interestPostingTxs = listForInterestPosting(savingsAccountData, periodInterval,

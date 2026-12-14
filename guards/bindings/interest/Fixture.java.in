@@ -205,6 +205,7 @@ class Driver implements Posting {
         final List<SavingsAccountTransactionData> rows = new ArrayList<>();
         SavingsAccountData(String product) {
             this.product = product;
+            glAccountIdForInterestReceivable = splits() ? 7L : 0L;
             rows.add(new SavingsAccountTransactionData(this, MARCH, new Money(100, null), Kind.ACTIVITY, false));
             if (splits())
                 rows.add(new SavingsAccountTransactionData(this, MARCH.plusDays(15), new Money(-50, null), Kind.ACTIVITY, false));
@@ -214,7 +215,10 @@ class Driver implements Posting {
         boolean isAllowOverdraft() { return product.equals("net") || product.equals("split"); }
         boolean splits() { return product.equals("split"); }
         // The job's row mapper reads the GL account with rs.getLong, so a product without the mapping holds 0.
-        Long getGlAccountIdForInterestReceivable() { return splits() ? 7L : 0L; }
+        final Long glAccountIdForInterestReceivable;
+        Long getGlAccountIdForInterestReceivable() { return glAccountIdForInterestReceivable; }
+        // hasInterestReceivableMapping, from SavingsAccountData.
+        /* mapping */
         boolean isWithHoldTax() { return false; }
         DepositAccountType depositAccountType() { return DepositAccountType.SAVINGS_DEPOSIT; }
         MonetaryCurrency getCurrency() { return USD; }

@@ -1,0 +1,11 @@
+# Driver transcript, not Spex output: java -cp . Driver after the binding commands, one input line per call: <event> <negative> <earns> <owes>.
+# sequence:
+#   net true false false
+#   net true false false
+#   net false false false
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":0,"debitDays1to31":1,"other":0,"balance":-5,"amountChanged":false}
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":0,"debitDays1to31":1,"other":0,"balance":-5,"amountChanged":false}
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":1,"debitDays1to31":0,"other":0,"balance":7,"amountChanged":false}
+# sequence:
+#   split false true false
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":1,"debitDays1to31":0,"other":0,"balance":7,"amountChanged":false}

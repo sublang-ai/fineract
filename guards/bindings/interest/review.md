@@ -124,11 +124,12 @@ mapper has no single such call or no single `tr.is_manual` alias. The SQL
 filter, paging, other columns, charges and the persistence of a posting's
 marker by the job's writer are assumed, not checked.
 
-## This revision
+## The receivable mapping
 
-This tree is the parent of the FINERACT-2855 fix. `postInterest` builds each
-posting inline and reads the receivable mapping itself with
-`MathUtil.isZero(getGlAccountIdForInterestReceivable())`. The fixture supplies
-that GL account as the job's row mapper reads it: 0 for a product without the
-mapping, an id for `split`. `hasInterestReceivableMapping`, `postsTypedPeriods`
-and `hasInterestToPost` named above do not exist yet.
+The fixture supplies the GL account as the job's row mapper reads it: 0 for a
+product without the mapping, an id for `split`. The service decides from it
+through `SavingsAccountData.hasInterestReceivableMapping`, copied from the
+source, which joins `files` and `code`. `Build.java` copies that method and
+`newPostingTransaction` where the source has them, so that the tree without
+the FINERACT-2855 fix, which reads the GL account with `MathUtil.isZero`,
+still builds as a kept fault. A null GL account is not exercised.

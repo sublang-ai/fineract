@@ -57,6 +57,15 @@ class Build {
         return out.toString();
     }
 
+    // A method the FINERACT-2855 fix introduces: copied where the source has it, absent on the parent's shape.
+    static String ifPresent(String file, String name) throws Exception {
+        try {
+            return methods(file, name);
+        } catch (IllegalStateException missing) {
+            return "";
+        }
+    }
+
     // The batch job's reader: in the row mapper class, the call of the transaction factory and the initializer of the
     // local variable it passes as the manual marker (the factory parameter with that position).
     static String readerManualFlag(String file, String mapper, String factory, int arity, int position) throws Exception {
@@ -128,13 +137,17 @@ class Build {
 
     public static void main(String[] args) throws Exception {
         String service = methods("fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java",
-            // At this revision postInterest still builds each posting inline; there is no newPostingTransaction.
             "postInterest", "findTransactionFor", "appendPostingPeriodIfAny",
             "calculateInterestUsing", "getManualPostingDates", "findInterestPostingTransactionFor",
             "findInterestPostingTransactionForInterest", "depositAccountType", "isWithHoldTaxApplicableForInterestPosting",
             "withHoldTax", "getStartInterestCalculationDate", "getActivationLocalDate",
             "listForOverdraft", "listForInterestPosting", "isOverdraftAccount", "hasBalanceWithin",
             "retreiveOrderedNonInterestPostingTransactions", "retrieveListOfTransactions");
+        String file = "fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java";
+        service += ifPresent(file, "newPostingTransaction");
+        // The account's own reading of its receivable mapping, which the service calls since the fix.
+        String mapping = ifPresent("fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java",
+            "hasInterestReceivableMapping");
         // At this revision the period helpers are instance methods of SavingsHelper.
         String periods = methods("fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsHelper.java",
             "determineInterestPostingPeriods", "determineInterestPostingPeriodEndDateFrom", "adjustToAnniversaryDay");
@@ -147,6 +160,7 @@ class Build {
         String alias = manualAlias(reader, "SavingAccountMapperForInterestPosting");
         var fixture = Files.readString(Path.of("guards/bindings/interest/Fixture.java.in"));
         Files.writeString(Path.of("Driver.java"), fixture.replace("/* service */", service).replace("/* periods */", periods)
+            .replace("/* mapping */", mapping)
             .replace("/* factory */", factory).replace("/* reader manual */", manual).replace("/* reader alias */", alias));
         int status = ToolProvider.getSystemJavaCompiler().run(null, null, null, "-proc:none", "-classpath", ".", "Driver.java");
         if (status != 0) System.exit(status);

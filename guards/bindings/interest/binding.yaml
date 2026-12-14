@@ -55,11 +55,13 @@ files:
   - guard-tests/spex/ProbeRecords.java
   - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
   - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsHelper.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
   - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountTransactionData.java
   - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountReadPlatformServiceImpl.java
 code:
   - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
   - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsHelper.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
   - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountTransactionData.java
   - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountReadPlatformServiceImpl.java
 commands:
