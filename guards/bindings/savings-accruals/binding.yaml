@@ -1,0 +1,91 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+format: 1
+events:
+  # One savings account of a product with periodic accrual accounting,
+  # activated on day 1 with a zero balance, no interest ever posted, no
+  # charges, tax, holds, overdraft or minimum balance. Days 1, 2 and 3
+  # are three consecutive calendar days in one month. The business date
+  # starts on day 1 and only moves forward, one day at a time, when an
+  # event has nextDay true: the date moves first, then the event runs on
+  # the new date. Calls complete serially. Money is counted in units:
+  # one unit of balance is 500, and one unit of interest is 0.50, which
+  # is what 500 earns in one day at the product's rate.
+  #
+  # Every effect reads the account after the call returns. day1, day2
+  # and day3 are the total amount, in units of interest, of the live
+  # (not reversed) accrual transactions dated on that day. extra counts
+  # the live accrual transactions beyond the first on each of the three
+  # days, plus every live accrual dated on any other day. odd says
+  # whether some live accrual is not a whole number of units.
+  #
+  # The first call of every sequence, and only the first. average
+  # selects a product that calculates interest on the average daily
+  # balance; otherwise on the daily balance.
+  open:
+    params: { average: bool }
+  # A deposit of units, entered on the business date and effective on
+  # day effective, which is never after the business date. restricted
+  # says that the bank's setting to read only recent transactions is on
+  # for this call (backdatedTxnsAllowedTill). At most two deposits and
+  # withdrawals together happen in one sequence.
+  deposit:
+    params: { effective: 1..3, units: 1..2, restricted: bool, nextDay: bool }
+    effect: { day1: 0..20, day2: 0..20, day3: 0..20, extra: 0..6, odd: bool }
+  # A withdrawal of units, as for a deposit. It happens only where the
+  # balance on its effective day and on every later day covers it.
+  withdraw:
+    params: { effective: 1..3, units: 1..2, restricted: bool, nextDay: bool }
+    effect: { day1: 0..20, day2: 0..20, day3: 0..20, extra: 0..6, odd: bool }
+  # The accrual job for this account, run up to the business date
+  # (SavingsAccrualWritePlatformServiceImpl.addAccrualEntries).
+  accrue:
+    params: { nextDay: bool }
+    effect: { day1: 0..20, day2: 0..20, day3: 0..20, extra: 0..6, odd: bool }
+files:
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccrualWritePlatformServiceImpl.java
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountDomainServiceJpa.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountTransaction.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestCalculationServiceImpl.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsInterestCalculationUtil.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/interest/PostingPeriod.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/interest/EndOfDayBalance.java
+  # The module source roots build.mjs compiles the driver's closure from,
+  # and the Lombok configuration they are compiled with.
+  - fineract-core/src/main/java
+  - fineract-savings/src/main/java
+  - fineract-provider/src/main/java
+  - fineract-accounting/src/main/java
+  - fineract-charge/src/main/java
+  - fineract-cob/src/main/java
+  - fineract-tax/src/main/java
+  - lombok.config
+code:
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccrualWritePlatformServiceImpl.java
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountDomainServiceJpa.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountTransaction.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestCalculationServiceImpl.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsInterestCalculationUtil.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/interest/PostingPeriod.java
+  - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/interest/EndOfDayBalance.java
+commands:
+  # Compile the driver and every production file it reaches, unchanged and
+  # with Lombok, from the copy, against the jars of jars.sha256.
+  - [node, guards/bindings/savings-accruals/build.mjs]

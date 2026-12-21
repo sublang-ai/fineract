@@ -36,6 +36,7 @@ meta.md       The spec of specs
 | [savings-journal-routing](packages/savings-journal-routing.md) | GL accounts of savings movements |
 | [daily-close](packages/daily-close.md) | Scheduled working-capital loan close |
 | [loan-dates](packages/loan-dates.md) | Loan repayment dates |
+| [savings-accruals](packages/savings-accruals.md) | Savings interest accruals after late deposits, withdrawals and repeated runs |
 | [savings-replay](packages/savings-replay.md) | Savings replay |
 | [savings-journal](packages/savings-journal.md) | Cash accounting for savings payouts and interest |
 | [interest](packages/interest.md) | Monthly savings interest |

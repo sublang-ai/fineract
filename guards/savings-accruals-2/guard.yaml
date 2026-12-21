@@ -1,0 +1,98 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+format: 1
+binding: savings-accruals
+limits: { seconds: 3600 }
+cases:
+  - case: late deposit
+    steps:
+      - { event: open, params: { average: false } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: false, nextDay: false }, effect: { day1: 0, day2: 0, day3: 0 } }
+      - { event: accrue, params: { nextDay: false }, effect: { day1: 2, day2: 0 } }
+      - { event: accrue, params: { nextDay: true }, effect: { day1: 2, day2: 2 } }
+      - { event: deposit, params: { effective: 1, units: 1, restricted: false, nextDay: false }, effect: { day1: 0, day2: 0, day3: 0, extra: 0 } }
+      - { event: accrue, params: { nextDay: false }, effect: { day1: 3, day2: 3, day3: 0, extra: 0 } }
+  - case: stale accruals
+    steps:
+      - { event: open, params: { average: false } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: false, nextDay: false } }
+      - { event: accrue, params: { nextDay: false } }
+      - { event: accrue, params: { nextDay: true } }
+      - { event: deposit, params: { effective: 1, units: 1, restricted: false, nextDay: false }, effect: { day1: 2, day2: 2 } }
+  - case: restricted backdating
+    steps:
+      - { event: open, params: { average: false } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: true, nextDay: false } }
+      - { event: accrue, params: { nextDay: false } }
+      - { event: accrue, params: { nextDay: true }, effect: { day1: 2, day2: 2 } }
+      - { event: deposit, params: { effective: 1, units: 1, restricted: true, nextDay: false }, effect: { day1: 0, day2: 0, day3: 0, extra: 0 } }
+  - case: stale accruals under restriction
+    steps:
+      - { event: open, params: { average: false } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: true, nextDay: false } }
+      - { event: accrue, params: { nextDay: false } }
+      - { event: accrue, params: { nextDay: true } }
+      - { event: deposit, params: { effective: 1, units: 1, restricted: true, nextDay: false }, effect: { day1: 2, day2: 2 } }
+  - case: earlier days kept
+    steps:
+      - { event: open, params: { average: false } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: false, nextDay: false } }
+      - { event: accrue, params: { nextDay: false } }
+      - { event: accrue, params: { nextDay: true }, effect: { day1: 2, day2: 2 } }
+      - { event: deposit, params: { effective: 2, units: 1, restricted: false, nextDay: false }, effect: { day1: 2, day2: 0, day3: 0, extra: 0 } }
+  - case: one night
+    steps:
+      - { event: open, params: { average: true } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: false, nextDay: false } }
+      - { event: accrue, params: { nextDay: false }, effect: { day1: 2 } }
+      - { event: withdraw, params: { effective: 2, units: 2, restricted: false, nextDay: true }, effect: { day1: 2, day2: 0 } }
+      - { event: accrue, params: { nextDay: false }, effect: { day1: 2, day2: 0, day3: 0, extra: 0 } }
+  - case: counted twice
+    steps:
+      - { event: open, params: { average: true } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: false, nextDay: false } }
+      - { event: accrue, params: { nextDay: false } }
+      - { event: withdraw, params: { effective: 2, units: 2, restricted: false, nextDay: true } }
+      - { event: accrue, params: { nextDay: false }, effect: { day1: 2, day2: 2 } }
+  - case: quiet day
+    steps:
+      - { event: open, params: { average: true } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: false, nextDay: true } }
+      - { event: accrue, params: { nextDay: false }, effect: { day1: 2, day2: 2 } }
+      - { event: deposit, params: { effective: 2, units: 1, restricted: false, nextDay: false }, effect: { day1: 2, day2: 0 } }
+      - { event: accrue, params: { nextDay: true }, effect: { day1: 2, day2: 3, day3: 3, extra: 0 } }
+  - case: lost day
+    steps:
+      - { event: open, params: { average: true } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: false, nextDay: true } }
+      - { event: accrue, params: { nextDay: false } }
+      - { event: deposit, params: { effective: 2, units: 1, restricted: false, nextDay: false } }
+      - { event: accrue, params: { nextDay: true }, effect: { day1: 2, day2: 3, day3: 0 } }
+  - case: lump
+    steps:
+      - { event: open, params: { average: true } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: false, nextDay: true } }
+      - { event: accrue, params: { nextDay: false } }
+      - { event: deposit, params: { effective: 2, units: 1, restricted: false, nextDay: false } }
+      - { event: accrue, params: { nextDay: true }, effect: { day1: 0, day2: 0, day3: 5 } }
+  - case: duplicate
+    steps:
+      - { event: open, params: { average: false } }
+      - { event: deposit, params: { effective: 1, units: 2, restricted: false, nextDay: false } }
+      - { event: accrue, params: { nextDay: false }, effect: { day1: 2, extra: 0 } }
+      - { event: accrue, params: { nextDay: false }, effect: { day1: 4, extra: 1 } }
