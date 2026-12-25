@@ -1,0 +1,153 @@
+diff --git a/fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java b/fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
+index 08db4a27b3..80e0b91cb2 100644
+--- a/fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
++++ b/fineract-core/src/main/java/org/apache/fineract/portfolio/savings/data/SavingsAccountData.java
+@@ -141,7 +141,6 @@ public final class SavingsAccountData implements Serializable {
+     private transient List<SavingsAccountTransactionData> newSavingsAccountTransactionData = new ArrayList<>();
+     private transient GroupGeneralData groupGeneralData;
+     private transient Long officeId;
+-    private transient Integer version;
+     private transient Set<Long> existingTransactionIds = new HashSet<>();
+     private transient Set<Long> existingReversedTransactionIds = new HashSet<>();
+     private transient Long glAccountIdForSavingsControl;
+diff --git a/fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingAccountMapperForInterestPosting.java b/fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingAccountMapperForInterestPosting.java
+index 498946b930..5672fdb262 100644
+--- a/fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingAccountMapperForInterestPosting.java
++++ b/fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingAccountMapperForInterestPosting.java
+@@ -111,7 +111,6 @@ final class SavingAccountMapperForInterestPosting implements ResultSetExtractor<
+         sqlBuilder.append("sa.last_interest_calculation_date as lastInterestCalculationDate, ");
+         sqlBuilder.append("sa.total_savings_amount_on_hold as onHoldAmount, ");
+         sqlBuilder.append("sa.interest_posted_till_date as interestPostedTillDate, ");
+-        sqlBuilder.append("sa.version as version, ");
+         sqlBuilder.append("tg.id as taxGroupId, ");
+         sqlBuilder.append("(select COALESCE(max(sat.transaction_date),sa.activatedon_date) ");
+         sqlBuilder.append("from m_savings_account_transaction as sat ");
+@@ -397,8 +396,6 @@ final class SavingAccountMapperForInterestPosting implements ResultSetExtractor<
+                 savingsAccountData.setGlAccountIdForSavingsControl(glAccountIdForSavingsControl);
+                 savingsAccountData.setGlAccountIdForIncomeFromInterest(glAccountIdForIncomeFromInterest);
+                 savingsAccountData.setGlAccountIdForSavingsReference(glAccountIdForSavingsReference);
+-                final Integer version = JdbcSupport.getInteger(rs, "version");
+-                savingsAccountData.setVersion(version);
+             }
+
+             if (!transMap.containsValue(transactionId)) {
+diff --git a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+index 6527041331..911243658e 100644
+--- a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
++++ b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+@@ -353,9 +353,9 @@ public class SavingsSchedularInterestPoster {
+         Long userId = platformSecurityContext.authenticatedUser().getId();
+
+         List<Object[]> paramsForSavingsSummary = new ArrayList<>();
+-        List<List<String>> perAccountRefNos = new ArrayList<>();
+-        List<List<Object[]>> perAccountInsertionParams = new ArrayList<>();
+-        List<List<Object[]>> perAccountUpdateParams = new ArrayList<>();
++        List<String> transRefNo = new ArrayList<>();
++        List<Object[]> paramsForTransactionInsertion = new ArrayList<>();
++        List<Object[]> paramsForTransactionUpdate = new ArrayList<>();
+
+         for (SavingsAccountData savingsAccountData : savingsAccountDataList) {
+             OffsetDateTime auditTime = DateUtils.getAuditOffsetDateTime();
+@@ -370,11 +370,7 @@ public class SavingsSchedularInterestPoster {
+                     savingsAccountSummaryData.getLastInterestCalculationDate(),
+                     savingsAccountSummaryData.getInterestPostedTillDate() != null ? savingsAccountSummaryData.getInterestPostedTillDate()
+                             : savingsAccountSummaryData.getLastInterestCalculationDate(),
+-                    auditTime, userId, savingsAccountData.getId(), savingsAccountData.getVersion() });
+-
+-            List<String> transRefNo = new ArrayList<>();
+-            List<Object[]> insertionParams = new ArrayList<>();
+-            List<Object[]> updateParams = new ArrayList<>();
++                    auditTime, userId, savingsAccountData.getId() });
+
+             List<SavingsAccountTransactionData> savingsAccountTransactionDataList = savingsAccountData.getSavingsAccountTransactionData();
+             for (SavingsAccountTransactionData savingsAccountTransactionData : savingsAccountTransactionDataList) {
+@@ -383,7 +379,7 @@ public class SavingsSchedularInterestPoster {
+                     savingsAccountTransactionData.setRefNo(uuid.toString());
+                     transRefNo.add(uuid.toString());
+                     final OffsetTime transactionTime = savingsAccountTransactionData.getTransactionTime();
+-                    insertionParams.add(new Object[] { savingsAccountData.getId(), savingsAccountData.getOfficeId(),
++                    paramsForTransactionInsertion.add(new Object[] { savingsAccountData.getId(), savingsAccountData.getOfficeId(),
+                             savingsAccountTransactionData.isReversed(), savingsAccountTransactionData.getTransactionType().getId(),
+                             savingsAccountTransactionData.getTransactionDate(),
+                             transactionTime == null ? null : transactionTime.toLocalTime(),
+@@ -395,7 +391,7 @@ public class SavingsSchedularInterestPoster {
+                             savingsAccountTransactionData.isReversalTransaction(), savingsAccountTransactionData.isForceTransaction(),
+                             savingsAccountTransactionData.getOverdraftAmount(), currentDate });
+                 } else if (savingsAccountTransactionData.getId() != null) {
+-                    updateParams.add(new Object[] { savingsAccountTransactionData.isReversed(), savingsAccountTransactionData.getAmount(),
++                    paramsForTransactionUpdate.add(new Object[] { savingsAccountTransactionData.isReversed(), savingsAccountTransactionData.getAmount(),
+                             savingsAccountTransactionData.getOverdraftAmount(), savingsAccountTransactionData.getBalanceEndDate(),
+                             savingsAccountTransactionData.getBalanceNumberOfDays(), savingsAccountTransactionData.getRunningBalance(),
+                             savingsAccountTransactionData.getCumulativeBalance(), savingsAccountTransactionData.isReversalTransaction(),
+@@ -403,43 +399,18 @@ public class SavingsSchedularInterestPoster {
+                 }
+             }
+             savingsAccountData.setUpdatedTransactions(savingsAccountTransactionDataList);
+-
+-            perAccountRefNos.add(transRefNo);
+-            perAccountInsertionParams.add(insertionParams);
+-            perAccountUpdateParams.add(updateParams);
+         }
+
+-        int[] updateCounts = this.jdbcTemplate.batchUpdate(queryForSavingsUpdate, paramsForSavingsSummary);
+-
+-        List<String> allTransRefNo = new ArrayList<>();
+-        List<Object[]> allInsertionParams = new ArrayList<>();
+-        List<Object[]> allUpdateParams = new ArrayList<>();
+-        List<SavingsAccountData> successfulAccounts = new ArrayList<>();
+-
+-        for (int i = 0; i < updateCounts.length; i++) {
+-            if (updateCounts[i] == 0) {
+-                log.warn("Optimistic lock failure for savings account id={} — concurrent modification detected."
+-                        + " Skipping. Will retry on next run.", savingsAccountDataList.get(i).getId());
+-                continue;
+-            }
+-            allTransRefNo.addAll(perAccountRefNos.get(i));
+-            allInsertionParams.addAll(perAccountInsertionParams.get(i));
+-            allUpdateParams.addAll(perAccountUpdateParams.get(i));
+-            successfulAccounts.add(savingsAccountDataList.get(i));
+-        }
+-
+-        if (successfulAccounts.isEmpty()) {
+-            return;
+-        }
+-        if (!allInsertionParams.isEmpty()) {
+-            this.jdbcTemplate.batchUpdate(queryForTransactionInsertion, allInsertionParams);
++        this.jdbcTemplate.batchUpdate(queryForSavingsUpdate, paramsForSavingsSummary);
++        if (!paramsForTransactionInsertion.isEmpty()) {
++            this.jdbcTemplate.batchUpdate(queryForTransactionInsertion, paramsForTransactionInsertion);
+         }
+-        this.jdbcTemplate.batchUpdate(queryForTransactionUpdate, allUpdateParams);
++        this.jdbcTemplate.batchUpdate(queryForTransactionUpdate, paramsForTransactionUpdate);
+
+         final Map<String, SavingsAccountTransactionData> savingsAccountTransactionMap = new HashMap<>();
+-        if (!allTransRefNo.isEmpty()) {
+-            log.debug("`Total No Of Interest Posting:` {}", allTransRefNo.size());
+-            List<SavingsAccountTransactionData> fetchedTransactions = fetchTransactionsFromIds(allTransRefNo);
++        if (!transRefNo.isEmpty()) {
++            log.debug("`Total No Of Interest Posting:` {}", transRefNo.size());
++            List<SavingsAccountTransactionData> fetchedTransactions = fetchTransactionsFromIds(transRefNo);
+             log.debug("Fetched Transactions from DB: {}", fetchedTransactions.size());
+
+             for (SavingsAccountTransactionData savingsAccountTransactionData : fetchedTransactions) {
+@@ -448,9 +419,9 @@ public class SavingsSchedularInterestPoster {
+             }
+             // tax details go first: batchUpdateJournalEntries assigns the fetched ids to the new
+             // transactions, and the tax details insert below still needs to recognise them as new (id null)
+-            batchInsertTaxDetails(successfulAccounts, savingsAccountTransactionMap);
++            batchInsertTaxDetails(savingsAccountDataList, savingsAccountTransactionMap);
+         }
+-        batchUpdateJournalEntries(successfulAccounts, savingsAccountTransactionMap);
++        batchUpdateJournalEntries(savingsAccountDataList, savingsAccountTransactionMap);
+     }
+
+     private void batchInsertTaxDetails(final List<SavingsAccountData> savingsAccountDataList,
+@@ -497,7 +468,7 @@ public class SavingsSchedularInterestPoster {
+         return "update m_savings_account set total_deposits_derived=?, total_withdrawals_derived=?, total_interest_earned_derived=?, total_interest_posted_derived=?, total_withdrawal_fees_derived=?, "
+                 + "total_fees_charge_derived=?, total_penalty_charge_derived=?, total_annual_fees_derived=?, account_balance_derived=?, total_overdraft_interest_derived=?, total_withhold_tax_derived=?, "
+                 + "last_interest_calculation_date=?, interest_posted_till_date=?, " + LAST_MODIFIED_DATE_DB_FIELD + " = ?, "
+-                + LAST_MODIFIED_BY_DB_FIELD + " = ?, version = version + 1 WHERE id=? AND version=?";
++                + LAST_MODIFIED_BY_DB_FIELD + " = ? WHERE id=? ";
+     }
+
+     private String batchQueryForTransactionsUpdate() {

@@ -1,0 +1,72 @@
+# Fri Dec 25 14:20:14 PST 2026
+# The first set of connection properties is the one the project delivers. The others are not.
+
+## cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048&useServerPrepStmts=true&useLocalSessionState=true&rewriteBatchedStatements=true&cacheResultSetMetadata=true&cacheServerConfiguration=true&elideSetAutoCommits=true&maintainTimeStats=false
+MariaDB 11.4.14-MariaDB-ubu2404, driver MariaDB Connector/J 3.5.2
+one account, refused: [0]
+accounts the job read: [1 at version 1 with 1 rows, 2 at version 1 with 1 rows, 3 at version 1 with 1 rows, 4 at version 1 with 1 rows]
+  stored before: account 1 version 1 status 300
+  stored before: account 2 version 1 status 300
+  stored before: account 3 version 1 status 300
+  stored before: account 4 version 1 status 300
+account 1 changed after the read: version 2, postings stored by the job 0
+account 2 unchanged: version 2, postings stored by the job 1
+account 3 changed after the read: version 2, postings stored by the job 0
+account 4 unchanged: version 2, postings stored by the job 1
+four accounts, first and third refused: [0, 1, 0, 1]
+
+## useServerPrepStmts=false&rewriteBatchedStatements=true
+MariaDB 11.4.14-MariaDB-ubu2404, driver MariaDB Connector/J 3.5.2
+one account, refused: [0]
+accounts the job read: [1 at version 1 with 1 rows, 2 at version 1 with 1 rows, 3 at version 1 with 1 rows, 4 at version 1 with 1 rows]
+  stored before: account 1 version 1 status 300
+  stored before: account 2 version 1 status 300
+  stored before: account 3 version 1 status 300
+  stored before: account 4 version 1 status 300
+account 1 changed after the read: version 2, postings stored by the job 0
+account 2 unchanged: version 2, postings stored by the job 1
+account 3 changed after the read: version 2, postings stored by the job 0
+account 4 unchanged: version 2, postings stored by the job 1
+four accounts, first and third refused: [0, 1, 0, 1]
+
+## useServerPrepStmts=true&rewriteBatchedStatements=true&useBulkStmts=true
+MariaDB 11.4.14-MariaDB-ubu2404, driver MariaDB Connector/J 3.5.2
+one account, refused: [0]
+accounts the job read: [1 at version 1 with 1 rows, 2 at version 1 with 1 rows, 3 at version 1 with 1 rows, 4 at version 1 with 1 rows]
+  stored before: account 1 version 1 status 300
+  stored before: account 2 version 1 status 300
+  stored before: account 3 version 1 status 300
+  stored before: account 4 version 1 status 300
+account 1 changed after the read: version 2, postings stored by the job 1
+account 2 unchanged: version 2, postings stored by the job 1
+account 3 changed after the read: version 2, postings stored by the job 1
+account 4 unchanged: version 2, postings stored by the job 1
+four accounts, first and third refused: [-2, -2, -2, -2]
+
+## jobRead postByHand jobStore
+{}
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":1,"debitDays1to31":0,"other":0,"balance":31,"amountChanged":false}
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":1,"debitDays1to31":0,"other":0,"balance":31,"amountChanged":false}
+
+## jobRead jobStore jobRead postByHand jobStore
+{}
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":1,"debitDays1to31":0,"other":0,"balance":31,"amountChanged":false}
+{}
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":1,"debitDays1to31":0,"other":0,"balance":31,"amountChanged":false}
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":1,"debitDays1to31":0,"other":0,"balance":31,"amountChanged":false}
+
+## manual jobRead postByHand jobStore
+{"creditDays1to24":1,"creditDays25to31":0,"creditDays1to31":0,"debitDays1to31":0,"other":0,"balance":24,"amountChanged":false}
+{}
+{"creditDays1to24":1,"creditDays25to31":1,"creditDays1to31":0,"debitDays1to31":0,"other":0,"balance":31,"amountChanged":false}
+{"creditDays1to24":1,"creditDays25to31":1,"creditDays1to31":0,"debitDays1to31":0,"other":0,"balance":31,"amountChanged":false}
+
+## manual jobRead jobStore
+{"creditDays1to24":1,"creditDays25to31":0,"creditDays1to31":0,"debitDays1to31":0,"other":0,"balance":24,"amountChanged":false}
+{}
+{"creditDays1to24":1,"creditDays25to31":1,"creditDays1to31":0,"debitDays1to31":0,"other":0,"balance":31,"amountChanged":false}
+
+## postByHand jobRead jobStore
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":1,"debitDays1to31":0,"other":0,"balance":31,"amountChanged":false}
+{}
+{"creditDays1to24":0,"creditDays25to31":0,"creditDays1to31":1,"debitDays1to31":0,"other":0,"balance":31,"amountChanged":false}

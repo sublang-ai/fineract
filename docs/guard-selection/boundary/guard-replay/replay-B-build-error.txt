@@ -1,0 +1,9 @@
+pwd: <scratch>/build-B (scratch copy of the replay tree in state B, guard files unmodified)
+$ java -cp . guards/bindings/interest/Build.java
+Overlap.java:732: error: cannot find symbol
+                    if (isInterestAlreadyPostedForPeriod(savingsAccountData, yesterday)) {
+                        ^
+  symbol:   method isInterestAlreadyPostedForPeriod(SavingsAccountData,LocalDate)
+  location: class Overlap.JobStore
+1 error
+exit code: 1

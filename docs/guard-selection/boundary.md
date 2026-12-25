@@ -23,7 +23,10 @@ It then measures that change as it was written into today's `guard` skill, and t
 - **A note that carries the lesson reaches FINERACT-3196.**
   Handed a short note in product terms, of the kind a spec package could carry, 3 of 3 drafts model the history and 2 of 3 would probably run into the defect.
 
-Every "would run into the defect" below is a blind judge's reading of a draft and its driver plan. Only FINERACT-2212 was run.
+- **One guard was finished with the changed skill and replayed.**
+  A reader and a lead, told of no defect, revisited the fork's interest guard. The lead proposed, among 21 cases, the history of FINERACT-1659. Finished with that one difference added, the guard reports `Rule proved, code validated` on today's code and `Violated on the code` once the fix is taken out: two credits of 31 where the rule allows one. Its two new cases are not yet approved.
+
+Every "would run into the defect" below is a blind judge's reading of a draft and its driver plan. FINERACT-2212 was run on a server, and FINERACT-1659 through one finished guard.
 
 ## The earlier case study
 
@@ -285,6 +288,65 @@ This is the only setting in either round that brings the history into the model.
 - **Cost is one more agent's work per subject**, not a larger model.
 - **What an agent could not derive here, a note carried.** That is evidence for passing such experience on, on the code it came from. Whether it helps on another implementation is not tested.
 
+## One guard finished and replayed
+
+The measurements above stop at a draft and a plan. This one carries a guard to the end, on the fork's existing guard `interest-4` for the rule `interest-3`: after a manual credit or a month-end run, exactly one live posting for each component of each period due.
+FINERACT-1659 is one of the defects that guard missed.
+
+**How it was run.**
+A reader wrote the account from today's code, and a lead revised the guard against it with `guard` 6.1.0.
+Neither was told of any defect. This study's folder was kept out of their working copy, and their transcripts show no read of the repository's history.
+A second lead, with fresh drafters and provers, finished the guard. A third agent, which knew the defect, put it back and ran the guard.
+
+**What the account brought up.**
+The account has about 150 entries. Placing them, the lead found ten things the guard had left out that, as read from the code, can break the rule, and proposed 21 cases for them with 11 questions for the person ([first report](boundary/guard-replay/first-report.md)).
+One of them is the history of FINERACT-1659, in its own words: the job has read the account, a person then has the month posted by hand, and the job stores its results.
+The others are in [`interest-findings.md`](interest-findings.md). None of them has been run.
+
+**What it would have cost whole.**
+With every proposal in one model the lead counted, on a sketch and not a translation, about 19,000 states and 66,000 steps, and hours of server runs. The finished guard has 18 states.
+The skill leaves that choice to the person. No person was present, so the coordinating agent chose: the guard keeps its ten approved cases and takes the job's read and its store as separate steps with a posting by hand between them, and nothing else ([its decisions](boundary/guard-replay/scope-decisions.md)).
+The review note records the other 19 differences as open by that decision and not confirmed by the owner.
+
+**The finished guard on today's code** ([report](boundary/guard-replay/verify-full.txt)):
+
+| Part | Result |
+| --- | --- |
+| Translations | two, by drafters who did not see each other's work, in agreement at once |
+| Model | 18 states, 55 steps, every one checked by TLC |
+| Proofs | accepted for both translations, 229 and 769 obligations |
+| Code | each of the 55 steps gave the model's effect; 152 of 152 records matched |
+| Kept faults | 12 of 12 caught; each of the 7 forbidden cases reproduced by one |
+| Result | `Rule proved, code validated`; not approved, so the guard does not pass yet |
+
+**The replay.**
+The two commits that repaired FINERACT-1659 no longer reverse cleanly, so their change was undone by hand in a separate copy of today's code ([the change](boundary/guard-replay/defect-A.diff)): the job again stores without asking whether the account changed since it was read.
+
+| Code | Result of `spex verify interest-4` |
+| --- | --- |
+| Today's | `Rule proved, code validated` ([run](boundary/guard-replay/control.txt)) |
+| Both fixes undone | `Violated on the code`, at step 3 of the permitted case "posted during the job": the model gives one credit and a balance of 31, the code two credits and 62 ([run](boundary/guard-replay/replay-A.txt)) |
+| Only the second fix undone | `Inconclusive`: the guard's build did not compile ([run](boundary/guard-replay/replay-B.txt)) |
+
+The third row is a limit of this guard's driver. It copies named methods of the job out of the project, and the code between the two fixes calls a helper that is not on its list. A guard that cannot build does not pass, so the change would not go by unnoticed, but it gets no verdict.
+
+**What the evidence stands on.**
+On every check the job's own read, its store and their SQL run over an in-memory H2 database. The save of the posting by hand is the driver's own, where the product uses JPA.
+Once, by hand, the same driver ran on MariaDB 11.4.14 ([run](boundary/guard-replay/mariadb/run.txt)): a refused change reports no row, and the job stores nothing for that account.
+With the connection option `useBulkStmts=true`, which the project does not deliver, the database driver reports another number, and the job stored a posting for an account it had been refused. That is a new observation from this run. It is recorded for the owner and not followed up here.
+
+**Cost.**
+Finishing took 75 minutes of the lead's time, with about 660,000 tokens for the two drafters and 460,000 for the two provers beside its own 325,000.
+The lead had about 200 KB of skill text to read before its first edit, and a review note that places 150 entries for one added step.
+Its notes on passages of the skill that were unclear are in [the log](boundary/guard-replay/log.md).
+
+**What this does and does not show.**
+- It shows one case of the whole path: account, placement, model, proofs, driver, and a failure on the defective code that the earlier guard did not give.
+- It is one guard and one defect, the defect on which the drafts had already done best.
+- The scope was chosen by an agent, and the two new cases wait for approval.
+- The defect was put back into today's code. The guard was not run on the historical commit.
+- The step that made the difference was found by reading. What the guard then validates is the job's code over H2, with the product's storing of a manual posting replaced by the driver's.
+
 ## What this says about the three loss points
 
 | Loss point in the earlier study | What the experiment shows |
@@ -298,7 +360,7 @@ The spec lists every operation on what the rule speaks of, jobs included, so a s
 
 ## Limits
 
-- **Judged, not run.** Except for FINERACT-2212, "would run into the defect" is a judge's reading of a plan. The drafts stop at the declaration and the driver plan, before translations, driver, proofs and a run of `spex verify`, and the real run of FINERACT-2212 was a separate reproduction, not a finished guard.
+- **Judged, not run.** Except for FINERACT-2212 and the one finished guard, "would run into the defect" is a judge's reading of a plan. The drafts stop at the declaration and the driver plan, before translations, driver, proofs and a run of `spex verify`. The real run of FINERACT-2212 was a separate reproduction, not a finished guard, and one guard was finished, for FINERACT-1659.
 - **Several changes at once.** The arms with the description differ from the baseline by a separate reader, more effort, a structured description, explicit instructions to keep overlapping steps apart and to supply a second matching record, and the duty to place every entry. The experiment cannot say which of these was needed.
 - **The description was a full spec package.** It carried Verification items, and both descriptions for FINERACT-1659 tell a test to hold one operation between its reading and its storing. A description without such test items is what the later section measures.
 - **Tested on the reduced skill, then on today's.** The four arms added the description to the skill without its later advice. The later section measures the change in today's skill, with fewer drafts: two or three per cell, one for each control, and three for each follow-up.
@@ -331,6 +393,7 @@ Where that makes a model too large to run on every change, the drafter shows the
 Spex itself checks none of this; `spex verify` judges the guard as before.
 
 The principles stand apart from the measurement. The reader and the kept account are the way the skill applies them today, and existing guards are revised under it only after one guard has been finished and run with it on defective and repaired code.
+The interest guard above is that guard, once its two new cases are approved.
 
 **Guard notes travel as a skill of the package.**
 The rule, the guard item and the cases already travel with a spec package.
@@ -355,3 +418,5 @@ Everything is kept: the instruction files with their hashes, the brief, the rubr
 | [`boundary/accounts/`](boundary/accounts/) | the eleven accounts, named by defect and reader |
 | [`boundary/results-skill.json`](boundary/results-skill.json) | every verdict of the four runs on today's skill, with the judge's reasons |
 | [`boundary/drafts-skill.tar.gz`](boundary/drafts-skill.tar.gz) | every draft of those runs |
+| [`boundary/guard-replay/`](boundary/guard-replay/) | the finished interest guard: the lead's first report, the scope decisions, the finishing log, the full report on today's code, the three replay runs with the changes that put the defect back, and the run on MariaDB |
+| [`interest-findings.md`](interest-findings.md) | what the account brought up about the interest rule and was left out of the guard, with the questions for the owner |

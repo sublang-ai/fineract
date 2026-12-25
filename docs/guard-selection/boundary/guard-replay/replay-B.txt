@@ -1,0 +1,74 @@
+pwd: <worktrees>/fineract-replay
+HEAD: bced63bb6f5c12188b02d980bfe88ea5c4acba75
+main sources changed:
+ .../portfolio/savings/data/SavingsAccountData.java |  1 -
+ .../SavingAccountMapperForInterestPosting.java     |  3 -
+ .../service/SavingsSchedularInterestPoster.java    | 75 +++++++++-------------
+ 3 files changed, 30 insertions(+), 49 deletions(-)
+started: Fri Dec 25 15:18:01 PST 2026
+$ spex verify interest-4
+Protect critical behavior on every change
+interest-4 (1 of 1): reading the guard
+interest-4 (1 of 1): finding Java, TLC and the proof system
+interest-4 (1 of 1): testing the code
+interest-4 (1 of 1): trying kept fault 1 of 12
+interest-4 (1 of 1): trying kept fault 2 of 12
+interest-4 (1 of 1): trying kept fault 3 of 12
+interest-4 (1 of 1): trying kept fault 4 of 12
+interest-4 (1 of 1): trying kept fault 5 of 12
+interest-4 (1 of 1): trying kept fault 6 of 12
+interest-4 (1 of 1): trying kept fault 7 of 12
+interest-4 (1 of 1): trying kept fault 8 of 12
+interest-4 (1 of 1): trying kept fault 9 of 12
+interest-4 (1 of 1): trying kept fault 10 of 12
+interest-4 (1 of 1): trying kept fault 11 of 12
+interest-4 (1 of 1): trying kept fault 12 of 12
+
+interest-4 — checks the rule interest-3:
+  When a manual credit or month-end savings interest run completes successfully, the system shall
+  leave exactly one live posting for each applicable component [interest-2] of each period due
+  through that cutoff [interest-1] and no others, each dated at period end for the current signed
+  amount, so that a rerun preserves the balance contribution and a correction replaces any obsolete
+  posting.
+  Approval: not approved — changed: item interest-4
+    The person reviewing the rule and cases can run spex approve interest-4 if they agree.
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: not validated
+  Result: Inconclusive
+    a failing binding: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 342a744 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
+    Spex 5.0.0, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 342a744 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision bced63bb6f with changes, copied files sha256 7963afd96eac
+    limits: 300 seconds for each run of a tool and each command
+  Kept fault blind-by-hand: not caught — the binding failed: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+  Kept fault forget-cutoff: not caught — the binding failed: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+  Kept fault inflate-components: not caught — the binding failed: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+  Kept fault mark-not-read: not caught — the binding failed: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+  Kept fault merge-components: not caught — the binding failed: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+  Kept fault no-reversal: not caught — the binding failed: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+  Kept fault post-zero: not caught — the binding failed: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+  Kept fault stale-net: not caught — the binding failed: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+  Kept fault stale-split: not caught — the binding failed: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+  Kept fault typed-net: not caught — the binding failed: command 1 (java -cp . guards/bindings/interest/Build.java) ended with status 1: 1 error
+  Kept fault unnoticed-conflict: not caught — the patch does not apply: the change at line 420 of fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java matches nowhere in the file
+  Kept fault unversioned-store: not caught — the patch does not apply: the change at line 370 of fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java matches nowhere in the file
+  Forbidden case "overlap": reproduced by no kept fault
+  Forbidden case "repeated debit": reproduced by no kept fault
+  Forbidden case "obsolete debit": reproduced by no kept fault
+  Forbidden case "lost credit": reproduced by no kept fault
+  Forbidden case "phantom component": reproduced by no kept fault
+  Forbidden case "offsetting errors": reproduced by no kept fault
+  Forbidden case "posted twice during the job": reproduced by no kept fault
+  Does not pass — not approved; the result is Inconclusive; kept fault blind-by-hand not caught; kept fault forget-cutoff not caught; kept fault inflate-components not caught; kept fault mark-not-read not caught; kept fault merge-components not caught; kept fault no-reversal not caught; kept fault post-zero not caught; kept fault stale-net not caught; kept fault stale-split not caught; kept fault typed-net not caught; kept fault unnoticed-conflict not caught; kept fault unversioned-store not caught; forbidden case "overlap" reproduced by no kept fault; forbidden case "repeated debit" reproduced by no kept fault; forbidden case "obsolete debit" reproduced by no kept fault; forbidden case "lost credit" reproduced by no kept fault; forbidden case "phantom component" reproduced by no kept fault; forbidden case "offsetting errors" reproduced by no kept fault; forbidden case "posted twice during the job" reproduced by no kept fault
+
+0 of 1 guards pass.
+exit code: 1
+ended: Fri Dec 25 15:18:11 PST 2026
