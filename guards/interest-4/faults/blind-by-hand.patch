@@ -1,0 +1,14 @@
+A posting by hand does not find a credit that is already there and adds it again.
+
+diff --git a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+--- a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
++++ b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+@@ -526,7 +526,7 @@
+         SavingsAccountTransaction postingTransation = null;
+         List<SavingsAccountTransaction> trans = getTransactions();
+         for (final SavingsAccountTransaction transaction : trans) {
+-            if ((transaction.isInterestPostingAndNotReversed() || transaction.isOverdraftInterestAndNotReversed())
++            if ((transaction.isOverdraftInterestAndNotReversed())
+                     && transaction.occursOn(postingDate) && !transaction.isReversalTransaction()) {
+                 postingTransation = transaction;
+                 break;

@@ -1,0 +1,412 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+import java.lang.annotation.*;
+import java.math.*;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.*;
+import org.springframework.jdbc.datasource.*;
+import org.springframework.transaction.annotation.*;
+import org.springframework.transaction.support.TransactionTemplate;
+
+// April 1: the scheduled job's read and store apart, over a database, and a
+// posting by hand that can come between them. The marked places hold the
+// project's own methods. The rest is what they call, and the storing of the
+// posting by hand, which the project leaves to JPA.
+class Overlap extends Driver {
+    static final Set<String> EVENTS = Set.of("jobRead", "postByHand", "jobStore");
+    static final int ACTIVE = 300;
+
+    final DriverManagerDataSource source = new DriverManagerDataSource(
+        System.getProperty("interest.jdbc", "jdbc:h2:mem:interest;MODE=MariaDB;DATABASE_TO_LOWER=TRUE;NON_KEYWORDS=VALUE;DB_CLOSE_DELAY=-1"),
+        System.getProperty("interest.user", "sa"), System.getProperty("interest.password", ""));
+    final JdbcTemplate jdbcTemplate = new JdbcTemplate(source);
+    final DataSourceTransactionManager transactions = new DataSourceTransactionManager(source);
+    // The interval and earnings each stored posting came from, by its ref_no.
+    final Map<String, Money> origins = new HashMap<>();
+    List<SavingsAccountData> page;
+
+    // The ledger the March events left is what the database holds at first.
+    Overlap(SavingsAccountData march) {
+        createTables();
+        march.getSummary().updateSummary(USD, null, march.rows);
+        jdbcTemplate.update("INSERT INTO m_savings_account (id, status_enum, product_id, currency_code, currency_digits, activatedon_date, "
+            + "deposit_type_enum, sub_status_enum, interest_posted_till_date, version) VALUES (1, ?, 1, 'USD', 0, ?, 100, 0, ?, 1)",
+            ACTIVE, MARCH, march.getSummary().getInterestPostedTillDate());
+        for (var row : march.rows) insert(row);
+    }
+
+    String cause(String event) throws Exception {
+        switch (event) {
+            case "jobRead" -> page = new JobRead().retrieveAllSavingsDataForInterestPosting(false, 100, ACTIVE, 0L);
+            case "postByHand" -> new TransactionTemplate(transactions).executeWithoutResult(status -> postByHand());
+            case "jobStore" -> {
+                var job = new JobStore();
+                job.savingAccounts = page;
+                var declared = JobStore.class.getMethod("postInterest").getAnnotation(Transactional.class);
+                var transaction = new TransactionTemplate(transactions);
+                transaction.setIsolationLevel(declared.isolation().value());
+                transaction.setPropagationBehavior(declared.propagation().value());
+                var failure = new Exception[1];
+                transaction.executeWithoutResult(status -> {
+                    try {
+                        job.postInterest();
+                    } catch (Exception e) {
+                        failure[0] = e;
+                        status.setRollbackOnly();
+                    }
+                });
+                if (failure[0] != null) throw failure[0];
+                for (var account : page)
+                    for (var row : account.rows) if (row.refNo != null) origins.put(row.refNo, row.amount);
+                page = null;
+            }
+            default -> throw new AssertionError(event);
+        }
+        return event.equals("jobRead") ? "{}" : observe(stored());
+    }
+
+    // Read back over a connection of its own, after the transaction has ended.
+    SavingsAccountData stored() {
+        var ledger = new SavingsAccountData("ordinary", 1L);
+        jdbcTemplate.query("SELECT transaction_type_enum, transaction_date, amount, is_manual, ref_no FROM m_savings_account_transaction "
+            + "WHERE savings_account_id = 1 AND is_reversed = false AND is_reversal = false ORDER BY id", (RowCallbackHandler) rs -> {
+                Money origin = origins.get(rs.getString("ref_no"));
+                int units = rs.getBigDecimal("amount").intValueExact();
+                ledger.rows.add(new SavingsAccountTransactionData(ledger, rs.getDate("transaction_date").toLocalDate(),
+                    origin == null ? new Money(units, null) : new Money(units, origin.origin(), origin.supplied()),
+                    Kind.of(rs.getInt("transaction_type_enum")), rs.getBoolean("is_manual")));
+            });
+        return ledger;
+    }
+
+    void insert(SavingsAccountTransactionData row) {
+        row.refNo = UUID.randomUUID().toString();
+        origins.put(row.refNo, row.amount);
+        jdbcTemplate.update("INSERT INTO m_savings_account_transaction (savings_account_id, office_id, is_reversed, transaction_type_enum, "
+            + "transaction_date, amount, is_manual, ref_no, is_reversal, is_force_transaction, created_on_utc) "
+            + "VALUES (1, 1, ?, ?, ?, ?, ?, ?, false, false, ?)",
+            row.reversed, row.kind.getId(), row.date, row.getAmount(), row.manual, row.refNo, DateUtils.getAuditOffsetDateTime());
+    }
+
+    // The request of a person: read, work out, add, save. JPA writes a changed
+    // account only at the version it read and raises that version by one.
+    void postByHand() {
+        var account = new SavingsAccount();
+        int version = jdbcTemplate.queryForObject("SELECT version FROM m_savings_account WHERE id = 1", Integer.class);
+        jdbcTemplate.query("SELECT * FROM m_savings_account_transaction WHERE savings_account_id = 1 ORDER BY id", (RowCallbackHandler) rs -> {
+            var row = new SavingsAccountTransaction(rs.getDate("transaction_date").toLocalDate(),
+                Money.of(USD, rs.getBigDecimal("amount")), Kind.of(rs.getInt("transaction_type_enum")), rs.getBoolean("is_manual"));
+            row.id = rs.getLong("id");
+            row.reversed = rs.getBoolean("is_reversed");
+            row.wasReversed = row.reversed;
+            account.transactions.add(row);
+        });
+        LocalDate today = DateUtils.getBusinessLocalDate();
+        new ByHand().postInterest(account, MathContext.DECIMAL64, today, false, true, 1, today, false, false);
+        boolean changed = false;
+        for (var row : account.transactions) {
+            if (row.id == null) insert(row);
+            else if (row.reversed != row.wasReversed)
+                jdbcTemplate.update("UPDATE m_savings_account_transaction SET is_reversed = ? WHERE id = ?", row.reversed, row.id);
+            else continue;
+            changed = true;
+        }
+        if (changed && jdbcTemplate.update("UPDATE m_savings_account SET interest_posted_till_date = ?, version = version + 1 "
+                + "WHERE id = 1 AND version = ?", account.getSummary().getInterestPostedTillDate(), version) != 1)
+            throw new IllegalStateException("The account changed during the posting by hand");
+    }
+
+    // ---- The job's read
+
+    static final String CREATED_DATE_DB_FIELD = "created_on_utc";
+    static final String CREATED_BY_DB_FIELD = "created_by";
+    static final String LAST_MODIFIED_DATE_DB_FIELD = "last_modified_on_utc";
+    static final String LAST_MODIFIED_BY_DB_FIELD = "last_modified_by";
+
+    interface Read {
+        List<SavingsAccountData> retrieveAllSavingsDataForInterestPosting(boolean pivot, int pageSize, Integer status, Long after);
+    }
+    class JobRead implements Read {
+        final JdbcTemplate jdbcTemplate = Overlap.this.jdbcTemplate;
+        final SavingAccountMapperForInterestPosting savingAccountMapperForInterestPosting = new SavingAccountMapperForInterestPosting();
+        final Assembler savingAccountAssembler = new Assembler();
+        // No tax group.
+        void loadTaxGroupsForInterestPosting(List<SavingsAccountData> accounts) {}
+
+        /* read */
+    }
+    static class Assembler { void assembleSavings(SavingsAccountData a) {} }
+
+    static class SavingAccountMapperForInterestPosting implements ResultSetExtractor<List<SavingsAccountData>> {
+        final String schemaSql;
+
+        /* mapper */
+    }
+
+    // Only what the mapper hands on that the ordinary account does not use.
+    static class JdbcSupport {
+        static Long getLong(ResultSet rs, String c) throws SQLException { long v = rs.getLong(c); return rs.wasNull() ? null : v; }
+        static Integer getInteger(ResultSet rs, String c) throws SQLException { int v = rs.getInt(c); return rs.wasNull() ? null : v; }
+        static Long getLongDefaultToNullIfZero(ResultSet rs, String c) throws SQLException { long v = rs.getLong(c); return v == 0 ? null : v; }
+        static LocalDate getLocalDate(ResultSet rs, String c) throws SQLException { var v = rs.getDate(c); return v == null ? null : v.toLocalDate(); }
+        static BigDecimal getBigDecimalDefaultToZeroIfNull(ResultSet rs, String c) throws SQLException { var v = rs.getBigDecimal(c); return v == null ? BigDecimal.ZERO : v; }
+        static BigDecimal getBigDecimalDefaultToNullIfZero(ResultSet rs, String c) throws SQLException { var v = rs.getBigDecimal(c); return v == null || v.signum() == 0 ? null : v; }
+    }
+    static class EnumOptionData { EnumOptionData(Object... o) {} }
+    static class GroupGeneralData { GroupGeneralData(Object... o) {} }
+    static class ClientData { static ClientData createClientForInterestPosting(Object... o) { return null; } }
+    enum AccountingRuleType {
+        NONE;
+        static AccountingRuleType fromInt(int n) { return NONE; }
+        String getCode() { return ""; }
+        Integer getValue() { return 1; }
+    }
+    static class SavingsProductData { static SavingsProductData createForInterestPosting(Object... o) { return null; } }
+    static class SavingsAccountStatusEnumData {}
+    static class SavingsAccountSubStatusEnumData {}
+    enum SavingsAccountStatusType { ACTIVE; Integer getValue() { return Overlap.ACTIVE; } }
+    enum SavingsAccountSubStatusEnum { ESCHEAT, DORMANT, INACTIVE; Integer getValue() { return 0; } }
+    static class SavingsAccountApplicationTimelineData { SavingsAccountApplicationTimelineData(Object... o) {} }
+    static class CurrencyData { CurrencyData(Object... o) {} }
+    static class TaxGroupData { static TaxGroupData lookup(Object... o) { return null; } }
+    static class SavingsPeriodFrequencyType { static SavingsPeriodFrequencyType fromInt(int n) { return null; } }
+    static class SavingsEnumerations {
+        static EnumOptionData depositType(Integer n) { return null; }
+        static SavingsAccountStatusEnumData status(Integer n) { return null; }
+        static SavingsAccountSubStatusEnumData subStatus(Integer n) { return null; }
+        static EnumOptionData compoundingInterestPeriodType(Object o) { return null; }
+        static EnumOptionData interestPostingPeriodType(Object o) { return null; }
+        static EnumOptionData interestCalculationType(Object o) { return null; }
+        static EnumOptionData interestCalculationDaysInYearType(Object o) { return null; }
+        static EnumOptionData lockinPeriodFrequencyType(Object o) { return null; }
+        static SavingsAccountTransactionEnumData transactionType(int n) { return new SavingsAccountTransactionEnumData(Kind.of(n)); }
+    }
+    record SavingsAccountTransactionEnumData(Kind kind) { boolean isDepositOrWithdrawal() { return kind.isDepositOrWithdrawal(); } }
+    static class PaymentDetailData { PaymentDetailData(Object... o) {} }
+    static class PaymentTypeData { PaymentTypeData(Object... o) {} }
+    static class SavingsAccountChargeData { SavingsAccountChargeData(Object... o) {} }
+    static class SavingsAccountChargesPaidByData {
+        SavingsAccountChargesPaidByData(Object... o) {}
+        void setSavingsAccountChargeData(Object o) {}
+    }
+    static class GLAccountData { static GLAccountData createFrom(Long id) { return null; } }
+    static class TaxComponentData { static TaxComponentData createTaxComponent(Object... o) { return null; } }
+    static class TaxDetailsData { TaxDetailsData(Object... o) {} }
+
+    // ---- The job's store. Its journal entries are other guards' subject.
+
+    static class JobExecutionException extends Exception {
+        JobExecutionException(List<Throwable> errors) { super(errors.getFirst()); }
+    }
+    @Retention(RetentionPolicy.RUNTIME) @interface Retry { String name(); String fallbackMethod(); }
+    static class Log {
+        void warn(String s, Object... o) {}
+        void debug(String s, Object... o) {}
+        void error(String s, Object... o) {}
+    }
+    static class User { Long getId() { return 1L; } }
+    static class Security { User authenticatedUser() { return new User(); } }
+    // SavingsAccountWritePlatformServiceJpaRepositoryImpl.postInterest for the
+    // job: up to today, no day chosen, and what was stored before the run.
+    class Working {
+        SavingsAccountData postInterest(SavingsAccountData account, boolean asOn, LocalDate on, boolean pivot) {
+            var existing = new HashSet<Long>();
+            var reversed = new HashSet<Long>();
+            for (var row : account.rows) {
+                existing.add(row.id);
+                if (row.reversed) reversed.add(row.id);
+            }
+            account = Overlap.this.postInterest(MathContext.DECIMAL64, DateUtils.getBusinessLocalDate(), false, true, 1,
+                asOn ? on : null, pivot, account);
+            account.existing = existing;
+            account.existingReversed = reversed;
+            return account;
+        }
+    }
+    class Stored {
+        List<SavingsAccountTransactionData> retrieveAllTransactionData(List<String> refNos) {
+            var found = new ArrayList<SavingsAccountTransactionData>();
+            for (var refNo : refNos) {
+                var row = new SavingsAccountTransactionData(null, null, null, null, false);
+                row.id = jdbcTemplate.queryForObject("SELECT id FROM m_savings_account_transaction WHERE ref_no = ?", Long.class, refNo);
+                row.refNo = refNo;
+                found.add(row);
+            }
+            return found;
+        }
+    }
+    class JobStore {
+        static final Log log = new Log();
+        final Working savingsAccountWritePlatformService = new Working();
+        final JdbcTemplate jdbcTemplate = Overlap.this.jdbcTemplate;
+        final Stored savingsAccountReadPlatformService = new Stored();
+        final Security platformSecurityContext = new Security();
+        final List<SavingsAccountData> savingsAccountDataList = new ArrayList<>();
+        Collection<SavingsAccountData> savingAccounts;
+        boolean backdatedTxnsAllowedTill;
+        void batchUpdateJournalEntries(List<SavingsAccountData> accounts, Map<String, SavingsAccountTransactionData> stored) {}
+        void batchInsertTaxDetails(List<SavingsAccountData> accounts, Map<String, SavingsAccountTransactionData> stored) {}
+
+        /* store */
+    }
+
+    // ---- The posting by hand
+
+    static class SavingsAccountTransaction extends SavingsAccountTransactionData {
+        boolean wasReversed;
+        SavingsAccountTransaction(LocalDate d, Money m, Kind k, boolean user) { super(null, d, m, k, user); }
+        static SavingsAccountTransaction interestPosting(SavingsAccount a, Object office, LocalDate d, Money m, boolean user) {
+            return new SavingsAccountTransaction(d, m, Kind.CREDIT, user);
+        }
+        static SavingsAccountTransaction overdraftInterest(SavingsAccount a, Object office, LocalDate d, Money m, boolean user) {
+            return new SavingsAccountTransaction(d, m, Kind.DEBIT, user);
+        }
+        static SavingsAccountTransaction reversal(SavingsAccountTransaction t) { throw new AssertionError(); }
+    }
+    static class SavingsAccountTransactionComparator implements Comparator<SavingsAccountTransaction> {
+        public int compare(SavingsAccountTransaction a, SavingsAccountTransaction b) { return a.date.compareTo(b.date); }
+    }
+    static class SavingsAccountTransactionDetailsForPostingPeriod {}
+    static class SavingsAccountTransactionSummaryWrapper {
+        static List<SavingsAccountTransaction> calculateSummaryTotals(MonetaryCurrency c, List<SavingsAccountTransaction> rows) { return rows; }
+        static List<SavingsAccountTransaction> calculatePivotSummaryTotals(Object... o) { throw new AssertionError(); }
+    }
+    static class AccountSummary extends SavingsAccountSummaryData {
+        void updateSummary(List<SavingsAccountTransaction> rows) { updateSummary(USD, null, rows); }
+    }
+    static class SavingsAccount {
+        final List<SavingsAccountTransaction> transactions = new ArrayList<>();
+        final AccountSummary summary = new AccountSummary();
+        LocalDate startInterestCalculationDate;
+
+        /* account */
+
+        LocalDate getActivationDate() { return MARCH; }
+        AccountSummary getSummary() { return summary; }
+        MonetaryCurrency getCurrency() { return USD; }
+        Long getId() { return 1L; }
+        Object office() { return null; }
+        boolean hasInterestCalculation() { return true; }
+        boolean hasOverdraftInterestCalculation() { return false; }
+        boolean isWithHoldTaxApplicableForInterestPosting() { return false; }
+        boolean isTransferInterestToOtherAccount() { return false; }
+        LocalDate getLockedInUntilDate() { return null; }
+        List<SavingsAccountTransaction> findWithHoldTransactions() { return List.of(); }
+        void createWithHoldTransaction(BigDecimal amount, LocalDate date, boolean pivot) { throw new AssertionError(); }
+        void recalculateDailyBalances(Money opening, LocalDate until, boolean pivot, boolean reversals) {}
+        int getInterestPostingPeriodType() { return 4; }
+        int getInterestCompoundingPeriodType() { return 1; }
+        int getInterestCalculationDaysInYearType() { return 365; }
+        int getInterestCalculationType() { return 1; }
+        BigDecimal getEffectiveInterestRateAsFraction(MathContext mc, LocalDate until) { return BigDecimal.ZERO; }
+        BigDecimal getNominalAnnualInterestRateOverdraft() { return BigDecimal.ZERO; }
+        BigDecimal minBalanceForInterestCalculation() { return BigDecimal.ZERO; }
+        BigDecimal getMinOverdraftForInterestCalculation() { return BigDecimal.ZERO; }
+        List<SavingsAccountTransactionDetailsForPostingPeriod> toSavingsAccountTransactionDetailsForPostingPeriodList(
+                List<SavingsAccountTransaction> rows) { return List.of(); }
+        // Only where past days cannot be changed any more, which is not played.
+        List<LocalDate> getManualPostingDatesWithPivotConfig() { throw new AssertionError(); }
+        List<SavingsAccountTransaction> findWithHoldSavingsTransactionsWithPivotConfig() { throw new AssertionError(); }
+        List<SavingsAccountTransaction> getSavingsAccountTransactionsWithPivotConfig() { throw new AssertionError(); }
+        List<SavingsAccountTransaction> retreiveOrderedNonInterestPostingSavingsTransactionsWithPivotConfig() { throw new AssertionError(); }
+        SavingsAccountTransaction findInterestPostingSavingsTransactionWithPivotConfig(LocalDate d) { throw new AssertionError(); }
+        SavingsAccountTransaction findLastFilteredTransactionWithPivotConfig(LocalDate d) { throw new AssertionError(); }
+        SavingsAccountTransaction findLastTransaction(LocalDate d) { throw new AssertionError(); }
+        void addTransactionToExisting(SavingsAccountTransaction t) { throw new AssertionError(); }
+    }
+    static class Calculator {
+        final SavingsHelper savingsHelper = new SavingsHelper();
+
+        /* calculator */
+    }
+    interface Calculation {
+        List<PostingPeriod> calculateInterestUsing(SavingsAccount account, MathContext mc, LocalDate until, boolean transfer, boolean atEnd,
+            Integer fiscalMonth, LocalDate on, boolean pivot, boolean reversals);
+    }
+    static class CalculationService implements Calculation {
+        final Calculator interestCalculator = new Calculator();
+
+        /* calculation */
+    }
+    interface PostingByHand {
+        void postInterest(SavingsAccount account, MathContext mc, LocalDate date, boolean transfer, boolean atEnd, Integer fiscalMonth,
+            LocalDate on, boolean pivot, boolean reversals);
+    }
+    static class ByHand implements PostingByHand {
+        final Calculation savingsAccountInterestCalculationService = new CalculationService();
+
+        /* byHand */
+    }
+
+    // ---- The tables the two reads and the two stores name, with their columns.
+
+    void createTables() {
+        for (String table : List.of("m_payment_detail", "m_payment_type", "m_savings_account_charge_paid_by", "m_savings_account_charge",
+                "m_client", "m_group", "m_tax_group", "m_savings_account_transaction_tax_details", "m_tax_component", "acc_product_mapping",
+                "m_deposit_account_term_and_preclosure", "m_savings_account_transaction", "m_savings_account", "m_savings_product", "m_currency"))
+            jdbcTemplate.execute("DROP TABLE IF EXISTS " + table);
+        String money = " DECIMAL(19,6)";
+        jdbcTemplate.execute("CREATE TABLE m_currency (code VARCHAR(3) PRIMARY KEY)");
+        jdbcTemplate.execute("CREATE TABLE m_savings_product (id BIGINT PRIMARY KEY, is_dormancy_tracking_active BOOLEAN DEFAULT FALSE, "
+            + "days_to_inactive INT, days_to_dormancy INT, days_to_escheat INT, accounting_type INT DEFAULT 1)");
+        jdbcTemplate.execute("CREATE TABLE m_savings_account (id BIGINT PRIMARY KEY, account_no VARCHAR(20), external_id VARCHAR(100), "
+            + "deposit_type_enum INT, client_id BIGINT, group_id BIGINT, tax_group_id BIGINT, product_id BIGINT, status_enum INT, sub_status_enum INT, "
+            + "submittedon_date DATE, rejectedon_date DATE, withdrawnon_date DATE, approvedon_date DATE, activatedon_date DATE, closedon_date DATE, "
+            + "currency_code VARCHAR(3), currency_digits INT, currency_multiplesof INT, nominal_annual_interest_rate" + money + ", "
+            + "interest_compounding_period_enum INT DEFAULT 1, interest_posting_period_enum INT DEFAULT 4, interest_calculation_type_enum INT DEFAULT 1, "
+            + "interest_calculation_days_in_year_type_enum INT DEFAULT 365, min_required_opening_balance" + money + ", lockin_period_frequency INT, "
+            + "lockin_period_frequency_enum INT, withdrawal_fee_for_transfer BOOLEAN DEFAULT FALSE, allow_overdraft BOOLEAN DEFAULT FALSE, "
+            + "overdraft_limit" + money + ", nominal_annual_interest_rate_overdraft" + money + ", min_overdraft_for_interest_calculation" + money + ", "
+            + "total_deposits_derived" + money + ", total_withdrawals_derived" + money + ", total_withdrawal_fees_derived" + money + ", "
+            + "total_annual_fees_derived" + money + ", total_interest_earned_derived" + money + ", total_interest_posted_derived" + money + ", "
+            + "total_overdraft_interest_derived" + money + ", account_balance_derived" + money + ", total_fees_charge_derived" + money + ", "
+            + "total_penalty_charge_derived" + money + ", min_balance_for_interest_calculation" + money + ", min_required_balance" + money + ", "
+            + "enforce_min_required_balance BOOLEAN DEFAULT FALSE, max_allowed_lien_limit" + money + ", is_lien_allowed BOOLEAN DEFAULT FALSE, "
+            + "on_hold_funds_derived" + money + ", withhold_tax BOOLEAN DEFAULT FALSE, total_withhold_tax_derived" + money + ", "
+            + "last_interest_calculation_date DATE, total_savings_amount_on_hold" + money + ", interest_posted_till_date DATE, "
+            + "last_modified_on_utc DATETIME(6), last_modified_by BIGINT, version INT NOT NULL)");
+        jdbcTemplate.execute("CREATE TABLE m_savings_account_transaction (id BIGINT AUTO_INCREMENT PRIMARY KEY, savings_account_id BIGINT, office_id BIGINT, "
+            + "payment_detail_id BIGINT, is_reversed BOOLEAN, transaction_type_enum INT, transaction_date DATE, transaction_time TIME, "
+            + "transaction_time_offset INT, amount" + money + ", balance_end_date_derived DATE, balance_number_of_days_derived INT, "
+            + "running_balance_derived" + money + ", cumulative_balance_derived" + money + ", overdraft_amount_derived" + money + ", "
+            + "created_date DATETIME(6), created_on_utc DATETIME(6), created_by BIGINT, last_modified_on_utc DATETIME(6), last_modified_by BIGINT, "
+            + "is_manual BOOLEAN, ref_no VARCHAR(100), is_reversal BOOLEAN, is_force_transaction BOOLEAN, submitted_on_date DATE)");
+        jdbcTemplate.execute("CREATE TABLE m_payment_detail (id BIGINT, payment_type_id BIGINT, account_number VARCHAR(9), check_number VARCHAR(9), "
+            + "receipt_number VARCHAR(9), bank_number VARCHAR(9), routing_code VARCHAR(9))");
+        jdbcTemplate.execute("CREATE TABLE m_payment_type (id BIGINT, value VARCHAR(9))");
+        jdbcTemplate.execute("CREATE TABLE m_savings_account_charge_paid_by (id BIGINT, savings_account_transaction_id BIGINT, "
+            + "savings_account_charge_id BIGINT, amount" + money + ")");
+        jdbcTemplate.execute("CREATE TABLE m_savings_account_charge (id BIGINT, amount" + money + ", charge_time_enum INT, is_penalty BOOLEAN)");
+        jdbcTemplate.execute("CREATE TABLE m_client (id BIGINT, office_id BIGINT)");
+        jdbcTemplate.execute("CREATE TABLE m_group (id BIGINT, office_id BIGINT)");
+        jdbcTemplate.execute("CREATE TABLE m_tax_group (id BIGINT)");
+        jdbcTemplate.execute("CREATE TABLE m_savings_account_transaction_tax_details (id BIGINT, savings_transaction_id BIGINT, tax_component_id BIGINT, "
+            + "amount" + money + ")");
+        jdbcTemplate.execute("CREATE TABLE m_tax_component (id BIGINT, debit_account_id BIGINT, credit_account_id BIGINT, percentage" + money + ")");
+        jdbcTemplate.execute("CREATE TABLE acc_product_mapping (product_type INT, product_id BIGINT, financial_account_type INT, gl_account_id BIGINT, "
+            + "payment_type BIGINT, charge_id BIGINT)");
+        jdbcTemplate.execute("CREATE TABLE m_deposit_account_term_and_preclosure (savings_account_id BIGINT, maturity_date DATE)");
+        jdbcTemplate.update("INSERT INTO m_currency (code) VALUES ('USD')");
+        jdbcTemplate.update("INSERT INTO m_savings_product (id) VALUES (1)");
+    }
+}

@@ -18,9 +18,13 @@
 format: 1
 events:
   # One initially empty March savings posting ledger. Full history, no tax,
-  # monthly period-end dating. Calls complete serially. The first call selects
-  # a product for the whole sequence. A job can repeat on that same product,
+  # monthly period-end dating. Calls complete serially, except that jobRead and
+  # jobStore are two parts of one job and postByHand can come between them.
+  # The first call selects a product for the whole sequence. A job can repeat on that same product,
   # including after the supplied earnings change. No switch between products.
+  # jobRead, postByHand and jobStore select or continue the ordinary account.
+  # They happen on April 1. After any of them manual and monthly, which happen
+  # in March, no longer come.
   # Every effect counts live rows after return by inclusive interval and sign:
   # Each row goes in exactly one bucket by its entire coverage interval,
   # not just the posting day. creditDays1to24 and creditDays25to31 count
@@ -50,14 +54,54 @@ events:
   split:
     params: { earns: bool, owes: bool }
     effect: { creditDays1to24: 0..2, creditDays25to31: 0..2, creditDays1to31: 0..3, debitDays1to31: 0..3, other: 0..2, balance: -20..65, amountChanged: bool }
+  # The scheduled job on April 1, ordinary savings, one unit per day, has read
+  # the page that holds the account, with its transactions and version. It has
+  # worked out and stored nothing yet. May start fresh or follow manual, monthly,
+  # or anything of April except a jobRead still waiting for its jobStore.
+  # Always followed by its jobStore, at once or after postByHand.
+  jobRead: {}
+  # On April 1 a person has the ordinary account's interest posted as of
+  # April 1 (exclusive), which posts what is due through March 31. The request
+  # has ended and is stored. May start fresh or follow manual, monthly or
+  # anything of April, also while a jobRead waits for its jobStore, and more
+  # than once. Saving an account to which a posting was added raises its version
+  # by one. Whether a request that changes no posting raises it is not said here.
+  # The effect is read from the stored rows.
+  postByHand:
+    effect: { creditDays1to24: 0..2, creditDays25to31: 0..2, creditDays1to31: 0..3, debitDays1to31: 0..3, other: 0..2, balance: -20..65, amountChanged: bool }
+  # The job works out the account as jobRead read it, stores what it decided and
+  # has ended successfully. Only after a jobRead, once for each. For a statement
+  # whose condition matches no row the database changes nothing and reports 0
+  # changed rows. The effect is read from the stored rows.
+  jobStore:
+    effect: { creditDays1to24: 0..2, creditDays25to31: 0..2, creditDays1to31: 0..3, debitDays1to31: 0..3, other: 0..2, balance: -20..65, amountChanged: bool }
 files:
   - guard-tests/InterestCorrectionTest.java
   - guard-tests/spex/ProbeRecords.java
   - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
   - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsInterestCalculationUtil.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingReadServiceImpl.java
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingAccountMapperForInterestPosting.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountPostInterestServiceImpl.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestCalculationServiceImpl.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountInterestCalculator.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+# The job's way of posting and its period cutting, its store and its read, then
+# the way a posting by hand works out and adds its postings (review.md).
 code:
   - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingServiceImpl.java
   - fineract-core/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsInterestCalculationUtil.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestPostingReadServiceImpl.java
+  - fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingAccountMapperForInterestPosting.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountPostInterestServiceImpl.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsAccountInterestCalculationServiceImpl.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccountInterestCalculator.java
+  - fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/domain/SavingsAccount.java
+# How the job adds postings. A posting by hand goes through JPA, which has no such text.
+sinks:
+  - 'INSERT INTO m_savings_account_transaction ('
 commands:
   - [java, -cp, ., guards/bindings/interest/Build.java]
   - [javac, -proc:none, -cp, ., -d, ., guard-tests/spex/ProbeRecords.java, guards/bindings/interest/InterestProbe.java, guard-tests/InterestCorrectionTest.java]

@@ -58,3 +58,13 @@ cases:
   - case: offsetting errors
     steps:
       - { event: split, params: { earns: true, owes: true }, effect: { creditDays1to31: 1, debitDays1to31: 1, balance: 2, amountChanged: true } }
+  - case: posted during the job
+    steps:
+      - { event: jobRead }
+      - { event: postByHand, effect: { creditDays1to31: 1, balance: 31 } }
+      - { event: jobStore, effect: { creditDays1to24: 0, creditDays25to31: 0, creditDays1to31: 1, balance: 31 } }
+  - case: posted twice during the job
+    steps:
+      - { event: jobRead }
+      - { event: postByHand, effect: { creditDays1to31: 1, balance: 31 } }
+      - { event: jobStore, effect: { creditDays1to31: 2, balance: 62 } }

@@ -1,0 +1,26 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+# Libraries for the job's database part of this binding: <sha256> <path in a Maven repository>
+1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar
+3716f83649ec66161a2edefd4f49df34d1dd1c51cdcf941996c6987260f0a829 org/slf4j/slf4j-nop/2.0.17/slf4j-nop-2.0.17.jar
+57e8fdb6de949e7ec2617683fec03af0253bdbdf4bf3d2651a926a94413df283 org/springframework/spring-tx/7.0.8/spring-tx-7.0.8.jar
+6d7a744e4027649fbb50895df9497d109f98c766a637062fe8d2eabbb3140ba4 commons-logging/commons-logging/1.3.5/commons-logging-1.3.5.jar
+6ec2e361a8872a71d8b1ff66f1bcb8cfa29fcc437931998919da7cecfb59b45b org/springframework/spring-beans/7.0.8/spring-beans-7.0.8.jar
+726ba2a5130833644bdf267a55ff26e1f52e8dcc9aa1ffa06904ca9c14619f25 org/springframework/spring-core/7.0.8/spring-core-7.0.8.jar
+7b751d952061954d5abfed7181c1f645d336091b679891591d63329c622eb832 org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar
+7d6bbf130ed919d5f4f01ec0ea771ab59ac3936ab29f50fd3a705c0119871e32 org/springframework/spring-jdbc/7.0.8/spring-jdbc-7.0.8.jar
+8dae62d22db8982c3dcb3826edb9c727c5d302063a67eef7d63d82de401f07d3 com/h2database/h2/2.3.232/h2-2.3.232.jar

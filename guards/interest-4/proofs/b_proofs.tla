@@ -18,468 +18,677 @@
 \* The proofs of translation b: its model keeps the rule, and it agrees with a.
 EXTENDS SpexStatements_b, TLAPS
 
-\* ---------------------------------------------------------------------
-\* The rule
-\* ---------------------------------------------------------------------
+\* The live postings an ordinary account can have.
+RowsEarly == [early |-> TRUE, late |-> FALSE, credit |-> 0, charge |-> 0]
+RowsBoth == [early |-> TRUE, late |-> TRUE, credit |-> 0, charge |-> 0]
+RowsWhole == [early |-> FALSE, late |-> FALSE, credit |-> 31, charge |-> 0]
+FullRows == {RowsBoth, RowsWhole}
+OrdinaryKinds == {T!NoRows, RowsEarly} \cup FullRows
 
-\* The effect b gives for a state whose live rows are the four flags.
-EffOf(p, a, b, c, d) ==
-  [creditDays1to24  |-> T!B(a),
-   creditDays25to31 |-> T!B(b),
-   creditDays1to31  |-> T!B(c),
-   debitDays1to31   |-> T!B(d),
-   other            |-> 0,
-   balance          |-> 24 * T!B(a) + 7 * T!B(b)
-                        + T!CAmt(p) * T!B(c) - 5 * T!B(d),
-   amountChanged    |-> FALSE]
+\* The states translation b reaches, by what each one is made of.
+Idle(p, m, r) ==
+  [product |-> p, april |-> m, reading |-> FALSE,
+   seen |-> T!NoRows, raised |-> FALSE, rows |-> r]
+Busy(n, g, r) ==
+  [product |-> "ordinary", april |-> TRUE, reading |-> TRUE,
+   seen |-> n, raised |-> g, rows |-> r]
 
-LEMMA EffectOfAfter ==
-  ASSUME NEW s, NEW e
-  PROVE  T!Effect(s, e) =
-           EffOf(T!After(s, e).prod, T!After(s, e).c124, T!After(s, e).c2531,
-                 T!After(s, e).c131, T!After(s, e).d131)
-BY DEF T!Effect, EffOf
+\* Before the first call there is no posting. On an ordinary account a job that
+\* has read either still sees the stored postings, or a posting by hand has since
+\* stored all that is due. On the two overdraft products no job ever reads.
+Reached(y) ==
+  \/ y = Idle("none", FALSE, T!NoRows)
+  \/ \E m \in BOOLEAN, r \in OrdinaryKinds : y = Idle("ordinary", m, r)
+  \/ \E r \in OrdinaryKinds : y = Busy(r, FALSE, r)
+  \/ \E n \in OrdinaryKinds, r \in FullRows : y = Busy(n, TRUE, r)
+  \/ \E g \in BOOLEAN : y = Idle("net", FALSE, T!NetRows(g))
+  \/ \E c, d \in BOOLEAN : y = Idle("split", FALSE, T!SplitRows(c, d))
 
-\* The rule holds of the model's effect in every state, reached or not.
-LEMMA RuleAnyState == \A s : RuleAt(s)
-<1> SUFFICES ASSUME NEW s, NEW e \in Events,
-                    T!Legal(s, e), T!When(e), T!While(s, e)
-             PROVE  T!Shall(s, e, T!Effect(s, e))
-  BY DEF RuleAt
+\* The state of translation a that says the same as the state y of b.
+Ledger(r) ==
+  [c24 |-> r.early, c25 |-> r.late, c31 |-> r.credit > 0, d31 |-> r.charge > 0]
+Partner(y) ==
+  [kind |-> y.product, april |-> y.april, ledger |-> Ledger(y.rows),
+   job |-> IF y.reading THEN (IF y.raised THEN "stale" ELSE "current") ELSE "none",
+   seen |-> Ledger(y.seen)]
+
+\* An ordinary run through March 31 leaves all that is due, and changes nothing
+\* where all is there already.
+LEMMA OrdinaryRun ==
+  /\ T!OrdinaryRows(T!NoRows) = RowsWhole
+  /\ T!OrdinaryRows(RowsEarly) = RowsBoth
+  /\ T!OrdinaryRows(RowsBoth) = RowsBoth
+  /\ T!OrdinaryRows(RowsWhole) = RowsWhole
+  /\ T!NoRows # RowsWhole
+  /\ RowsEarly # RowsBoth
+BY DEF T!OrdinaryRows, T!NoRows, RowsEarly, RowsBoth, RowsWhole
+
+\* The start is a reached state, and each legal event leads to another.
+LEMMA StartReached == Reached(T!Start)
+BY DEF Reached, T!Start, Idle
+
+LEMMA StepReached ==
+  ASSUME NEW y, NEW e \in Events, Reached(y), T!Legal(y, e)
+  PROVE  Reached(T!After(y, e))
 <1>1. CASE e.event = "manual"
-  <2>1. T!After(s, e) = [prod |-> "ord", c124 |-> TRUE, c2531 |-> FALSE,
-                         c131 |-> FALSE, d131 |-> FALSE]
-    BY <1>1 DEF T!After
-  <2>2. T!Effect(s, e) = EffOf("ord", TRUE, FALSE, FALSE, FALSE) BY <2>1, EffectOfAfter
-  <2>3. T!Want(s, e) = [c124 |-> 1, c2531 |-> 0, c131 |-> 0, d131 |-> 0, bal |-> 24]
-    BY <1>1 DEF T!Want
-  <2> QED BY <2>2, <2>3 DEF T!Shall, EffOf, T!B, T!CAmt
-<1>2. CASE e.event = "monthly" /\ s.c124
-  <2>1. T!After(s, e) = [prod |-> "ord", c124 |-> TRUE, c2531 |-> TRUE,
-                         c131 |-> FALSE, d131 |-> FALSE]
-    BY <1>2 DEF T!After
-  <2>2. T!Effect(s, e) = EffOf("ord", TRUE, TRUE, FALSE, FALSE) BY <2>1, EffectOfAfter
-  <2>3. T!Want(s, e) = [c124 |-> 1, c2531 |-> 1, c131 |-> 0, d131 |-> 0, bal |-> 31]
-    BY <1>2 DEF T!Want
-  <2> QED BY <2>2, <2>3 DEF T!Shall, EffOf, T!B, T!CAmt
-<1>3. CASE e.event = "monthly" /\ ~s.c124
-  <2>1. T!After(s, e) = [prod |-> "ord", c124 |-> FALSE, c2531 |-> FALSE,
-                         c131 |-> TRUE, d131 |-> FALSE]
-    BY <1>3 DEF T!After
-  <2>2. T!Effect(s, e) = EffOf("ord", FALSE, FALSE, TRUE, FALSE) BY <2>1, EffectOfAfter
-  <2>3. T!Want(s, e) = [c124 |-> 0, c2531 |-> 0, c131 |-> 1, d131 |-> 0, bal |-> 31]
-    BY <1>3 DEF T!Want
-  <2> QED BY <2>2, <2>3 DEF T!Shall, EffOf, T!B, T!CAmt
-<1>4. CASE e.event = "net"
-  <2>0. e.negative \in BOOLEAN BY <1>4 DEF Events
-  <2>1. T!After(s, e) = [prod |-> "net", c124 |-> FALSE, c2531 |-> FALSE,
-                         c131 |-> ~e.negative, d131 |-> e.negative]
-    BY <1>4 DEF T!After
-  <2>2. T!Effect(s, e) = EffOf("net", FALSE, FALSE, ~e.negative, e.negative)
-    BY <2>1, EffectOfAfter
-  <2>3. T!Want(s, e) =
-          IF e.negative
-          THEN [c124 |-> 0, c2531 |-> 0, c131 |-> 0, d131 |-> 1, bal |-> -5]
-          ELSE [c124 |-> 0, c2531 |-> 0, c131 |-> 1, d131 |-> 0, bal |-> 7]
-    BY <1>4 DEF T!Want
-  <2>4. CASE e.negative
-    BY <2>2, <2>3, <2>4 DEF T!Shall, EffOf, T!B, T!CAmt
-  <2>5. CASE ~e.negative
-    BY <2>2, <2>3, <2>5 DEF T!Shall, EffOf, T!B, T!CAmt
-  <2> QED BY <2>0, <2>4, <2>5
-<1>5. CASE e.event = "split"
-  <2>0. e.earns \in BOOLEAN /\ e.owes \in BOOLEAN BY <1>5 DEF Events
-  <2>1. T!After(s, e) = [prod |-> "split", c124 |-> FALSE, c2531 |-> FALSE,
-                         c131 |-> e.earns, d131 |-> e.owes]
-    BY <1>5 DEF T!After
-  <2>2. T!Effect(s, e) = EffOf("split", FALSE, FALSE, e.earns, e.owes)
-    BY <2>1, EffectOfAfter
-  <2>3. T!Want(s, e) =
-          [c124 |-> 0, c2531 |-> 0, c131 |-> T!B(e.earns), d131 |-> T!B(e.owes),
-           bal |-> 7 * T!B(e.earns) - 5 * T!B(e.owes)]
-    BY <1>5 DEF T!Want
-  <2> QED BY <2>0, <2>2, <2>3 DEF T!Shall, EffOf, T!B, T!CAmt
-<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5 DEF Events
+  <2>1. T!After(y, e) = Idle("ordinary", FALSE, RowsEarly)
+    BY <1>1 DEF T!After, Idle, RowsEarly
+  <2> QED BY <2>1 DEF Reached, OrdinaryKinds
+<1>2. CASE e.event = "monthly"
+  <2>1. y.rows \in OrdinaryKinds
+    BY <1>2 DEF Reached, T!Legal, Idle, Busy, OrdinaryKinds, FullRows
+  <2>2. T!OrdinaryRows(y.rows) \in OrdinaryKinds
+    BY <2>1, OrdinaryRun DEF OrdinaryKinds, FullRows
+  <2>3. T!After(y, e) = Idle("ordinary", FALSE, T!OrdinaryRows(y.rows))
+    BY <1>2 DEF T!After, Idle
+  <2> QED BY <2>2, <2>3 DEF Reached
+<1>3. CASE e.event = "net"
+  <2>1. e.negative \in BOOLEAN BY <1>3 DEF Events
+  <2>2. T!After(y, e) = Idle("net", FALSE, T!NetRows(e.negative))
+    BY <1>3 DEF T!After, Idle
+  <2> QED BY <2>1, <2>2 DEF Reached
+<1>4. CASE e.event = "split"
+  <2>1. e.earns \in BOOLEAN /\ e.owes \in BOOLEAN BY <1>4 DEF Events
+  <2>2. T!After(y, e) = Idle("split", FALSE, T!SplitRows(e.earns, e.owes))
+    BY <1>4 DEF T!After, Idle
+  <2> QED BY <2>1, <2>2 DEF Reached
+<1>5. CASE e.event = "jobRead"
+  <2>1. y.rows \in OrdinaryKinds
+    BY <1>5 DEF Reached, T!Legal, Idle, Busy, OrdinaryKinds, FullRows
+  <2>2. T!After(y, e) = Busy(y.rows, FALSE, y.rows)
+    BY <1>5 DEF T!After, Busy
+  <2> QED BY <2>1, <2>2 DEF Reached
+<1>6. CASE e.event = "postByHand"
+  <2>1. CASE y = Idle("none", FALSE, T!NoRows) \/ \E m \in BOOLEAN, r \in OrdinaryKinds : y = Idle("ordinary", m, r)
+    <3>1. y.rows \in OrdinaryKinds BY <2>1 DEF Idle, OrdinaryKinds
+    <3>2. T!OrdinaryRows(y.rows) \in OrdinaryKinds
+      BY <3>1, OrdinaryRun DEF OrdinaryKinds, FullRows
+    <3>3. T!After(y, e) = Idle("ordinary", TRUE, T!OrdinaryRows(y.rows))
+      BY <1>6, <2>1 DEF T!After, Idle
+    <3> QED BY <3>2, <3>3 DEF Reached
+  <2>2. ASSUME NEW r \in OrdinaryKinds, y = Busy(r, FALSE, r)
+        PROVE  Reached(T!After(y, e))
+    <3>1. T!OrdinaryRows(r) \in FullRows
+      BY OrdinaryRun DEF OrdinaryKinds, FullRows
+    <3>2. T!After(y, e) = Busy(r, T!OrdinaryRows(r) # r, T!OrdinaryRows(r))
+      BY <1>6, <2>2 DEF T!After, Busy
+    <3>3. CASE T!OrdinaryRows(r) = r BY <3>2, <3>3 DEF Reached
+    <3>4. CASE T!OrdinaryRows(r) # r BY <3>1, <3>2, <3>4 DEF Reached
+    <3> QED BY <3>3, <3>4
+  <2>3. ASSUME NEW n \in OrdinaryKinds, NEW r \in FullRows, y = Busy(n, TRUE, r)
+        PROVE  Reached(T!After(y, e))
+    <3>1. T!OrdinaryRows(r) = r BY OrdinaryRun DEF FullRows
+    <3>2. T!After(y, e) = Busy(n, TRUE, r)
+      BY <1>6, <2>3, <3>1 DEF T!After, Busy
+    <3> QED BY <3>2 DEF Reached
+  <2>4. y.product \in {"none", "ordinary"} BY <1>6 DEF T!Legal
+  <2> QED BY <2>1, <2>2, <2>3, <2>4 DEF Reached, Idle
+<1>7. CASE e.event = "jobStore"
+  <2>1. y.reading BY <1>7 DEF T!Legal
+  <2>2. y.rows \in OrdinaryKinds /\ y.seen \in OrdinaryKinds
+    BY <2>1 DEF Reached, Idle, Busy, OrdinaryKinds, FullRows
+  <2>3. T!StoredRows(y) \in OrdinaryKinds
+    BY <2>2, OrdinaryRun DEF T!StoredRows, OrdinaryKinds, FullRows
+  <2>4. T!After(y, e) = Idle("ordinary", TRUE, T!StoredRows(y))
+    BY <1>7 DEF T!After, Idle
+  <2> QED BY <2>3, <2>4 DEF Reached
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7 DEF Events
 
-THEOREM RuleProved == KeepsRule
-<1>1. RuleAt(state) BY RuleAnyState
-<1> QED BY <1>1, PTL DEF KeepsRule
+\* What a job stores is all that is due from the postings stored now.
+LEMMA StoredIsDue ==
+  ASSUME NEW y, Reached(y), y.reading
+  PROVE  y.rows \in OrdinaryKinds /\ T!StoredRows(y) = T!OrdinaryRows(y.rows)
+<1>1. ASSUME NEW r \in OrdinaryKinds, y = Busy(r, FALSE, r)
+      PROVE  y.rows \in OrdinaryKinds /\ T!StoredRows(y) = T!OrdinaryRows(y.rows)
+  BY <1>1 DEF Busy, T!StoredRows
+<1>2. ASSUME NEW n \in OrdinaryKinds, NEW r \in FullRows, y = Busy(n, TRUE, r)
+      PROVE  y.rows \in OrdinaryKinds /\ T!StoredRows(y) = T!OrdinaryRows(y.rows)
+  <2>1. T!OrdinaryRows(r) = r BY OrdinaryRun DEF FullRows
+  <2> QED BY <1>2, <2>1 DEF Busy, T!StoredRows, OrdinaryKinds
+<1> QED BY <1>1, <1>2 DEF Reached, Idle
 
-\* ---------------------------------------------------------------------
-\* Agreement
-\* ---------------------------------------------------------------------
+\* What b's rule asks for, worked out for each kind of call.
+LEMMA DueNet ==
+  ASSUME NEW y, NEW e, e.event = "net"
+  PROVE  /\ T!Divided(y, e) = FALSE /\ T!RestDue(y, e) = FALSE
+         /\ T!CreditDue(y, e) = IF e.negative THEN 0 ELSE 7
+         /\ T!ChargeDue(e) = IF e.negative THEN 5 ELSE 0
+BY DEF T!Divided, T!RestDue, T!CreditDue, T!ChargeDue
 
-\* The states b reaches.
-Inv(y) ==
-  /\ y.prod \in {"none", "ord", "net", "split"}
-  /\ y.c124 \in BOOLEAN /\ y.c2531 \in BOOLEAN
-  /\ y.c131 \in BOOLEAN /\ y.d131 \in BOOLEAN
-  /\ y.prod = "none" => (~y.c124 /\ ~y.c2531 /\ ~y.c131 /\ ~y.d131)
-  /\ y.prod = "ord" => (~y.d131 /\ (y.c2531 => y.c124) /\ ~(y.c124 /\ y.c131))
-  /\ y.prod \in {"net", "split"} => (~y.c124 /\ ~y.c2531)
-  /\ y.prod = "net" => ~(y.c131 /\ y.d131)
+LEMMA DueSplit ==
+  ASSUME NEW y, NEW e, e.event = "split"
+  PROVE  /\ T!Divided(y, e) = FALSE /\ T!RestDue(y, e) = FALSE
+         /\ T!CreditDue(y, e) = IF e.earns THEN 7 ELSE 0
+         /\ T!ChargeDue(e) = IF e.owes THEN 5 ELSE 0
+BY DEF T!Divided, T!RestDue, T!CreditDue, T!ChargeDue
 
-\* The product name in a for the product name in b.
-ProdOf(p) == IF p = "ord" THEN "ordinary" ELSE p
+LEMMA DueWhole ==
+  ASSUME NEW y, NEW e, e.event \in {"monthly", "postByHand", "jobStore"}, y.rows.early = FALSE
+  PROVE  /\ T!Divided(y, e) = FALSE /\ T!RestDue(y, e) = FALSE
+         /\ T!CreditDue(y, e) = 31 /\ T!ChargeDue(e) = 0
+BY DEF T!Divided, T!RestDue, T!CreditDue, T!ChargeDue
 
-\* The row a keeps in a slot for a flag of b and an amount.
-RowOf(b, n) == IF b THEN F!LiveRow(n) ELSE F!NoRow
+\* The rule of b as plain numbers, once the four parts it asks for are known.
+Asks(f, m, n, c, d, t) ==
+  /\ f.creditDays1to24 = m
+  /\ f.creditDays25to31 = n
+  /\ f.creditDays1to31 = c
+  /\ f.debitDays1to31 = d
+  /\ f.other = 0
+  /\ f.balance = t
+  /\ f.amountChanged = FALSE
 
-\* a's slots hold, one by one, the rows b's flags describe.
-Match(sl, y) ==
-  /\ DOMAIN sl = {"c24", "c25", "c31", "d31"}
-  /\ sl["c24"] = RowOf(y.c124, 24)
-  /\ sl["c25"] = RowOf(y.c2531, 7)
-  /\ sl["c31"] = RowOf(y.c131, T!CAmt(y.prod))
-  /\ sl["d31"] = RowOf(y.d131, -5)
+LEMMA ShallAsks ==
+  ASSUME NEW y, NEW e, NEW f, NEW c \in {0, 7, 31}, NEW h \in {0, 5},
+         T!Divided(y, e) = FALSE, T!RestDue(y, e) = FALSE,
+         T!CreditDue(y, e) = c, T!ChargeDue(e) = h
+  PROVE  T!Shall(y, e, f) = Asks(f, 0, 0, IF c = 0 THEN 0 ELSE 1, IF h = 0 THEN 0 ELSE 1, c - h)
+<1>1. T!OneIf(T!Divided(y, e)) = 0 /\ T!OneIf(T!RestDue(y, e)) = 0 BY DEF T!OneIf
+<1>2. T!OneIf(T!CreditDue(y, e) > 0) = IF c = 0 THEN 0 ELSE 1 BY DEF T!OneIf
+<1>3. T!OneIf(T!ChargeDue(e) > 0) = IF h = 0 THEN 0 ELSE 1 BY DEF T!OneIf
+<1>4. (24 * 0) + (7 * 0) + c - h = c - h OBVIOUS
+<1>5. (24 * T!OneIf(T!Divided(y, e))) + (7 * T!OneIf(T!RestDue(y, e)))
+        + T!CreditDue(y, e) - T!ChargeDue(e) = c - h
+  BY <1>1, <1>4
+<1> QED BY <1>1, <1>2, <1>3, <1>5 DEF T!Shall, Asks
 
-\* a's record and b's record describe the same ledger.
-Same(x, y) ==
-  /\ Inv(y)
-  /\ x.product = ProdOf(y.prod)
-  /\ x.manual = y.c124
-  /\ Match(x.slots, y)
+LEMMA NetAsks ==
+  ASSUME NEW y, NEW e, NEW f, e.event = "net"
+  PROVE  /\ e.negative = TRUE => T!Shall(y, e, f) = Asks(f, 0, 0, 0, 1, -5)
+         /\ e.negative = FALSE => T!Shall(y, e, f) = Asks(f, 0, 0, 1, 0, 7)
+<1>1. ASSUME e.negative = TRUE PROVE T!Shall(y, e, f) = Asks(f, 0, 0, 0, 1, -5)
+  <2>1. T!CreditDue(y, e) = 0 /\ T!ChargeDue(e) = 5 BY <1>1, DueNet
+  <2>2. T!Shall(y, e, f) = Asks(f, 0, 0, 0, 1, 0 - 5) BY <2>1, DueNet, ShallAsks
+  <2>3. 0 - 5 = -5 OBVIOUS
+  <2> QED BY <2>2, <2>3
+<1>2. ASSUME e.negative = FALSE PROVE T!Shall(y, e, f) = Asks(f, 0, 0, 1, 0, 7)
+  <2>1. T!CreditDue(y, e) = 7 /\ T!ChargeDue(e) = 0 BY <1>2, DueNet
+  <2>2. T!Shall(y, e, f) = Asks(f, 0, 0, 1, 0, 7 - 0) BY <2>1, DueNet, ShallAsks
+  <2>3. 7 - 0 = 7 OBVIOUS
+  <2> QED BY <2>2, <2>3
+<1> QED BY <1>1, <1>2
 
-LEMMA InitSame == Same(F!Start, T!Start)
-BY DEF Same, Inv, ProdOf, Match, RowOf, F!Start, T!Start, F!Slots, F!NoRow
-
-LEMMA StepManual ==
-  ASSUME NEW x, NEW y, NEW e \in Events, Same(x, y),
-         T!Legal(y, e), e.event = "manual"
-  PROVE  Same(F!After(x, e), T!After(y, e))
-<1> DEFINE t == x.slots
-           y2 == [prod |-> "ord", c124 |-> TRUE, c2531 |-> FALSE,
-                  c131 |-> FALSE, d131 |-> FALSE]
-<1>1. y.prod = "none" BY DEF T!Legal
-<1>2. ~y.c124 /\ ~y.c2531 /\ ~y.c131 /\ ~y.d131 BY <1>1 DEF Same, Inv
-<1>3. /\ t["c24"] = F!NoRow /\ t["c25"] = F!NoRow
-      /\ t["c31"] = F!NoRow /\ t["d31"] = F!NoRow
-      /\ DOMAIN t = {"c24", "c25", "c31", "d31"}
-  BY <1>2 DEF Same, Match, RowOf
-<1>4. F!UntypedFound(t, "1to24") = "none" BY <1>3 DEF F!UntypedFound, F!NoRow
-<1>5. F!PostUntyped(t, "1to24", 24) = [t EXCEPT !["c24"] = F!LiveRow(24)]
-  BY <1>4 DEF F!PostUntyped, F!SlotOf
-<1>6. F!After(x, e) = [product |-> "ordinary", manual |-> TRUE,
-                       slots |-> [t EXCEPT !["c24"] = F!LiveRow(24)]]
-  BY <1>5 DEF F!After
-<1>7. T!After(y, e) = y2 BY DEF T!After
-<1>8. Match([t EXCEPT !["c24"] = F!LiveRow(24)], y2)
-  BY <1>3 DEF Match, RowOf
-<1>9. Inv(y2) BY DEF Inv
-<1> QED BY <1>6, <1>7, <1>8, <1>9 DEF Same, ProdOf
-
-LEMMA StepMonthly ==
-  ASSUME NEW x, NEW y, NEW e \in Events, Same(x, y),
-         T!Legal(y, e), e.event = "monthly"
-  PROVE  Same(F!After(x, e), T!After(y, e))
-<1> DEFINE t == x.slots
-<1>1. y.prod \in {"none", "ord"} BY DEF T!Legal
-<1>0. F!After(x, e) =
-        [product |-> "ordinary", manual |-> x.manual,
-         slots |-> IF x.manual
-                   THEN F!PostUntyped(F!PostUntyped(t, "1to24", 24), "25to31", 7)
-                   ELSE F!PostUntyped(t, "1to31", 31)]
-  BY DEF F!After
-<1>2. CASE y.c124
-  <2>1. y.prod = "ord" /\ ~y.d131 /\ ~y.c131 BY <1>1, <1>2 DEF Same, Inv
-  <2>2. x.manual = TRUE BY <1>2 DEF Same
-  <2>3. /\ t["c24"] = F!LiveRow(24) /\ t["c25"] = RowOf(y.c2531, 7)
-        /\ t["c31"] = F!NoRow /\ t["d31"] = F!NoRow
-        /\ DOMAIN t = {"c24", "c25", "c31", "d31"}
-    BY <2>1, <1>2 DEF Same, Match, RowOf
-  <2>4. F!UntypedFound(t, "1to24") = "c24" BY <2>3 DEF F!UntypedFound, F!LiveRow
-  <2>5. F!PostUntyped(t, "1to24", 24) = t BY <2>3, <2>4 DEF F!PostUntyped, F!LiveRow
-  <2> DEFINE y2 == [prod |-> "ord", c124 |-> TRUE, c2531 |-> TRUE,
-                    c131 |-> FALSE, d131 |-> FALSE]
-  <2>6. T!After(y, e) = y2 BY <1>2 DEF T!After
-  <2>7. Match(F!PostUntyped(t, "25to31", 7), y2)
-    <3>1. CASE y.c2531
-      <4>1. t["c25"] = F!LiveRow(7) BY <2>3, <3>1 DEF RowOf
-      <4>2. F!UntypedFound(t, "25to31") = "c25" BY <4>1 DEF F!UntypedFound, F!LiveRow
-      <4>3. F!PostUntyped(t, "25to31", 7) = t BY <4>1, <4>2 DEF F!PostUntyped, F!LiveRow
-      <4> QED BY <2>3, <4>1, <4>3 DEF Match, RowOf, T!CAmt
-    <3>2. CASE ~y.c2531
-      <4>1. t["c25"] = F!NoRow BY <2>3, <3>2 DEF RowOf
-      <4>2. F!UntypedFound(t, "25to31") = "none" BY <2>3, <4>1 DEF F!UntypedFound, F!NoRow
-      <4>3. F!PostUntyped(t, "25to31", 7) = [t EXCEPT !["c25"] = F!LiveRow(7)]
-        BY <4>2 DEF F!PostUntyped, F!SlotOf
-      <4> QED BY <2>3, <4>3 DEF Match, RowOf, T!CAmt
-    <3> QED BY <3>1, <3>2 DEF Same, Inv
-  <2>8. Inv(y2) BY DEF Inv
-  <2> QED BY <1>0, <2>2, <2>5, <2>6, <2>7, <2>8 DEF Same, ProdOf
-<1>3. CASE ~y.c124
-  <2>1. ~y.c2531 /\ ~y.d131 BY <1>1, <1>3 DEF Same, Inv
-  <2>2. x.manual = FALSE BY <1>3 DEF Same, Inv
-  <2>3. /\ t["c24"] = F!NoRow /\ t["c25"] = F!NoRow
-        /\ t["c31"] = RowOf(y.c131, T!CAmt(y.prod)) /\ t["d31"] = F!NoRow
-        /\ DOMAIN t = {"c24", "c25", "c31", "d31"}
-    BY <2>1, <1>3 DEF Same, Match, RowOf
-  <2> DEFINE y2 == [prod |-> "ord", c124 |-> FALSE, c2531 |-> FALSE,
-                    c131 |-> TRUE, d131 |-> FALSE]
-  <2>6. T!After(y, e) = y2 BY <1>3 DEF T!After
-  <2>7. Match(F!PostUntyped(t, "1to31", 31), y2)
-    <3>1. CASE y.c131
-      <4>0. y.prod = "ord" BY <1>1, <3>1 DEF Same, Inv
-      <4>1. t["c31"] = F!LiveRow(31) BY <2>3, <3>1, <4>0 DEF RowOf, T!CAmt
-      <4>2. F!UntypedFound(t, "1to31") = "c31" BY <2>3, <4>1 DEF F!UntypedFound, F!LiveRow, F!NoRow
-      <4>3. F!PostUntyped(t, "1to31", 31) = t BY <4>1, <4>2 DEF F!PostUntyped, F!LiveRow
-      <4> QED BY <2>3, <4>1, <4>3 DEF Match, RowOf, T!CAmt
-    <3>2. CASE ~y.c131
-      <4>1. t["c31"] = F!NoRow BY <2>3, <3>2 DEF RowOf
-      <4>2. F!UntypedFound(t, "1to31") = "none" BY <2>3, <4>1 DEF F!UntypedFound, F!NoRow
-      <4>3. F!PostUntyped(t, "1to31", 31) = [t EXCEPT !["c31"] = F!LiveRow(31)]
-        BY <4>2 DEF F!PostUntyped, F!SlotOf
-      <4> QED BY <2>3, <4>3 DEF Match, RowOf, T!CAmt
-    <3> QED BY <3>1, <3>2 DEF Same, Inv
-  <2>8. Inv(y2) BY DEF Inv
-  <2> QED BY <1>0, <2>2, <2>6, <2>7, <2>8 DEF Same, ProdOf
-<1> QED BY <1>2, <1>3 DEF Same, Inv
-
-LEMMA StepNet ==
-  ASSUME NEW x, NEW y, NEW e \in Events, Same(x, y),
-         T!Legal(y, e), e.event = "net"
-  PROVE  Same(F!After(x, e), T!After(y, e))
-<1> DEFINE t == x.slots
-           a == IF e.negative THEN -5 ELSE 7
-           y2 == [prod |-> "net", c124 |-> FALSE, c2531 |-> FALSE,
-                  c131 |-> ~e.negative, d131 |-> e.negative]
-<1>1. e.negative \in BOOLEAN BY DEF Events
-<1>2. y.prod \in {"none", "net"} BY DEF T!Legal
-<1>3. ~y.c124 /\ ~y.c2531 /\ ~(y.c131 /\ y.d131) BY <1>2 DEF Same, Inv
-<1>4. y.c131 => T!CAmt(y.prod) = 7 BY <1>2 DEF Same, Inv, T!CAmt
-<1>5. /\ t["c24"] = F!NoRow /\ t["c25"] = F!NoRow
-      /\ t["c31"] = RowOf(y.c131, 7) /\ t["d31"] = RowOf(y.d131, -5)
-      /\ DOMAIN t = {"c24", "c25", "c31", "d31"}
-  BY <1>3, <1>4 DEF Same, Match, RowOf
-<1>6. F!After(x, e) = [product |-> "net", manual |-> x.manual,
-                       slots |-> F!PostUntyped(t, "1to31", a)]
-  BY DEF F!After
-<1>7. T!After(y, e) = y2 BY DEF T!After
-<1>8. Match(F!PostUntyped(t, "1to31", a), y2)
-  <2>1. CASE y.d131
-    <3>1. t["c31"] = F!NoRow /\ t["d31"] = F!LiveRow(-5) BY <1>3, <1>5, <2>1 DEF Same, Inv, RowOf
-    <3>2. F!UntypedFound(t, "1to31") = "d31" BY <1>5, <3>1 DEF F!UntypedFound, F!NoRow, F!LiveRow
-    <3>3. CASE e.negative
-      <4>1. F!PostUntyped(t, "1to31", a) = t BY <3>1, <3>2, <3>3 DEF F!PostUntyped, F!LiveRow
-      <4> QED BY <1>5, <3>1, <3>3, <4>1 DEF Match, RowOf, T!CAmt
-    <3>4. CASE ~e.negative
-      <4>1. F!PostUntyped(t, "1to31", a)
-              = [[t EXCEPT !["d31"] = F!NoRow] EXCEPT !["c31"] = F!LiveRow(7)]
-        BY <3>1, <3>2, <3>4 DEF F!PostUntyped, F!LiveRow, F!SlotOf
-      <4> QED BY <1>5, <3>4, <4>1 DEF Match, RowOf, T!CAmt
-    <3> QED BY <1>1, <3>3, <3>4
-  <2>2. CASE y.c131
-    <3>1. t["c31"] = F!LiveRow(7) /\ t["d31"] = F!NoRow BY <1>3, <1>5, <2>2 DEF Same, Inv, RowOf
-    <3>2. F!UntypedFound(t, "1to31") = "c31" BY <1>5, <3>1 DEF F!UntypedFound, F!NoRow, F!LiveRow
-    <3>3. CASE e.negative
-      <4>1. F!PostUntyped(t, "1to31", a)
-              = [[t EXCEPT !["c31"] = F!NoRow] EXCEPT !["d31"] = F!LiveRow(-5)]
-        BY <3>1, <3>2, <3>3 DEF F!PostUntyped, F!LiveRow, F!SlotOf
-      <4> QED BY <1>5, <3>3, <4>1 DEF Match, RowOf, T!CAmt
-    <3>4. CASE ~e.negative
-      <4>1. F!PostUntyped(t, "1to31", a) = t BY <3>1, <3>2, <3>4 DEF F!PostUntyped, F!LiveRow
-      <4> QED BY <1>5, <3>1, <3>4, <4>1 DEF Match, RowOf, T!CAmt
-    <3> QED BY <1>1, <3>3, <3>4
-  <2>3. CASE ~y.c131 /\ ~y.d131
-    <3>1. t["c31"] = F!NoRow /\ t["d31"] = F!NoRow BY <1>5, <2>3 DEF RowOf
-    <3>2. F!UntypedFound(t, "1to31") = "none" BY <1>5, <3>1 DEF F!UntypedFound, F!NoRow
-    <3>3. CASE e.negative
-      <4>1. F!PostUntyped(t, "1to31", a) = [t EXCEPT !["d31"] = F!LiveRow(-5)]
-        BY <3>2, <3>3 DEF F!PostUntyped, F!SlotOf
-      <4> QED BY <1>5, <3>1, <3>3, <4>1 DEF Match, RowOf, T!CAmt
-    <3>4. CASE ~e.negative
-      <4>1. F!PostUntyped(t, "1to31", a) = [t EXCEPT !["c31"] = F!LiveRow(7)]
-        BY <3>2, <3>4 DEF F!PostUntyped, F!SlotOf
-      <4> QED BY <1>5, <3>1, <3>4, <4>1 DEF Match, RowOf, T!CAmt
-    <3> QED BY <1>1, <3>3, <3>4
-  <2> QED BY <2>1, <2>2, <2>3 DEF Same, Inv
-<1>9. Inv(y2) BY <1>1 DEF Inv
-<1>10. x.manual = FALSE BY <1>3 DEF Same, Inv
-<1> QED BY <1>6, <1>7, <1>8, <1>9, <1>10 DEF Same, ProdOf
-
-LEMMA StepSplit ==
-  ASSUME NEW x, NEW y, NEW e \in Events, Same(x, y),
-         T!Legal(y, e), e.event = "split"
-  PROVE  Same(F!After(x, e), T!After(y, e))
-<1> DEFINE t == x.slots
-           ca == IF e.earns THEN 7 ELSE 0
-           oa == IF e.owes THEN -5 ELSE 0
-           s1 == F!PostTyped(t, FALSE, ca)
-           y2 == [prod |-> "split", c124 |-> FALSE, c2531 |-> FALSE,
-                  c131 |-> e.earns, d131 |-> e.owes]
-<1>1. e.earns \in BOOLEAN /\ e.owes \in BOOLEAN BY DEF Events
-<1>2. y.prod \in {"none", "split"} BY DEF T!Legal
-<1>3. ~y.c124 /\ ~y.c2531 BY <1>2 DEF Same, Inv
-<1>4. y.c131 => T!CAmt(y.prod) = 7 BY <1>2 DEF Same, Inv, T!CAmt
-<1>5. /\ t["c24"] = F!NoRow /\ t["c25"] = F!NoRow
-      /\ t["c31"] = RowOf(y.c131, 7) /\ t["d31"] = RowOf(y.d131, -5)
-      /\ DOMAIN t = {"c24", "c25", "c31", "d31"}
-  BY <1>3, <1>4 DEF Same, Match, RowOf
-<1>6. F!After(x, e) = [product |-> "split", manual |-> x.manual,
-                       slots |-> F!PostTyped(s1, TRUE, oa)]
-  BY DEF F!After
-<1>7. T!After(y, e) = y2 BY DEF T!After
-\* The credit step sets the credit slot and leaves the others.
-<1>8. /\ s1["c24"] = F!NoRow /\ s1["c25"] = F!NoRow
-      /\ s1["c31"] = RowOf(e.earns, 7) /\ s1["d31"] = RowOf(y.d131, -5)
-      /\ DOMAIN s1 = {"c24", "c25", "c31", "d31"}
-  <2>1. CASE y.c131
-    <3>1. t["c31"] = F!LiveRow(7) BY <1>5, <2>1 DEF RowOf
-    <3>2. F!TypedFound(t, FALSE) = "c31" BY <1>5, <3>1 DEF F!TypedFound, F!NoRow, F!LiveRow
-    <3>3. CASE e.earns
-      <4>1. s1 = t BY <3>1, <3>2, <3>3 DEF F!PostTyped, F!LiveRow
-      <4> QED BY <1>5, <3>1, <3>3, <4>1 DEF RowOf
-    <3>4. CASE ~e.earns
-      <4>1. s1 = [t EXCEPT !["c31"] = F!NoRow] BY <3>1, <3>2, <3>4 DEF F!PostTyped, F!LiveRow
-      <4> QED BY <1>5, <3>4, <4>1 DEF RowOf
-    <3> QED BY <1>1, <3>3, <3>4
-  <2>2. CASE ~y.c131
-    <3>1. t["c31"] = F!NoRow BY <1>5, <2>2 DEF RowOf
-    <3>2. F!TypedFound(t, FALSE) = "none" BY <1>5, <3>1 DEF F!TypedFound, F!NoRow
-    <3>3. CASE e.earns
-      <4>1. s1 = [t EXCEPT !["c31"] = F!LiveRow(7)] BY <3>2, <3>3 DEF F!PostTyped, F!SlotOf
-      <4> QED BY <1>5, <3>3, <4>1 DEF RowOf
-    <3>4. CASE ~e.earns
-      <4>1. s1 = t BY <3>2, <3>4 DEF F!PostTyped
-      <4> QED BY <1>5, <3>1, <3>4, <4>1 DEF RowOf
-    <3> QED BY <1>1, <3>3, <3>4
-  <2> QED BY <2>1, <2>2 DEF Same, Inv
-\* The overdraft step sets the overdraft slot and leaves the others.
-<1>9. Match(F!PostTyped(s1, TRUE, oa), y2)
-  <2>1. CASE y.d131
-    <3>1. s1["d31"] = F!LiveRow(-5) BY <1>8, <2>1 DEF RowOf
-    <3>2. F!TypedFound(s1, TRUE) = "d31" BY <3>1 DEF F!TypedFound, F!LiveRow
-    <3>3. CASE e.owes
-      <4>1. F!PostTyped(s1, TRUE, oa) = s1 BY <3>1, <3>2, <3>3 DEF F!PostTyped, F!LiveRow
-      <4> QED BY <1>8, <3>1, <3>3, <4>1 DEF Match, RowOf, T!CAmt
-    <3>4. CASE ~e.owes
-      <4>1. F!PostTyped(s1, TRUE, oa) = [s1 EXCEPT !["d31"] = F!NoRow]
-        BY <3>1, <3>2, <3>4 DEF F!PostTyped, F!LiveRow
-      <4> QED BY <1>8, <3>4, <4>1 DEF Match, RowOf, T!CAmt
-    <3> QED BY <1>1, <3>3, <3>4
-  <2>2. CASE ~y.d131
-    <3>1. s1["d31"] = F!NoRow BY <1>8, <2>2 DEF RowOf
-    <3>2. F!TypedFound(s1, TRUE) = "none" BY <3>1 DEF F!TypedFound, F!NoRow
-    <3>3. CASE e.owes
-      <4>1. F!PostTyped(s1, TRUE, oa) = [s1 EXCEPT !["d31"] = F!LiveRow(-5)]
-        BY <3>2, <3>3 DEF F!PostTyped, F!SlotOf
-      <4> QED BY <1>8, <3>3, <4>1 DEF Match, RowOf, T!CAmt
-    <3>4. CASE ~e.owes
-      <4>1. F!PostTyped(s1, TRUE, oa) = s1 BY <3>2, <3>4 DEF F!PostTyped
-      <4> QED BY <1>8, <3>1, <3>4, <4>1 DEF Match, RowOf, T!CAmt
-    <3> QED BY <1>1, <3>3, <3>4
-  <2> QED BY <2>1, <2>2 DEF Same, Inv
-<1>10. Inv(y2) BY <1>1 DEF Inv
-<1>11. x.manual = FALSE BY <1>3 DEF Same, Inv
-<1> QED BY <1>6, <1>7, <1>9, <1>10, <1>11 DEF Same, ProdOf
-
-LEMMA StepSame ==
-  ASSUME NEW x, NEW y, NEW e \in Events, Same(x, y), T!Legal(y, e)
-  PROVE  Same(F!After(x, e), T!After(y, e))
-BY StepManual, StepMonthly, StepNet, StepSplit DEF Events
-
-\* A row and its flag count and weigh the same.
-LEMMA RowFacts ==
-  ASSUME NEW b \in BOOLEAN, NEW n \in Int
-  PROVE  /\ F!CountOf(RowOf(b, n)) = T!B(b)
-         /\ F!AmtOf(RowOf(b, n)) = n * T!B(b)
-BY DEF RowOf, F!CountOf, F!AmtOf, T!B, F!LiveRow, F!NoRow
-
-\* From two such states, the effects agree.
-LEMMA EffectMatch ==
-  ASSUME NEW sl, NEW y, Inv(y), Match(sl, y)
-  PROVE  [creditDays1to24  |-> F!CountOf(sl["c24"]),
-          creditDays25to31 |-> F!CountOf(sl["c25"]),
-          creditDays1to31  |-> F!CountOf(sl["c31"]),
-          debitDays1to31   |-> F!CountOf(sl["d31"]),
-          other            |-> 0,
-          balance          |-> F!AmtOf(sl["c24"]) + F!AmtOf(sl["c25"])
-                               + F!AmtOf(sl["c31"]) + F!AmtOf(sl["d31"]),
-          amountChanged    |-> FALSE]
-         = EffOf(y.prod, y.c124, y.c2531, y.c131, y.d131)
-<1>1. T!CAmt(y.prod) \in Int BY DEF T!CAmt
-<1>2. /\ F!CountOf(sl["c24"]) = T!B(y.c124) /\ F!AmtOf(sl["c24"]) = 24 * T!B(y.c124)
-      /\ F!CountOf(sl["c25"]) = T!B(y.c2531) /\ F!AmtOf(sl["c25"]) = 7 * T!B(y.c2531)
-      /\ F!CountOf(sl["c31"]) = T!B(y.c131)
-      /\ F!AmtOf(sl["c31"]) = T!CAmt(y.prod) * T!B(y.c131)
-      /\ F!CountOf(sl["d31"]) = T!B(y.d131) /\ F!AmtOf(sl["d31"]) = -5 * T!B(y.d131)
-  <2>1. F!CountOf(RowOf(y.c124, 24)) = T!B(y.c124)
-        /\ F!AmtOf(RowOf(y.c124, 24)) = 24 * T!B(y.c124)
-    BY RowFacts DEF Inv
-  <2>2. F!CountOf(RowOf(y.c2531, 7)) = T!B(y.c2531)
-        /\ F!AmtOf(RowOf(y.c2531, 7)) = 7 * T!B(y.c2531)
-    BY RowFacts DEF Inv
-  <2>3. F!CountOf(RowOf(y.c131, T!CAmt(y.prod))) = T!B(y.c131)
-        /\ F!AmtOf(RowOf(y.c131, T!CAmt(y.prod))) = T!CAmt(y.prod) * T!B(y.c131)
-    BY <1>1, RowFacts DEF Inv
-  <2>4. F!CountOf(RowOf(y.d131, -5)) = T!B(y.d131)
-        /\ F!AmtOf(RowOf(y.d131, -5)) = -5 * T!B(y.d131)
-    <3>1. -5 \in Int OBVIOUS
-    <3>2. F!AmtOf(RowOf(y.d131, -5)) = (-5) * T!B(y.d131) BY <3>1, RowFacts DEF Inv
-    <3>3. F!CountOf(RowOf(y.d131, -5)) = T!B(y.d131) BY <3>1, RowFacts DEF Inv
-    <3>4. (-5) * T!B(y.d131) = -5 * T!B(y.d131) BY DEF T!B
-    <3> QED BY <3>2, <3>3, <3>4
-  <2> QED BY <2>1, <2>2, <2>3, <2>4 DEF Match
-<1>3. /\ T!B(y.c124) \in Int /\ T!B(y.c2531) \in Int
-      /\ T!B(y.c131) \in Int /\ T!B(y.d131) \in Int
-  BY DEF T!B
-<1> QED BY <1>1, <1>2, <1>3 DEF EffOf
-
-\* At two such states, the two translations give the same four answers.
-LEMMA AgreeSame ==
-  ASSUME NEW x, NEW y, Same(x, y)
-  PROVE  AgreeAt(x, y)
-<1> SUFFICES ASSUME NEW e \in Events
-             PROVE  /\ F!Legal(x, e) = T!Legal(y, e)
-                    /\ F!Legal(x, e) =>
-                         /\ (F!When(e) /\ F!While(x, e)) = (T!When(e) /\ T!While(y, e))
-                         /\ F!Effect(x, e) = T!Effect(y, e)
-                         /\ (F!When(e) /\ F!While(x, e)) =>
-                              \A f \in Effects(e) : F!Shall(x, e, f) = T!Shall(y, e, f)
-  BY DEF AgreeAt
-<1>1. F!Legal(x, e) = T!Legal(y, e)
-  BY DEF Same, Inv, ProdOf, F!Legal, T!Legal, Events
-<1>2. F!When(e) = T!When(e) /\ F!While(x, e) = T!While(y, e)
-  BY DEF F!When, T!When, F!While, T!While
-<1>3. ASSUME F!Legal(x, e) PROVE F!Effect(x, e) = T!Effect(y, e)
-  <2>1. T!Legal(y, e) BY <1>1, <1>3
-  <2>2. Same(F!After(x, e), T!After(y, e)) BY <2>1, StepSame
-  <2>3. Inv(T!After(y, e)) /\ Match(F!After(x, e).slots, T!After(y, e)) BY <2>2 DEF Same
-  <2>4. F!Effect(x, e) =
-          [creditDays1to24  |-> F!CountOf(F!After(x, e).slots["c24"]),
-           creditDays25to31 |-> F!CountOf(F!After(x, e).slots["c25"]),
-           creditDays1to31  |-> F!CountOf(F!After(x, e).slots["c31"]),
-           debitDays1to31   |-> F!CountOf(F!After(x, e).slots["d31"]),
-           other            |-> 0,
-           balance          |-> F!AmtOf(F!After(x, e).slots["c24"])
-                                + F!AmtOf(F!After(x, e).slots["c25"])
-                                + F!AmtOf(F!After(x, e).slots["c31"])
-                                + F!AmtOf(F!After(x, e).slots["d31"]),
-           amountChanged    |-> FALSE]
-    BY DEF F!Effect
-  <2> QED BY <2>3, <2>4, EffectMatch, EffectOfAfter
-<1>4. ASSUME NEW f \in Effects(e) PROVE F!Shall(x, e, f) = T!Shall(y, e, f)
-  <2>0. f.amountChanged \in BOOLEAN BY DEF Effects, Events
-  <2>1. F!Cutoff(x) = y.c124 BY DEF Same, Inv, Match, RowOf, F!Cutoff, F!LiveRow, F!NoRow
-  <2>2. /\ F!Expected(x, e).c24 = T!Want(y, e).c124
-        /\ F!Expected(x, e).c25 = T!Want(y, e).c2531
-        /\ F!Expected(x, e).c31 = T!Want(y, e).c131
-        /\ F!Expected(x, e).d31 = T!Want(y, e).d131
-        /\ F!Expected(x, e).bal = T!Want(y, e).bal
-    <3>1. CASE e.event = "manual" BY <3>1 DEF F!Expected, T!Want
-    <3>2. CASE e.event = "monthly" /\ y.c124 BY <2>1, <3>2 DEF F!Expected, T!Want
-    <3>3. CASE e.event = "monthly" /\ ~y.c124 BY <2>1, <3>3 DEF F!Expected, T!Want
-    <3>4. CASE e.event = "net" /\ e.negative BY <3>4 DEF F!Expected, T!Want
-    <3>5. CASE e.event = "net" /\ ~e.negative BY <3>5 DEF F!Expected, T!Want
-    <3>6. CASE e.event = "split" BY <3>6 DEF F!Expected, T!Want, T!B
-    <3> QED BY <3>1, <3>2, <3>3, <3>4, <3>5, <3>6 DEF Events, Same, Inv
-  <2> QED BY <2>0, <2>2 DEF F!Shall, T!Shall
+LEMMA SplitAsks ==
+  ASSUME NEW y, NEW e, NEW f, e.event = "split"
+  PROVE  /\ e.earns = TRUE /\ e.owes = TRUE => T!Shall(y, e, f) = Asks(f, 0, 0, 1, 1, 2)
+         /\ e.earns = TRUE /\ e.owes = FALSE => T!Shall(y, e, f) = Asks(f, 0, 0, 1, 0, 7)
+         /\ e.earns = FALSE /\ e.owes = TRUE => T!Shall(y, e, f) = Asks(f, 0, 0, 0, 1, -5)
+         /\ e.earns = FALSE /\ e.owes = FALSE => T!Shall(y, e, f) = Asks(f, 0, 0, 0, 0, 0)
+<1>1. ASSUME e.earns = TRUE, e.owes = TRUE PROVE T!Shall(y, e, f) = Asks(f, 0, 0, 1, 1, 2)
+  <2>1. T!CreditDue(y, e) = 7 /\ T!ChargeDue(e) = 5 BY <1>1, DueSplit
+  <2>2. T!Shall(y, e, f) = Asks(f, 0, 0, 1, 1, 7 - 5) BY <2>1, DueSplit, ShallAsks
+  <2>3. 7 - 5 = 2 OBVIOUS
+  <2> QED BY <2>2, <2>3
+<1>2. ASSUME e.earns = TRUE, e.owes = FALSE PROVE T!Shall(y, e, f) = Asks(f, 0, 0, 1, 0, 7)
+  <2>1. T!CreditDue(y, e) = 7 /\ T!ChargeDue(e) = 0 BY <1>2, DueSplit
+  <2>2. T!Shall(y, e, f) = Asks(f, 0, 0, 1, 0, 7 - 0) BY <2>1, DueSplit, ShallAsks
+  <2>3. 7 - 0 = 7 OBVIOUS
+  <2> QED BY <2>2, <2>3
+<1>3. ASSUME e.earns = FALSE, e.owes = TRUE PROVE T!Shall(y, e, f) = Asks(f, 0, 0, 0, 1, -5)
+  <2>1. T!CreditDue(y, e) = 0 /\ T!ChargeDue(e) = 5 BY <1>3, DueSplit
+  <2>2. T!Shall(y, e, f) = Asks(f, 0, 0, 0, 1, 0 - 5) BY <2>1, DueSplit, ShallAsks
+  <2>3. 0 - 5 = -5 OBVIOUS
+  <2> QED BY <2>2, <2>3
+<1>4. ASSUME e.earns = FALSE, e.owes = FALSE PROVE T!Shall(y, e, f) = Asks(f, 0, 0, 0, 0, 0)
+  <2>1. T!CreditDue(y, e) = 0 /\ T!ChargeDue(e) = 0 BY <1>4, DueSplit
+  <2>2. T!Shall(y, e, f) = Asks(f, 0, 0, 0, 0, 0 - 0) BY <2>1, DueSplit, ShallAsks
+  <2>3. 0 - 0 = 0 OBVIOUS
+  <2> QED BY <2>2, <2>3
 <1> QED BY <1>1, <1>2, <1>3, <1>4
 
+LEMMA WholeAsks ==
+  ASSUME NEW y, NEW e, NEW f, e.event \in {"monthly", "postByHand", "jobStore"}, y.rows.early = FALSE
+  PROVE  T!Shall(y, e, f) = Asks(f, 0, 0, 1, 0, 31)
+<1>1. T!Shall(y, e, f) = Asks(f, 0, 0, 1, 0, 31 - 0) BY DueWhole, ShallAsks
+<1>2. 31 - 0 = 31 OBVIOUS
+<1> QED BY <1>1, <1>2
+
+\* The numbers b counts for each set of live postings.
+Counts(m, n, c, d, t) ==
+  [creditDays1to24 |-> m, creditDays25to31 |-> n, creditDays1to31 |-> c,
+   debitDays1to31 |-> d, other |-> 0, balance |-> t, amountChanged |-> FALSE]
+
+LEMMA OneIfEach ==
+  /\ T!OneIf(TRUE) = 1 /\ T!OneIf(FALSE) = 0
+  /\ T!OneIf(0 > 0) = 0 /\ T!OneIf(5 > 0) = 1 /\ T!OneIf(7 > 0) = 1 /\ T!OneIf(31 > 0) = 1
+BY DEF T!OneIf
+
+LEMMA CountEach ==
+  /\ T!Counted(T!NoRows) = Counts(0, 0, 0, 0, 0)
+  /\ T!Counted(RowsEarly) = Counts(1, 0, 0, 0, 24)
+  /\ T!Counted(RowsBoth) = Counts(1, 1, 0, 0, 31)
+  /\ T!Counted(RowsWhole) = Counts(0, 0, 1, 0, 31)
+  /\ T!Counted(T!NetRows(TRUE)) = Counts(0, 0, 0, 1, -5)
+  /\ T!Counted(T!NetRows(FALSE)) = Counts(0, 0, 1, 0, 7)
+  /\ T!Counted(T!SplitRows(TRUE, TRUE)) = Counts(0, 0, 1, 1, 2)
+  /\ T!Counted(T!SplitRows(TRUE, FALSE)) = Counts(0, 0, 1, 0, 7)
+  /\ T!Counted(T!SplitRows(FALSE, TRUE)) = Counts(0, 0, 0, 1, -5)
+  /\ T!Counted(T!SplitRows(FALSE, FALSE)) = Counts(0, 0, 0, 0, 0)
+<1>1. T!Counted(T!NoRows) = Counts(0, 0, 0, 0, 0)
+  <2>1. /\ T!NoRows.early = FALSE /\ T!NoRows.late = FALSE
+        /\ T!NoRows.credit = 0 /\ T!NoRows.charge = 0
+    BY DEF T!NoRows
+  <2>2. (24 * 0) + (7 * 0) + 0 - 0 = 0 OBVIOUS
+  <2> QED BY <2>1, <2>2, OneIfEach DEF T!Counted, Counts
+<1>2. T!Counted(RowsEarly) = Counts(1, 0, 0, 0, 24)
+  <2>1. /\ RowsEarly.early = TRUE /\ RowsEarly.late = FALSE
+        /\ RowsEarly.credit = 0 /\ RowsEarly.charge = 0
+    BY DEF RowsEarly
+  <2>2. (24 * 1) + (7 * 0) + 0 - 0 = 24 OBVIOUS
+  <2> QED BY <2>1, <2>2, OneIfEach DEF T!Counted, Counts
+<1>3. T!Counted(RowsBoth) = Counts(1, 1, 0, 0, 31)
+  <2>1. /\ RowsBoth.early = TRUE /\ RowsBoth.late = TRUE
+        /\ RowsBoth.credit = 0 /\ RowsBoth.charge = 0
+    BY DEF RowsBoth
+  <2>2. (24 * 1) + (7 * 1) + 0 - 0 = 31 OBVIOUS
+  <2> QED BY <2>1, <2>2, OneIfEach DEF T!Counted, Counts
+<1>4. T!Counted(RowsWhole) = Counts(0, 0, 1, 0, 31)
+  <2>1. /\ RowsWhole.early = FALSE /\ RowsWhole.late = FALSE
+        /\ RowsWhole.credit = 31 /\ RowsWhole.charge = 0
+    BY DEF RowsWhole
+  <2>2. (24 * 0) + (7 * 0) + 31 - 0 = 31 OBVIOUS
+  <2> QED BY <2>1, <2>2, OneIfEach DEF T!Counted, Counts
+<1>5. T!Counted(T!NetRows(TRUE)) = Counts(0, 0, 0, 1, -5)
+  <2>1. /\ T!NetRows(TRUE).early = FALSE /\ T!NetRows(TRUE).late = FALSE
+        /\ T!NetRows(TRUE).credit = 0 /\ T!NetRows(TRUE).charge = 5
+    BY DEF T!NetRows
+  <2>2. (24 * 0) + (7 * 0) + 0 - 5 = -5 OBVIOUS
+  <2> QED BY <2>1, <2>2, OneIfEach DEF T!Counted, Counts
+<1>6. T!Counted(T!NetRows(FALSE)) = Counts(0, 0, 1, 0, 7)
+  <2>1. /\ T!NetRows(FALSE).early = FALSE /\ T!NetRows(FALSE).late = FALSE
+        /\ T!NetRows(FALSE).credit = 7 /\ T!NetRows(FALSE).charge = 0
+    BY DEF T!NetRows
+  <2>2. (24 * 0) + (7 * 0) + 7 - 0 = 7 OBVIOUS
+  <2> QED BY <2>1, <2>2, OneIfEach DEF T!Counted, Counts
+<1>7. T!Counted(T!SplitRows(TRUE, TRUE)) = Counts(0, 0, 1, 1, 2)
+  <2>1. /\ T!SplitRows(TRUE, TRUE).early = FALSE /\ T!SplitRows(TRUE, TRUE).late = FALSE
+        /\ T!SplitRows(TRUE, TRUE).credit = 7 /\ T!SplitRows(TRUE, TRUE).charge = 5
+    BY DEF T!SplitRows
+  <2>2. (24 * 0) + (7 * 0) + 7 - 5 = 2 OBVIOUS
+  <2> QED BY <2>1, <2>2, OneIfEach DEF T!Counted, Counts
+<1>8. T!Counted(T!SplitRows(TRUE, FALSE)) = Counts(0, 0, 1, 0, 7)
+  <2>1. /\ T!SplitRows(TRUE, FALSE).early = FALSE /\ T!SplitRows(TRUE, FALSE).late = FALSE
+        /\ T!SplitRows(TRUE, FALSE).credit = 7 /\ T!SplitRows(TRUE, FALSE).charge = 0
+    BY DEF T!SplitRows
+  <2>2. (24 * 0) + (7 * 0) + 7 - 0 = 7 OBVIOUS
+  <2> QED BY <2>1, <2>2, OneIfEach DEF T!Counted, Counts
+<1>9. T!Counted(T!SplitRows(FALSE, TRUE)) = Counts(0, 0, 0, 1, -5)
+  <2>1. /\ T!SplitRows(FALSE, TRUE).early = FALSE /\ T!SplitRows(FALSE, TRUE).late = FALSE
+        /\ T!SplitRows(FALSE, TRUE).credit = 0 /\ T!SplitRows(FALSE, TRUE).charge = 5
+    BY DEF T!SplitRows
+  <2>2. (24 * 0) + (7 * 0) + 0 - 5 = -5 OBVIOUS
+  <2> QED BY <2>1, <2>2, OneIfEach DEF T!Counted, Counts
+<1>10. T!Counted(T!SplitRows(FALSE, FALSE)) = Counts(0, 0, 0, 0, 0)
+  <2>1. /\ T!SplitRows(FALSE, FALSE).early = FALSE /\ T!SplitRows(FALSE, FALSE).late = FALSE
+        /\ T!SplitRows(FALSE, FALSE).credit = 0 /\ T!SplitRows(FALSE, FALSE).charge = 0
+    BY DEF T!SplitRows
+  <2>2. (24 * 0) + (7 * 0) + 0 - 0 = 0 OBVIOUS
+  <2> QED BY <2>1, <2>2, OneIfEach DEF T!Counted, Counts
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7, <1>8, <1>9, <1>10
+
+LEMMA CountsAsks ==
+  ASSUME NEW m, NEW n, NEW c, NEW d, NEW t
+  PROVE  Asks(Counts(m, n, c, d, t), m, n, c, d, t)
+BY DEF Asks, Counts
+
+\* In every reached state the rule holds of the model's effect.
+LEMMA RuleReached ==
+  ASSUME NEW y, Reached(y)
+  PROVE  RuleAt(y)
+<1> SUFFICES ASSUME NEW e \in Events, T!Legal(y, e), T!When(e)
+             PROVE  T!Shall(y, e, T!Effect(y, e))
+  BY DEF RuleAt
+<1>1. CASE e.event = "manual"
+  <2>1. T!Effect(y, e) = T!Counted(RowsEarly)
+    BY <1>1 DEF T!Effect, T!After, RowsEarly
+  <2>2. /\ T!Divided(y, e) = TRUE /\ T!RestDue(y, e) = FALSE
+        /\ T!CreditDue(y, e) = 0 /\ T!ChargeDue(e) = 0
+    BY <1>1 DEF T!Divided, T!RestDue, T!CreditDue, T!ChargeDue
+  <2>3. (24 * 1) + (7 * 0) + 0 - 0 = 24 OBVIOUS
+  <2> QED BY <2>1, <2>2, <2>3, OneIfEach, CountEach DEF Counts, T!Shall
+<1>2. CASE e.event = "net"
+  <2>1. T!Effect(y, e) = T!Counted(T!NetRows(e.negative))
+    BY <1>2 DEF T!Effect, T!After
+  <2>2. e.negative \in BOOLEAN BY <1>2 DEF Events
+  <2>3. CASE e.negative = TRUE
+    BY <1>2, <2>1, <2>3, NetAsks, CountEach, CountsAsks
+  <2>4. CASE e.negative = FALSE
+    BY <1>2, <2>1, <2>4, NetAsks, CountEach, CountsAsks
+  <2> QED BY <2>2, <2>3, <2>4
+<1>3. CASE e.event = "split"
+  <2>1. T!Effect(y, e) = T!Counted(T!SplitRows(e.earns, e.owes))
+    BY <1>3 DEF T!Effect, T!After
+  <2>2. e.earns \in BOOLEAN /\ e.owes \in BOOLEAN BY <1>3 DEF Events
+  <2>3. CASE e.earns = TRUE /\ e.owes = TRUE
+    BY <1>3, <2>1, <2>3, SplitAsks, CountEach, CountsAsks
+  <2>4. CASE e.earns = TRUE /\ e.owes = FALSE
+    BY <1>3, <2>1, <2>4, SplitAsks, CountEach, CountsAsks
+  <2>5. CASE e.earns = FALSE /\ e.owes = TRUE
+    BY <1>3, <2>1, <2>5, SplitAsks, CountEach, CountsAsks
+  <2>6. CASE e.earns = FALSE /\ e.owes = FALSE
+    BY <1>3, <2>1, <2>6, SplitAsks, CountEach, CountsAsks
+  <2> QED BY <2>2, <2>3, <2>4, <2>5, <2>6
+<1>4. CASE e.event \in {"monthly", "postByHand", "jobStore"}
+  <2>1. y.rows \in OrdinaryKinds /\ T!Effect(y, e) = T!Counted(T!OrdinaryRows(y.rows))
+    <3>1. CASE e.event = "jobStore"
+      <4>1. y.reading BY <3>1 DEF T!Legal
+      <4>2. T!Effect(y, e) = T!Counted(T!StoredRows(y)) BY <3>1 DEF T!Effect, T!After
+      <4> QED BY <4>1, <4>2, StoredIsDue
+    <3>2. CASE e.event \in {"monthly", "postByHand"}
+      <4>1. y.product \in {"none", "ordinary"} BY <3>2 DEF T!Legal
+      <4>2. y.rows \in OrdinaryKinds
+        BY <4>1 DEF Reached, Idle, Busy, OrdinaryKinds, FullRows
+      <4>3. T!Effect(y, e) = T!Counted(T!OrdinaryRows(y.rows)) BY <3>2 DEF T!Effect, T!After
+      <4> QED BY <4>2, <4>3
+    <3> QED BY <1>4, <3>1, <3>2
+  <2>2. CASE y.rows = T!NoRows \/ y.rows = RowsWhole
+    <3>1. T!Effect(y, e) = T!Counted(RowsWhole) BY <2>1, <2>2, OrdinaryRun
+    <3>2. y.rows.early = FALSE BY <2>2 DEF T!NoRows, RowsWhole
+    <3> QED BY <1>4, <3>1, <3>2, WholeAsks, CountEach, CountsAsks
+  <2>3. CASE y.rows = RowsEarly \/ y.rows = RowsBoth
+    <3>1. T!Effect(y, e) = T!Counted(RowsBoth) BY <2>1, <2>3, OrdinaryRun
+    <3>2. y.rows.early = TRUE BY <2>3 DEF RowsEarly, RowsBoth
+    <3> QED BY <1>4, <3>1, <3>2 DEF T!Counted, T!OneIf, RowsBoth, T!Shall, T!Divided, T!RestDue, T!CreditDue, T!ChargeDue
+  <2> QED BY <2>1, <2>2, <2>3 DEF OrdinaryKinds, FullRows
+<1> QED BY <1>1, <1>2, <1>3, <1>4 DEF T!When
+
+THEOREM RuleProved == KeepsRule
+<1>1. RuleInit => Reached(state) BY StartReached DEF RuleInit
+<1>2. Reached(state) /\ [RuleNext]_state => Reached(state)'
+  BY StepReached DEF RuleNext
+<1>3. Reached(state) => RuleAt(state) BY RuleReached
+<1> QED BY <1>1, <1>2, <1>3, PTL DEF KeepsRule, RuleSpec
+
+\* Translation a's ledger of what b's operators leave.
+LEMMA LedgerFacts ==
+  /\ Ledger(T!NoRows) = F!NoPostings
+  /\ Ledger(RowsEarly) = [F!NoPostings EXCEPT !.c24 = TRUE]
+  /\ \A g \in BOOLEAN : Ledger(T!NetRows(g)) = F!PostedNet(g)
+  /\ \A c, d \in BOOLEAN : Ledger(T!SplitRows(c, d)) = F!PostedSplit(c, d)
+BY DEF Ledger, T!NoRows, RowsEarly, F!NoPostings, T!NetRows, T!SplitRows, F!PostedNet, F!PostedSplit
+
+LEMMA LedgerRun ==
+  ASSUME NEW r \in OrdinaryKinds
+  PROVE  /\ F!PostedThroughMarch(Ledger(r)) = Ledger(T!OrdinaryRows(r))
+         /\ (F!PostedThroughMarch(Ledger(r)) = Ledger(r)) = (T!OrdinaryRows(r) = r)
+<1>1. CASE r = T!NoRows
+  BY <1>1, OrdinaryRun DEF F!PostedThroughMarch, Ledger, T!NoRows, RowsWhole
+<1>2. CASE r = RowsEarly
+  BY <1>2, OrdinaryRun DEF F!PostedThroughMarch, Ledger, RowsEarly, RowsBoth
+<1>3. CASE r = RowsBoth
+  BY <1>3, OrdinaryRun DEF F!PostedThroughMarch, Ledger, RowsBoth
+<1>4. CASE r = RowsWhole
+  BY <1>4, OrdinaryRun DEF F!PostedThroughMarch, Ledger, RowsWhole
+<1> QED BY <1>1, <1>2, <1>3, <1>4 DEF OrdinaryKinds, FullRows
+
+\* From a reached state and its partner, each legal event leads to partners.
+LEMMA StepPartner ==
+  ASSUME NEW y, NEW e \in Events, Reached(y), T!Legal(y, e)
+  PROVE  F!After(Partner(y), e) = Partner(T!After(y, e))
+<1>1. CASE e.event = "manual"
+  <2>1. y = Idle("none", FALSE, T!NoRows) BY <1>1 DEF Reached, T!Legal, Idle, Busy
+  <2>2. T!After(y, e) = Idle("ordinary", FALSE, RowsEarly)
+    BY <1>1 DEF T!After, Idle, RowsEarly
+  <2> QED BY <1>1, <2>1, <2>2, LedgerFacts DEF Partner, Idle, F!After
+<1>2. CASE e.event = "monthly"
+  <2>1. \E p \in {"none", "ordinary"}, r \in OrdinaryKinds : y = Idle(p, FALSE, r)
+    BY <1>2 DEF Reached, T!Legal, Idle, Busy, OrdinaryKinds
+  <2>2. PICK p \in {"none", "ordinary"}, r \in OrdinaryKinds : y = Idle(p, FALSE, r)
+    BY <2>1
+  <2>3. T!After(y, e) = Idle("ordinary", FALSE, T!OrdinaryRows(r))
+    BY <1>2, <2>2 DEF T!After, Idle
+  <2> QED BY <1>2, <2>2, <2>3, LedgerRun DEF Partner, Idle, F!After
+<1>3. CASE e.event = "net"
+  <2>1. e.negative \in BOOLEAN BY <1>3 DEF Events
+  <2>2. PICK p, r : y = Idle(p, FALSE, r)
+    BY <1>3 DEF Reached, T!Legal, Idle, Busy
+  <2>3. T!After(y, e) = Idle("net", FALSE, T!NetRows(e.negative))
+    BY <1>3 DEF T!After, Idle
+  <2> QED BY <1>3, <2>1, <2>2, <2>3, LedgerFacts DEF Partner, Idle, F!After
+<1>4. CASE e.event = "split"
+  <2>1. e.earns \in BOOLEAN /\ e.owes \in BOOLEAN BY <1>4 DEF Events
+  <2>2. PICK p, r : y = Idle(p, FALSE, r)
+    BY <1>4 DEF Reached, T!Legal, Idle, Busy
+  <2>3. T!After(y, e) = Idle("split", FALSE, T!SplitRows(e.earns, e.owes))
+    BY <1>4 DEF T!After, Idle
+  <2> QED BY <1>4, <2>1, <2>2, <2>3, LedgerFacts DEF Partner, Idle, F!After
+<1>5. CASE e.event = "jobRead"
+  <2>1. T!After(y, e) = Busy(y.rows, FALSE, y.rows)
+    BY <1>5 DEF T!After, Busy
+  <2> QED BY <1>5, <2>1 DEF Partner, Busy, F!After
+<1>6. CASE e.event = "postByHand"
+  <2>1. y.product \in {"none", "ordinary"} BY <1>6 DEF T!Legal
+  <2>2. y.rows \in OrdinaryKinds
+    BY <2>1 DEF Reached, Idle, Busy, OrdinaryKinds, FullRows
+  <2>3. y.reading \in BOOLEAN /\ y.raised \in BOOLEAN /\ (y.raised => y.reading)
+    BY DEF Reached, Idle, Busy
+  <2>4. T!After(y, e) =
+          [product |-> "ordinary", april |-> TRUE, reading |-> y.reading,
+           seen |-> y.seen,
+           raised |-> y.raised \/ (y.reading /\ T!OrdinaryRows(y.rows) # y.rows),
+           rows |-> T!OrdinaryRows(y.rows)]
+    BY <1>6 DEF T!After
+  <2>5. /\ F!PostedThroughMarch(Ledger(y.rows)) = Ledger(T!OrdinaryRows(y.rows))
+        /\ (F!PostedThroughMarch(Ledger(y.rows)) = Ledger(y.rows)) = (T!OrdinaryRows(y.rows) = y.rows)
+    BY <2>2, LedgerRun
+  <2> DEFINE jobAfter == IF y.reading
+                         THEN (IF y.raised \/ T!OrdinaryRows(y.rows) # y.rows THEN "stale" ELSE "current")
+                         ELSE "none"
+  <2>6. Partner(T!After(y, e)) =
+          [kind |-> "ordinary", april |-> TRUE, ledger |-> Ledger(T!OrdinaryRows(y.rows)),
+           job |-> jobAfter, seen |-> Ledger(y.seen)]
+    <3>1. CASE y.reading = TRUE BY <2>3, <2>4, <3>1 DEF Partner
+    <3>2. CASE y.reading = FALSE BY <2>3, <2>4, <3>2 DEF Partner
+    <3> QED BY <2>3, <3>1, <3>2
+  <2>7. /\ Partner(y).ledger = Ledger(y.rows)
+        /\ Partner(y).job = IF y.reading THEN (IF y.raised THEN "stale" ELSE "current") ELSE "none"
+    BY DEF Partner
+  <2>8. (IF Partner(y).job = "current" /\ F!PostedThroughMarch(Partner(y).ledger) # Partner(y).ledger
+         THEN "stale" ELSE Partner(y).job) = jobAfter
+    BY <2>3, <2>5, <2>7
+  <2>9. F!After(Partner(y), e) =
+          [Partner(y) EXCEPT !.kind = "ordinary", !.april = TRUE,
+             !.ledger = F!PostedThroughMarch(Partner(y).ledger),
+             !.job = IF Partner(y).job = "current" /\ F!PostedThroughMarch(Partner(y).ledger) # Partner(y).ledger
+                     THEN "stale" ELSE Partner(y).job]
+    BY <1>6 DEF F!After
+  <2>10. F!After(Partner(y), e) =
+          [Partner(y) EXCEPT !.kind = "ordinary", !.april = TRUE,
+             !.ledger = Ledger(T!OrdinaryRows(y.rows)), !.job = jobAfter]
+    BY <2>5, <2>7, <2>8, <2>9
+  <2> QED BY <2>6, <2>10 DEF Partner
+<1>7. CASE e.event = "jobStore"
+  <2>1. y.reading BY <1>7 DEF T!Legal
+  <2>2. y.seen \in OrdinaryKinds /\ y.reading = TRUE /\ y.raised \in BOOLEAN
+    BY <2>1 DEF Reached, Idle, Busy, OrdinaryKinds, FullRows
+  <2>3. T!After(y, e) = Idle("ordinary", TRUE, T!StoredRows(y))
+    BY <1>7 DEF T!After, Idle
+  <2>4. F!StoredByJob(Partner(y)) = Ledger(T!StoredRows(y))
+    BY <2>2, LedgerRun DEF F!StoredByJob, T!StoredRows, Partner
+  <2>5. Partner(T!After(y, e)) =
+          [kind |-> "ordinary", april |-> TRUE, ledger |-> Ledger(T!StoredRows(y)),
+           job |-> "none", seen |-> F!NoPostings]
+    BY <2>3, LedgerFacts DEF Partner, Idle
+  <2>6. F!After(Partner(y), e) =
+          [Partner(y) EXCEPT !.kind = "ordinary", !.april = TRUE,
+             !.ledger = F!StoredByJob(Partner(y)), !.job = "none", !.seen = F!NoPostings]
+    BY <1>7 DEF F!After
+  <2>7. F!After(Partner(y), e) =
+          [Partner(y) EXCEPT !.kind = "ordinary", !.april = TRUE,
+             !.ledger = Ledger(T!StoredRows(y)), !.job = "none", !.seen = F!NoPostings]
+    BY <2>4, <2>6
+  <2> QED BY <2>5, <2>7 DEF Partner
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7 DEF Events
+
+\* At a reached state and its partner the same events are legal.
+LEMMA SameLegal ==
+  ASSUME NEW y, NEW e \in Events, Reached(y)
+  PROVE  F!Legal(Partner(y), e) = T!Legal(y, e)
+<1>1. y.reading \in BOOLEAN BY DEF Reached, Idle, Busy
+<1> QED BY <1>1 DEF Events, F!Legal, T!Legal, Partner
+
+\* The two translations count the same postings, with the same total.
+TotalOf(k, l) ==
+  Counts(F!One(l.c24), F!One(l.c25), F!One(l.c31), F!One(l.d31), F!BalanceOf(k, l))
+
+LEMMA TotalEach ==
+  ASSUME NEW k, NEW m \in BOOLEAN, NEW n \in BOOLEAN, NEW c \in BOOLEAN, NEW d \in BOOLEAN
+  PROVE  TotalOf(k, [c24 |-> m, c25 |-> n, c31 |-> c, d31 |-> d]) =
+           Counts(IF m THEN 1 ELSE 0, IF n THEN 1 ELSE 0, IF c THEN 1 ELSE 0, IF d THEN 1 ELSE 0,
+                  IF k = "ordinary"
+                  THEN (24 * (IF m THEN 1 ELSE 0)) + (7 * (IF n THEN 1 ELSE 0)) + (31 * (IF c THEN 1 ELSE 0))
+                  ELSE (7 * (IF c THEN 1 ELSE 0)) - (5 * (IF d THEN 1 ELSE 0)))
+<1>1. ASSUME NEW l, l = [c24 |-> m, c25 |-> n, c31 |-> c, d31 |-> d]
+      PROVE  TotalOf(k, l) =
+           Counts(IF m THEN 1 ELSE 0, IF n THEN 1 ELSE 0, IF c THEN 1 ELSE 0, IF d THEN 1 ELSE 0,
+                  IF k = "ordinary"
+                  THEN (24 * (IF m THEN 1 ELSE 0)) + (7 * (IF n THEN 1 ELSE 0)) + (31 * (IF c THEN 1 ELSE 0))
+                  ELSE (7 * (IF c THEN 1 ELSE 0)) - (5 * (IF d THEN 1 ELSE 0)))
+  <2>1. l.c24 = m /\ l.c25 = n /\ l.c31 = c /\ l.d31 = d BY <1>1
+  <2> QED BY <2>1 DEF TotalOf, F!One, F!BalanceOf
+<1> QED BY <1>1
+
+LEMMA LedgerEach ==
+  /\ Ledger(T!NoRows) = [c24 |-> FALSE, c25 |-> FALSE, c31 |-> FALSE, d31 |-> FALSE]
+  /\ Ledger(RowsEarly) = [c24 |-> TRUE, c25 |-> FALSE, c31 |-> FALSE, d31 |-> FALSE]
+  /\ Ledger(RowsBoth) = [c24 |-> TRUE, c25 |-> TRUE, c31 |-> FALSE, d31 |-> FALSE]
+  /\ Ledger(RowsWhole) = [c24 |-> FALSE, c25 |-> FALSE, c31 |-> TRUE, d31 |-> FALSE]
+  /\ \A g \in BOOLEAN : Ledger(T!NetRows(g)) = [c24 |-> FALSE, c25 |-> FALSE, c31 |-> ~g, d31 |-> g]
+  /\ \A c, d \in BOOLEAN : Ledger(T!SplitRows(c, d)) = [c24 |-> FALSE, c25 |-> FALSE, c31 |-> c, d31 |-> d]
+BY DEF Ledger, T!NoRows, RowsEarly, RowsBoth, RowsWhole, T!NetRows, T!SplitRows
+
+LEMMA SameCount ==
+  ASSUME NEW y, Reached(y)
+  PROVE  T!Counted(y.rows) = TotalOf(y.product, Ledger(y.rows))
+<1>1. CASE y.product = "ordinary"
+  <2>1. y.rows \in OrdinaryKinds
+    BY <1>1 DEF Reached, Idle, Busy, OrdinaryKinds, FullRows
+  <2>2. CASE y.rows = T!NoRows
+    BY <1>1, <2>2, CountEach, LedgerEach, TotalEach DEF Counts
+  <2>3. CASE y.rows = RowsEarly
+    BY <1>1, <2>3, CountEach, LedgerEach, TotalEach DEF Counts
+  <2>4. CASE y.rows = RowsBoth
+    BY <1>1, <2>4, CountEach, LedgerEach, TotalEach DEF Counts
+  <2>5. CASE y.rows = RowsWhole
+    BY <1>1, <2>5, CountEach, LedgerEach, TotalEach DEF Counts
+  <2> QED BY <2>1, <2>2, <2>3, <2>4, <2>5 DEF OrdinaryKinds, FullRows
+<1>2. CASE y = Idle("none", FALSE, T!NoRows)
+  <2>1. y.product = "none" /\ y.rows = T!NoRows BY <1>2 DEF Idle
+  <2> QED BY <2>1, CountEach, LedgerEach, TotalEach DEF Counts
+<1>3. ASSUME NEW g \in BOOLEAN, y = Idle("net", FALSE, T!NetRows(g))
+      PROVE  T!Counted(y.rows) = TotalOf(y.product, Ledger(y.rows))
+  <2>1. y.product = "net" /\ y.rows = T!NetRows(g) BY <1>3 DEF Idle
+  <2>2. TotalOf("net", Ledger(T!NetRows(g))) =
+          IF g THEN Counts(0, 0, 0, 1, -5) ELSE Counts(0, 0, 1, 0, 7)
+    BY LedgerEach, TotalEach DEF Counts
+  <2>3. CASE g = TRUE BY <2>1, <2>2, <2>3, CountEach
+  <2>4. CASE g = FALSE BY <2>1, <2>2, <2>4, CountEach
+  <2> QED BY <2>3, <2>4
+<1>4. ASSUME NEW c \in BOOLEAN, NEW d \in BOOLEAN, y = Idle("split", FALSE, T!SplitRows(c, d))
+      PROVE  T!Counted(y.rows) = TotalOf(y.product, Ledger(y.rows))
+  <2>1. y.product = "split" /\ y.rows = T!SplitRows(c, d) BY <1>4 DEF Idle
+  <2>2. TotalOf("split", Ledger(T!SplitRows(c, d))) =
+          Counts(0, 0, IF c THEN 1 ELSE 0, IF d THEN 1 ELSE 0,
+                 (7 * (IF c THEN 1 ELSE 0)) - (5 * (IF d THEN 1 ELSE 0)))
+    BY LedgerEach, TotalEach
+  <2>3. CASE c = TRUE /\ d = TRUE BY <2>1, <2>2, <2>3, CountEach DEF Counts
+  <2>4. CASE c = TRUE /\ d = FALSE BY <2>1, <2>2, <2>4, CountEach DEF Counts
+  <2>5. CASE c = FALSE /\ d = TRUE BY <2>1, <2>2, <2>5, CountEach DEF Counts
+  <2>6. CASE c = FALSE /\ d = FALSE BY <2>1, <2>2, <2>6, CountEach DEF Counts
+  <2> QED BY <2>3, <2>4, <2>5, <2>6
+<1> QED BY <1>1, <1>2, <1>3, <1>4 DEF Reached, Idle, Busy
+
+LEMMA SameEffect ==
+  ASSUME NEW y, NEW e \in Events, Reached(y), T!Legal(y, e)
+  PROVE  F!Effect(Partner(y), e) = T!Effect(y, e)
+<1>1. CASE e.event = "jobRead" BY <1>1 DEF F!Effect, T!Effect
+<1>2. CASE e.event # "jobRead"
+  <2>1. Reached(T!After(y, e)) BY StepReached
+  <2>2. F!After(Partner(y), e) = Partner(T!After(y, e)) BY StepPartner
+  <2>3. T!Effect(y, e) = TotalOf(T!After(y, e).product, Ledger(T!After(y, e).rows))
+    BY <1>2, <2>1, SameCount DEF T!Effect
+  <2>4. /\ Partner(T!After(y, e)).kind = T!After(y, e).product
+        /\ Partner(T!After(y, e)).ledger = Ledger(T!After(y, e).rows)
+    BY DEF Partner
+  <2>5. F!Effect(Partner(y), e) =
+          TotalOf(F!After(Partner(y), e).kind, F!After(Partner(y), e).ledger)
+    BY <1>2 DEF F!Effect, TotalOf, Counts
+  <2> QED BY <2>2, <2>3, <2>4, <2>5
+<1> QED BY <1>1, <1>2
+
+\* The two translations ask the same of any effect.
+LEMMA SameShall ==
+  ASSUME NEW y, NEW e \in Events, Reached(y), T!When(e), NEW f
+  PROVE  F!Shall(Partner(y), e, f) = T!Shall(y, e, f)
+<1>1. CASE e.event = "manual"
+  BY <1>1 DEF F!Shall, F!DueAfter, F!Due, T!Shall, T!OneIf, T!Divided, T!RestDue, T!CreditDue, T!ChargeDue
+<1>2. CASE e.event = "net"
+  BY <1>2 DEF F!Shall, F!DueAfter, F!Due, T!Shall, T!OneIf, T!Divided, T!RestDue, T!CreditDue, T!ChargeDue
+<1>3. CASE e.event = "split"
+  <2>1. F!DueAfter(Partner(y), e) =
+          F!Due(0, 0, F!One(e.earns), F!One(e.owes), 7 * F!One(e.earns) - 5 * F!One(e.owes))
+    BY <1>3 DEF F!DueAfter
+  <2>2. e.earns \in BOOLEAN /\ e.owes \in BOOLEAN BY <1>3 DEF Events
+  <2>3. CASE e.earns = TRUE /\ e.owes = TRUE
+    <3>1. F!DueAfter(Partner(y), e) = F!Due(0, 0, 1, 1, 7 * 1 - 5 * 1) BY <2>1, <2>3 DEF F!One
+    <3>2. 7 * 1 - 5 * 1 = 2 OBVIOUS
+    <3>3. F!Shall(Partner(y), e, f) = Asks(f, 0, 0, 1, 1, 2)
+      BY <3>1, <3>2 DEF F!Shall, F!Due, Asks
+    <3> QED BY <1>3, <2>3, <3>3, SplitAsks
+  <2>4. CASE e.earns = TRUE /\ e.owes = FALSE
+    <3>1. F!DueAfter(Partner(y), e) = F!Due(0, 0, 1, 0, 7 * 1 - 5 * 0) BY <2>1, <2>4 DEF F!One
+    <3>2. 7 * 1 - 5 * 0 = 7 OBVIOUS
+    <3>3. F!Shall(Partner(y), e, f) = Asks(f, 0, 0, 1, 0, 7)
+      BY <3>1, <3>2 DEF F!Shall, F!Due, Asks
+    <3> QED BY <1>3, <2>4, <3>3, SplitAsks
+  <2>5. CASE e.earns = FALSE /\ e.owes = TRUE
+    <3>1. F!DueAfter(Partner(y), e) = F!Due(0, 0, 0, 1, 7 * 0 - 5 * 1) BY <2>1, <2>5 DEF F!One
+    <3>2. 7 * 0 - 5 * 1 = -5 OBVIOUS
+    <3>3. F!Shall(Partner(y), e, f) = Asks(f, 0, 0, 0, 1, -5)
+      BY <3>1, <3>2 DEF F!Shall, F!Due, Asks
+    <3> QED BY <1>3, <2>5, <3>3, SplitAsks
+  <2>6. CASE e.earns = FALSE /\ e.owes = FALSE
+    <3>1. F!DueAfter(Partner(y), e) = F!Due(0, 0, 0, 0, 7 * 0 - 5 * 0) BY <2>1, <2>6 DEF F!One
+    <3>2. 7 * 0 - 5 * 0 = 0 OBVIOUS
+    <3>3. F!Shall(Partner(y), e, f) = Asks(f, 0, 0, 0, 0, 0)
+      BY <3>1, <3>2 DEF F!Shall, F!Due, Asks
+    <3> QED BY <1>3, <2>6, <3>3, SplitAsks
+  <2> QED BY <2>2, <2>3, <2>4, <2>5, <2>6
+<1>4. CASE e.event \in {"monthly", "postByHand", "jobStore"}
+  <2>1. Partner(y).ledger.c24 = y.rows.early BY DEF Partner, Ledger
+  <2> QED BY <1>4, <2>1 DEF F!Shall, F!DueAfter, F!Due, T!Shall, T!OneIf, T!Divided, T!RestDue, T!CreditDue, T!ChargeDue
+<1> QED BY <1>1, <1>2, <1>3, <1>4 DEF T!When
+
+\* At a reached state and its partner, the two give the same four answers.
+LEMMA AgreePartner ==
+  ASSUME NEW y, Reached(y)
+  PROVE  AgreeAt(Partner(y), y)
+<1> SUFFICES ASSUME NEW e \in Events
+             PROVE  /\ F!Legal(Partner(y), e) = T!Legal(y, e)
+                    /\ F!Legal(Partner(y), e) =>
+                         /\ (F!When(e) /\ F!While(Partner(y), e)) = (T!When(e) /\ T!While(y, e))
+                         /\ F!Effect(Partner(y), e) = T!Effect(y, e)
+                         /\ (F!When(e) /\ F!While(Partner(y), e)) =>
+                              \A f \in Effects(e) : F!Shall(Partner(y), e, f) = T!Shall(y, e, f)
+  BY Zenon DEF AgreeAt
+<1>1. F!Legal(Partner(y), e) = T!Legal(y, e) BY SameLegal
+<1>2. (F!When(e) /\ F!While(Partner(y), e)) = (T!When(e) /\ T!While(y, e))
+  BY DEF Events, F!When, F!While, T!When, T!While
+<1>3. T!Legal(y, e) => F!Effect(Partner(y), e) = T!Effect(y, e) BY SameEffect
+<1>4. T!When(e) => \A f \in Effects(e) : F!Shall(Partner(y), e, f) = T!Shall(y, e, f)
+  BY SameShall
+<1> QED BY <1>1, <1>2, <1>3, <1>4
+
+Together(x, y) == Reached(y) /\ x = Partner(y)
+
 THEOREM AgreementProved == Agrees
-<1>1. AgreeInit => Same(first, other) BY InitSame DEF AgreeInit
-<1>2. Same(first, other) /\ [AgreeNext]_<<first, other>> => Same(first, other)'
-  BY StepSame DEF AgreeNext
-<1>3. Same(first, other) => AgreeAt(first, other) BY AgreeSame
+<1>1. AgreeInit => Together(first, other)
+  <2>1. F!Start = Partner(T!Start)
+    BY LedgerFacts DEF F!Start, T!Start, Partner
+  <2> QED BY <2>1, StartReached DEF AgreeInit, Together
+<1>2. Together(first, other) /\ [AgreeNext]_<<first, other>> => Together(first, other)'
+  BY StepReached, StepPartner DEF AgreeNext, Together
+<1>3. Together(first, other) => AgreeAt(first, other)
+  BY AgreePartner DEF Together
 <1> QED BY <1>1, <1>2, <1>3, PTL DEF Agrees, AgreeSpec
 ====

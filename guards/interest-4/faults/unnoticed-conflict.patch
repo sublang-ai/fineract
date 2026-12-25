@@ -1,0 +1,13 @@
+The job goes on to add its credit where the database changed no row for the account.
+
+diff --git a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+--- a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
++++ b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+@@ -420,7 +420,6 @@
+             if (updateCounts[i] == 0) {
+                 log.warn("Optimistic lock failure for savings account id={} — concurrent modification detected."
+                         + " Skipping. Will retry on next run.", savingsAccountDataList.get(i).getId());
+-                continue;
+             }
+             allTransRefNo.addAll(perAccountRefNos.get(i));
+             allInsertionParams.addAll(perAccountInsertionParams.get(i));

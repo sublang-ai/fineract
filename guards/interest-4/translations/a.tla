@@ -15,198 +15,181 @@
 \* KIND, either express or implied. See the License for the
 \* specific language governing permissions and limitations
 \* under the License.
-EXTENDS Declaration, Integers, FiniteSets
+EXTENDS Declaration, Integers
 
-\* ------------------------------------------------------------------
-\* Model state
+\* ---------------------------------------------------------------------------
+\* The model.
 \*
-\* product : "none" before the first call, then the product that call
-\*           selected for the whole sequence: "ordinary" (manual and
-\*           monthly), "net" or "split".
-\* manual  : whether the manual credit of March 1-24 was posted.
-\* slots   : the live posting rows of March, one slot per bucket a row
-\*           can fall in. Every row the code posts here is dated at the
-\*           end of its interval: a 1-24 row on March 24, 25-31 and
-\*           1-31 rows on March 31. In every reachable state each slot
-\*           holds at most one live row.
-\*             "c24" regular row covering March 1-24
-\*             "c25" regular row covering March 25-31
-\*             "c31" regular row covering March 1-31 (zero is regular)
-\*             "d31" overdraft row covering March 1-31
-\*           A row keeps its signed amount: an overdraft row of 5 is -5.
-\* ------------------------------------------------------------------
+\* A ledger says which interest postings are live, by their coverage:
+\*   c24  a credit for March 1-24, dated March 24 and marked manual
+\*   c25  a credit for March 25-31, dated March 31
+\*   c31  a credit for March 1-31, dated March 31
+\*   d31  an overdraft charge for March 1-31, dated March 31
+\* The code never leaves two live rows in one of these, so a flag is enough.
+\* ---------------------------------------------------------------------------
+NoPostings == [c24 |-> FALSE, c25 |-> FALSE, c31 |-> FALSE, d31 |-> FALSE]
 
-Slots == {"c24", "c25", "c31", "d31"}
+\* kind    the product the first call chose: "none", "ordinary", "net", "split"
+\* april   an event of April 1 has happened
+\* ledger  the stored live postings
+\* job     "none", or a job that has read and not stored: "current" while the
+\*         stored version is the one it read, "stale" once it was raised
+\* seen    the postings that job read
+Start == [kind |-> "none", april |-> FALSE, ledger |-> NoPostings,
+          job |-> "none", seen |-> NoPostings]
 
-NoRow == [live |-> FALSE, amt |-> 0]
-LiveRow(a) == [live |-> TRUE, amt |-> a]
-
-Start == [product |-> "none",
-          manual  |-> FALSE,
-          slots   |-> [k \in Slots |-> NoRow]]
-
-\* SavingsAccountInterestPostingServiceImpl.newPostingTransaction:
-\* zero or more is a regular interest posting, less than zero an
-\* overdraft interest posting, whatever the period type.
-SlotOf(span, a) ==
-  IF span = "1to24" THEN "c24"
-  ELSE IF span = "25to31" THEN "c25"
-  ELSE IF a >= 0 THEN "c31"
-  ELSE "d31"
-
-\* findInterestPostingTransactionFor: the first live regular or
-\* overdraft row on the posting date, either type.
-UntypedFound(t, span) ==
-  IF span = "1to24"
-  THEN (IF t["c24"].live THEN "c24" ELSE "none")
-  ELSE IF t["c25"].live THEN "c25"
-  ELSE IF t["c31"].live THEN "c31"
-  ELSE IF t["d31"].live THEN "d31"
-  ELSE "none"
-
-\* postInterest loop for a product that does not post typed periods
-\* (hasInterestToPost is always TRUE there). correctionRequired compares
-\* the regular row's amount with the earnings, or the overdraft row's
-\* amount with the negated earnings: on signed amounts, equality.
-PostUntyped(t, span, a) ==
-  LET f == UntypedFound(t, span)
-      n == SlotOf(span, a)
-  IN IF f = "none" THEN [t EXCEPT ![n] = LiveRow(a)]
-     ELSE IF t[f].amt = a THEN t
-     ELSE [[t EXCEPT ![f] = NoRow] EXCEPT ![n] = LiveRow(a)]
-
-\* findInterestPostingTransactionForInterest: on March 31, an overdraft
-\* row for the overdraft period, a regular row for the credit period.
-TypedFound(t, ovd) ==
-  IF ovd
-  THEN (IF t["d31"].live THEN "d31" ELSE "none")
-  ELSE IF t["c25"].live THEN "c25"
-  ELSE IF t["c31"].live THEN "c31"
-  ELSE "none"
-
-\* postInterest loop for a product that posts typed periods:
-\* hasInterestToPost is FALSE for a zero earning, so nothing new is
-\* posted for it, and a found row that differs is only reversed.
-PostTyped(t, ovd, a) ==
-  LET f == TypedFound(t, ovd)
-      n == SlotOf("1to31", a)
-      t1 == IF f = "none" THEN t ELSE [t EXCEPT ![f] = NoRow]
-  IN IF f # "none" /\ t[f].amt = a THEN t
-     ELSE IF a # 0 THEN [t1 EXCEPT ![n] = LiveRow(a)]
-     ELSE t1
-
-\* Only the very first call can be manual; the first call selects the
-\* product, and later calls stay on it.
+\* What can come after what, as the declaration tells each event.
 Legal(s, e) ==
-  CASE e.event = "manual"  -> s.product = "none"
-    [] e.event = "monthly" -> s.product \in {"none", "ordinary"}
-    [] e.event = "net"     -> s.product \in {"none", "net"}
-    [] e.event = "split"   -> s.product \in {"none", "split"}
+  CASE e.event = "manual" -> s.kind = "none"
+    [] e.event = "monthly" -> s.kind \in {"none", "ordinary"} /\ ~s.april
+    [] e.event = "net" -> s.kind \in {"none", "net"}
+    [] e.event = "split" -> s.kind \in {"none", "split"}
+    [] e.event = "jobRead" -> s.kind \in {"none", "ordinary"} /\ s.job = "none"
+    [] e.event = "postByHand" -> s.kind \in {"none", "ordinary"}
+    [] e.event = "jobStore" -> s.job # "none"
+    [] OTHER -> FALSE
+
+\* The postings an ordinary run through March 31 leaves, worked out from the
+\* postings l it was given.
+\* SavingsInterestCalculationUtil.determineInterestPostingPeriods with the
+\* manual posting dates, each moved one day on: a live manual credit dated
+\* March 24 splits March into 1-24 and 25-31, else March is one period.
+\* postInterest of both posting services: a period whose posting is found on
+\* its end date at the same amount is left alone, one without gets a posting.
+PostedThroughMarch(l) ==
+  IF l.c24
+  THEN [l EXCEPT !.c25 = TRUE]
+  ELSE [l EXCEPT !.c31 = TRUE]
+
+\* SavingsAccountInterestPostingServiceImpl.postInterest, not typed: one period
+\* for the date. findInterestPostingTransactionFor matches either type, a
+\* posting of another signed amount is reversed and replaced, an equal one is
+\* left, so one posting of the present sign is live.
+PostedNet(negative) ==
+  IF negative
+  THEN [NoPostings EXCEPT !.d31 = TRUE]
+  ELSE [NoPostings EXCEPT !.c31 = TRUE]
+
+\* SavingsAccountInterestPostingServiceImpl.postInterest, postsTypedPeriods:
+\* each of the two periods looks only for a posting of its own type. A nonzero
+\* one is posted if missing. For zero nothing is posted, and a posting found is
+\* reversed, which SavingsSchedularInterestPoster.batchUpdate stores even when
+\* the run adds no row (isNewlyReversedInterest).
+PostedSplit(earns, owes) ==
+  [NoPostings EXCEPT !.c31 = earns, !.d31 = owes]
+
+\* SavingsSchedularInterestPoster.batchUpdate. The job decides from what it
+\* read. With nothing to add or reverse the account is filtered out before any
+\* statement. Otherwise the account row is updated only where its version is
+\* the one read: 0 changed rows skips every row of the account, and else the
+\* stored postings are still those read and the decided ones are stored.
+StoredByJob(s) ==
+  IF PostedThroughMarch(s.seen) = s.seen
+  THEN s.ledger
+  ELSE IF s.job = "stale"
+       THEN s.ledger
+       ELSE PostedThroughMarch(s.seen)
 
 After(s, e) ==
-  CASE
-    \* Manual posting as of March 25, up to March 25:
-    \* determineInterestPostingPeriods ends the first period on March 24
-    \* (posted, 24 units) and the period March 25-31 is dated after the
-    \* cutoff, so it is not posted.
-    e.event = "manual" ->
-      [product |-> "ordinary", manual |-> TRUE,
-       slots |-> PostUntyped(s.slots, "1to24", 24)]
-    \* calculateInterestUsing: a live manual posting dated March 24 is
-    \* moved to March 25 (period-end dating), dividing March into
-    \* 1-24 (24 units) and 25-31 (7 units); without one, March is one
-    \* period of 31 units.
+  \* SavingsAccountPostInterestServiceImpl.postInterest as of March 25: the
+  \* period March 1-24 is posted as a user posting. The one that starts on
+  \* March 25 is dated after the cutoff and is not posted.
+  CASE e.event = "manual" ->
+         [s EXCEPT !.kind = "ordinary", !.ledger = [s.ledger EXCEPT !.c24 = TRUE]]
+    \* The whole job, read and stored with nothing in between.
     [] e.event = "monthly" ->
-      [product |-> "ordinary", manual |-> s.manual,
-       slots |-> IF s.manual
-                 THEN PostUntyped(PostUntyped(s.slots, "1to24", 24), "25to31", 7)
-                 ELSE PostUntyped(s.slots, "1to31", 31)]
-    \* Overdraft allowed without receivable mapping: one period per
-    \* interval (the else branch of calculateInterestUsing), untyped
-    \* lookup.
+         [s EXCEPT !.kind = "ordinary", !.ledger = PostedThroughMarch(s.ledger)]
     [] e.event = "net" ->
-      [product |-> "net", manual |-> s.manual,
-       slots |-> PostUntyped(s.slots, "1to31", IF e.negative THEN -5 ELSE 7)]
-    \* Overdraft allowed with receivable mapping: postsTypedPeriods,
-    \* credit period first, then overdraft period, both dated March 31.
+         [s EXCEPT !.kind = "net", !.ledger = PostedNet(e.negative)]
     [] e.event = "split" ->
-      [product |-> "split", manual |-> s.manual,
-       slots |-> PostTyped(PostTyped(s.slots, FALSE, IF e.earns THEN 7 ELSE 0),
-                           TRUE, IF e.owes THEN -5 ELSE 0)]
+         [s EXCEPT !.kind = "split", !.ledger = PostedSplit(e.earns, e.owes)]
+    \* SavingsAccountInterestPostingReadServiceImpl and
+    \* SavingAccountMapperForInterestPosting: transactions and version are read.
+    [] e.event = "jobRead" ->
+         [s EXCEPT !.kind = "ordinary", !.april = TRUE,
+                   !.job = "current", !.seen = s.ledger]
+    \* SavingsAccountPostInterestServiceImpl.postInterest as of April 1. An
+    \* added posting raises the version of the account (SavingsAccount.version).
+    \* A request that adds none needs no answer here: then the ledger holds all
+    \* that is due, and so does what a job still current has read.
+    [] e.event = "postByHand" ->
+         [s EXCEPT !.kind = "ordinary", !.april = TRUE,
+                   !.ledger = PostedThroughMarch(s.ledger),
+                   !.job = IF s.job = "current" /\ PostedThroughMarch(s.ledger) # s.ledger
+                           THEN "stale"
+                           ELSE s.job]
+    [] e.event = "jobStore" ->
+         [s EXCEPT !.kind = "ordinary", !.april = TRUE,
+                   !.ledger = StoredByJob(s),
+                   !.job = "none", !.seen = NoPostings]
+    [] OTHER -> s
 
-CountOf(r) == IF r.live THEN 1 ELSE 0
-AmtOf(r) == IF r.live THEN r.amt ELSE 0
+One(b) == IF b THEN 1 ELSE 0
 
-\* Every live row is counted after the call returns; every row posted
-\* carries exactly the earnings of its PostingPeriod, and every row sits
-\* in one of the four buckets, so none is other.
+\* The signed total of the live postings: one unit a day on the ordinary
+\* account, a credit of 7 and a charge of 5 on the two overdraft products.
+BalanceOf(kind, l) ==
+  IF kind = "ordinary"
+  THEN 24 * One(l.c24) + 7 * One(l.c25) + 31 * One(l.c31)
+  ELSE 7 * One(l.c31) - 5 * One(l.d31)
+
+\* newPostingTransaction in the job, and the same branches in
+\* SavingsAccountPostInterestServiceImpl, post the period's earnings as they
+\* are, a negative one negated as a charge, so no signed amount is changed.
+\* Every posting is dated at its period end, so there is no other row.
 Effect(s, e) ==
-  LET t == After(s, e).slots
-  IN [creditDays1to24  |-> CountOf(t["c24"]),
-      creditDays25to31 |-> CountOf(t["c25"]),
-      creditDays1to31  |-> CountOf(t["c31"]),
-      debitDays1to31   |-> CountOf(t["d31"]),
-      other            |-> 0,
-      balance          |-> AmtOf(t["c24"]) + AmtOf(t["c25"])
-                           + AmtOf(t["c31"]) + AmtOf(t["d31"]),
-      amountChanged    |-> FALSE]
+  IF e.event = "jobRead"
+  THEN <<>>
+  ELSE [creditDays1to24 |-> One(After(s, e).ledger.c24),
+        creditDays25to31 |-> One(After(s, e).ledger.c25),
+        creditDays1to31 |-> One(After(s, e).ledger.c31),
+        debitDays1to31 |-> One(After(s, e).ledger.d31),
+        other |-> 0,
+        balance |-> BalanceOf(After(s, e).kind, After(s, e).ledger),
+        amountChanged |-> FALSE]
 
-\* ------------------------------------------------------------------
-\* The rule, interest-3
-\* ------------------------------------------------------------------
+\* ---------------------------------------------------------------------------
+\* The rule, interest-3.
+\* ---------------------------------------------------------------------------
 
 \* interest-3: "When a manual credit or month-end savings interest run
-\* completes successfully": every declared call is such a run.
-When(e) == e.event \in {"manual", "monthly", "net", "split"}
+\* completes successfully". A job that has only read has not completed.
+When(e) == e.event # "jobRead"
 
-\* interest-3 has no Where or While clause; every call completes.
+\* interest-3 has no Where and no While clause.
 While(s, e) == TRUE
 
-\* interest-1: a live manual credit cutoff divides the month.
-Cutoff(s) == s.manual /\ s.slots["c24"].live
+\* The live postings due: how many of each coverage and their signed total.
+Due(c24, c25, c31, d31, total) ==
+  [c24 |-> c24, c25 |-> c25, c31 |-> c31, d31 |-> d31, total |-> total]
 
-\* interest-3 with interest-1 and interest-2: the postings each period
-\* due through the cutoff and each applicable component must leave,
-\* by bucket, and their total signed amount.
-Expected(s, e) ==
-  CASE
-    \* interest-1: the manual cutoff of March 25 closes March 1-24 on the
-    \* 24th; only that period is due through the cutoff. interest-2: one
-    \* net component of +24 at one unit per day.
-    e.event = "manual" ->
-      [c24 |-> 1, c25 |-> 0, c31 |-> 0, d31 |-> 0, bal |-> 24]
-    \* interest-1: with a live manual cutoff, periods 1-24 and 25-31;
-    \* without one, the whole month. interest-2: one net component each.
-    [] e.event = "monthly" ->
-      IF Cutoff(s)
-      THEN [c24 |-> 1, c25 |-> 1, c31 |-> 0, d31 |-> 0, bal |-> 31]
-      ELSE [c24 |-> 0, c25 |-> 0, c31 |-> 1, d31 |-> 0, bal |-> 31]
-    \* interest-2: no receivable mapping, so net interest of either sign
-    \* is one component; a debit is an overdraft posting.
+DueAfter(s, e) ==
+  \* interest-1: the cutoff day March 24 ends the preceding period, the only
+  \* one due through that cutoff.
+  CASE e.event = "manual" -> Due(1, 0, 0, 0, 24)
+    \* interest-2: without a receivable mapping net interest of either sign is
+    \* one component.
     [] e.event = "net" ->
-      IF e.negative
-      THEN [c24 |-> 0, c25 |-> 0, c31 |-> 0, d31 |-> 1, bal |-> -5]
-      ELSE [c24 |-> 0, c25 |-> 0, c31 |-> 1, d31 |-> 0, bal |-> 7]
-    \* interest-2: overdraft allowed with receivable mapping, so credit
-    \* and overdraft interest are separate components and only nonzero
-    \* ones apply.
+         IF e.negative THEN Due(0, 0, 0, 1, -5) ELSE Due(0, 0, 1, 0, 7)
+    \* interest-2: with overdraft and a receivable mapping credit and overdraft
+    \* interest are separate components, and only nonzero ones apply.
     [] e.event = "split" ->
-      [c24 |-> 0, c25 |-> 0,
-       c31 |-> IF e.earns THEN 1 ELSE 0,
-       d31 |-> IF e.owes THEN 1 ELSE 0,
-       bal |-> (IF e.earns THEN 7 ELSE 0) + (IF e.owes THEN -5 ELSE 0)]
+         Due(0, 0, One(e.earns), One(e.owes), 7 * One(e.earns) - 5 * One(e.owes))
+    \* interest-1: every period through March 31, divided at the live manual
+    \* credit cutoff of March 24 where there is one.
+    [] OTHER ->
+         IF s.ledger.c24 THEN Due(1, 1, 0, 0, 31) ELSE Due(0, 0, 1, 0, 31)
 
-\* interest-3: exactly one live posting per applicable component of each
-\* due period, and no others; each dated at period end (a misdated row
-\* is other); each for the current signed amount (amountChanged, and the
-\* balance contribution).
 Shall(s, e, f) ==
-  LET x == Expected(s, e)
-  IN /\ f.creditDays1to24 = x.c24
-     /\ f.creditDays25to31 = x.c25
-     /\ f.creditDays1to31 = x.c31
-     /\ f.debitDays1to31 = x.d31
-     /\ f.other = 0
-     /\ f.balance = x.bal
-     /\ f.amountChanged = FALSE
+  \* interest-3: "exactly one live posting for each applicable component of
+  \* each period due through that cutoff"
+  /\ f.creditDays1to24 = DueAfter(s, e).c24
+  /\ f.creditDays25to31 = DueAfter(s, e).c25
+  /\ f.creditDays1to31 = DueAfter(s, e).c31
+  /\ f.debitDays1to31 = DueAfter(s, e).d31
+  \* interest-3: "and no others, each dated at period end"
+  /\ f.other = 0
+  \* interest-3: "for the current signed amount"
+  /\ f.balance = DueAfter(s, e).total
+  /\ f.amountChanged = FALSE
 ====

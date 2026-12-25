@@ -21,9 +21,10 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
+import { delimiter } from 'node:path';
 
 export function start() {
-  const child = spawn('java', ['-classpath', '.', 'Driver'], {
+  const child = spawn('java', ['-classpath', '.' + delimiter + 'interest-libraries/*', 'Driver'], {
     cwd: fileURLToPath(new URL('../../../', import.meta.url)),
     stdio: ['pipe', 'pipe', 'inherit'],
   });
@@ -44,6 +45,9 @@ export const events = {
   monthly: state => post(state, 'monthly'),
   net: (state, params) => post(state, 'net', params),
   split: (state, params) => post(state, 'split', params),
+  async jobRead(state) { await post(state, 'jobRead'); },
+  postByHand: state => post(state, 'postByHand'),
+  jobStore: state => post(state, 'jobStore'),
 };
 
 export async function stop(state) {
