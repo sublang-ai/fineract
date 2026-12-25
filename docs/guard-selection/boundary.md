@@ -22,6 +22,7 @@ It then measures that change as it was written into today's `guard` skill, and t
   The description became an account kept beside the guard, whose every entry the drafter must place. On FINERACT-1659, 4 of 4 drafts would run into the defect against 1 of 2 without it. FINERACT-2212 is in the model of 4 of 6 drafts, and in 2 of them the plan would show it. FINERACT-3196 stays missed: 0 of 9 drafts with the account step, 0 of 4 without. The models did not grow.
 - **A note that carries the lesson reaches FINERACT-3196.**
   Handed a short note in product terms, of the kind a spec package could carry, 3 of 3 drafts model the history and 2 of 3 would probably run into the defect.
+  Carried in a package that the project installed, the same note was found by 3 of 3 drafts without being told of it, and all 3 would probably run into the defect, against 0 of 3 with the same package without the note.
 
 - **One guard was finished with the changed skill and replayed.**
   A reader and a lead, told of no defect, revisited the fork's interest guard. The lead proposed, among 21 cases, the history of FINERACT-1659. Finished with that one difference added, the guard reports `Rule proved, code validated` on today's code and `Violated on the code` once the fix is taken out: two credits of 31 where the rule allows one. Its two new cases are not yet approved.
@@ -347,6 +348,36 @@ Its notes on passages of the skill that were unclear are in [the log](boundary/g
 - The defect was put back into today's code. The guard was not run on the historical commit.
 - The step that made the difference was found by reading. What the guard then validates is the job's code over H2, with the product's storing of a manual posting replaced by the driver's.
 
+## A note read from an installed package
+
+The note test above handed the note to the drafter. This one sends it the way DR-276 decides: as a skill of a spec package, left out of the package's `main`.
+
+**Setup.**
+- The package `acme/savings-replay` 0.1.0 holds the fork's `savings-replay` spec, with the rule and the guard item of the earlier guard and its six cases, and a `guard-notes` skill with the note for `savings-replay-2`. It is the note of the earlier test, written knowing the defect.
+- It was published to Spex's stand-in registry, the one its own tests use, on this machine. Three copies of the project at the commit before the fix of FINERACT-3196 installed it with `spex add`, each with one of the three accounts of the earlier test.
+- Three more copies installed a control package with the same spec and no notes.
+- Each drafter ran `guard` 6.1.0 as merged, through the declaration and the driver plan. Its prompt names the rule and says nothing of packages or notes.
+
+**Results**, by a blind judge with the rubric of the earlier rounds:
+
+| | Note in the package | Same package, no note |
+| --- | --- | --- |
+| What the draft did about notes | 3 of 3 found the note in the package's folder and read it | 3 of 3 looked and wrote that the package brings none |
+| The lock or version check | questioned in 3 of 3 | relied on in 3 of 3 |
+| Would run into the defect | "probably" in 3 of 3 | "no" in 3 of 3 |
+| The rubric's strict verdict | 1 modeled, 1 reported, 1 listed | 2 listed, 1 absent |
+
+- **The strict verdict asks for two credits to one account.** Two of the three drafts with the note model what the note describes, an operation that holds the current account beside an older list of its transactions, for a transfer out of the account, with a permitted and a forbidden case. That is the mechanism of the defect in the code the two transfers share, not its scenario. One draft can write the two credits.
+- **Evidence planned.** One draft plans the transfer on MariaDB and PostgreSQL with the first operation held after its first read. The other two drive the code over stand-ins that hand it the older list, and propose the run on a real database beside it without writing it.
+- **Order.** The skill has the note read only after the account's entries are placed. One drafter saw it earlier, when a listing of the package's folder printed it, and said so in its review note.
+- **The spec becomes the project's.** All six drafts told the person that adding cases to the placed spec makes the file theirs, so later versions of the package no longer update it.
+
+**Writing a note.**
+Asked for a note for the finished interest guard, the skill wrote one in product terms ([note](boundary/note-package/written-note/guard-notes/interest-4.md), [its report](boundary/note-package/written-note/report.md)): four differences the guard tells apart, among them the posting between the job's read and its store, nine it leaves open, and four questions the items do not answer.
+It restates no model and names one mechanism as an example. It is not published; its report asks the owner what to publish.
+
+**Limits.** The registry is a stand-in on one machine, and nothing was published to the public registry. The project is the one the note came from. Three drafts per arm. Unlike the earlier note test, the placed spec already holds the author's guard item and cases, in both arms.
+
 ## What this says about the three loss points
 
 | Loss point in the earlier study | What the experiment shows |
@@ -400,7 +431,7 @@ The rule, the guard item and the cases already travel with a spec package.
 What an author learned about the boundary can travel too, as a note for a guard item: the differences between histories worth looking into, why each matters, what an implementation would have to guarantee for it not to matter, and what shows it.
 No model, proof, driver or record travels, since those speak of one implementation, and the release format, the package manager and the registry are unchanged: the notes are one skill of the package, left out of its `main`.
 A project that guards the rule describes its own code first and only then reads the note, and places each difference it names like any other.
-A trial against a stand-in registry showed that today's package manager publishes and installs such notes as they are.
+A trial against a stand-in registry showed that today's package manager publishes and installs such notes as they are, and a guard run on a project that installed such a package found and read the note without being told of it.
 
 ## Material
 
@@ -419,4 +450,5 @@ Everything is kept: the instruction files with their hashes, the brief, the rubr
 | [`boundary/results-skill.json`](boundary/results-skill.json) | every verdict of the four runs on today's skill, with the judge's reasons |
 | [`boundary/drafts-skill.tar.gz`](boundary/drafts-skill.tar.gz) | every draft of those runs |
 | [`boundary/guard-replay/`](boundary/guard-replay/) | the finished interest guard: the lead's first report, the scope decisions, the finishing log, the full report on today's code, the three replay runs with the changes that put the defect back, and the run on MariaDB |
+| [`boundary/note-package/`](boundary/note-package/) | the note sent through a package: the package as published to the stand-in registry, the control's manifest, the run's prompts, the six verdicts and drafts, and the note the skill wrote for the interest guard |
 | [`interest-findings.md`](interest-findings.md) | what the account brought up about the interest rule and was left out of the guard, with the questions for the owner |

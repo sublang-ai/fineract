@@ -1,0 +1,9 @@
+format: 3
+org: acme
+name: savings-replay
+version: 0.1.0
+description: Savings replay and summary refresh, with its guard item
+license: Apache-2.0
+dependencies: {}
+main:
+  - spec
