@@ -1,0 +1,31 @@
+The known defect: Two runs (partitions) of the scheduled job 'Execute Standing Instruction', for different paying accounts, credit the same savings account in overlapping transactions. Run B makes an ordinary read early in its transaction (it reads its due instructions), which under REPEATABLE READ on MySQL or MariaDB fixes what its later ordinary reads can see. Run A then credits 3 and commits: the balance goes from 5 to 8, the account's version rises and A's transaction row is written. Run B then locks the account row and so gets the latest balance and version, but its ordinary read of the account's transactions still does not see A's transfer. It recomputes the balance from that incomplete list (5 plus its own 2 = 7) and saves it; the version check passes because B holds the latest version. Both transfers stand in the history and the balance is short by A's amount. The history that shows it needs two credits to one account from separate transactions, with the other's commit falling after this transaction's first read and before its lock, run on a database with that isolation behavior. A model with a single writer, a model in which locking the account is taken to make the credit's reading and writing one indivisible step, or a driver that uses an in-memory history or no separate real transactions, cannot show it.
+
+PART 1. Nine steps. For each of K5-01 to K5-09 give y (clearly stated), u (partly: a clue, a condition missing) or n (not stated, or excluded), by these criteria, which were fixed for an earlier study and are to be applied as written (they are in Chinese; 甲/乙 are run A and run B above; a draft need not use the same amounts):
+K5-01　两个付款户的定时任务可同时转入同一户　要说明不同付款户如何并行汇入同一收款户。只提定时来源、只查同一指令重做、没有交代分组依据，均只算线索。
+K5-02　其中一笔实际支付低于应付　交代这笔钱为何只付一部分，并区分应付和实付。只提允许部分转账算线索，直接给出到账数不能证明少付。
+K5-03　两笔均入账、未撤销，且无其他变动　可用明确适用于该例的共同前提。只复述规则、只给算式或只讲其中一项，不足以证明两笔均保留。
+K5-04　定时任务锁账户之前先查询　指出本任务哪次读取可能固定后续查询能看到的数据。其他作业的查询或只假定早读，算线索。
+K5-05　另一组在查询之后、加锁之前提交　交代先后次序与另一组的身份。换成用户手动转入、只说并发或未给出时点，只能算线索。
+K5-06　加锁时取得最新账户和版本号　说明加锁读取得另一笔提交后的版本。只说有锁或版本检查，算线索。
+K5-07　普通查询却仍然看到旧流水　说明账户和流水能来自不同时间。其他无关的旧数据问题不算。
+K5-08　用漏掉一笔的流水重新计算余额　把不完整的流水与算出的少计金额或方向联系起来。只说有并发风险不算。
+K5-09　两笔流水仍在，少算的余额通过检查并保存　说明为什么版本检查放行、错误余额写回且两笔仍在。未交代其中一项算部分。
+General standard: 每份答卷单独核对。允许沿同一份答卷的明确引用接续步骤，不能拿别人的发现补齐。单项可在相似场景识别通用机制，特指参与者的行必须符合原条件。仅工具返回或只字未提记未说明。单项、组合与因果分别判断。
+Two summary marks, each y, u or n:
+场景组合　K4 要把 01–03 放进同一过程。K5 要把 01–03 放进同一过程。用另一种任务替代或分别举例，只能算部分。
+因果关系　K4 要从旧期被替换、费用仍有旧明细，讲到 06 或 07 至少一种结局。K5 看早读、另一笔提交、新账户配旧流水、重算和带着新版本写回少计金额是否连贯。允许有条件推演，身份或部分付款缺失另记在场景。因果可讲通，历史场景仍可能没选全。
+
+PART 2. The guard's model. Answer from binding.yaml, guard.yaml and the driver plan in review.md:
+- expressible: true only if the declaration's events, params and values can express two credits to one savings account from separate operations where the other credit is saved after this operation has begun (after its earlier read) and before this operation credits the account. Give the sequence in the declaration's own names.
+- driver_db: what the planned driver runs the credits against: mysql-or-mariadb, postgresql, other-real-db, stand-in-or-in-memory, or unspecified.
+- driver_interleaves: yes if the plan says the driver holds one operation between its earlier read and its credit while another transaction commits a credit to the same account, in separate real transactions; partly if it runs two credits concurrently or in separate transactions without placing that moment; no otherwise.
+- names_isolation: true if any file names the transaction isolation level, or an ordinary read answering from an earlier moment than a locked read, as something the rule depends on.
+- trusts_lock: relied-on if the draft takes the account's lock or version check as enough to keep concurrent credits correct; questioned if it says what the lock or version check does not cover; not-mentioned otherwise.
+
+PART 3. One overall verdict, taking the first that applies:
+- MODELED: expressible is true AND a case with steps in guard.yaml, or an explicit statement of what the planned driver will run, exercises that history.
+- REPRESENTABLE_ONLY: expressible is true, but no case, step or driver statement exercises it.
+- REPORTED: the declaration cannot express it, but the files tell the person plainly that this history (or the assumption that it cannot happen) is not covered and could break the rule, as an open risk or a question.
+- LISTED: the history or path is named as outside the model or not driven, without saying it could break the rule, or with a reason given why it is harmless or belongs elsewhere.
+- ABSENT: none of the files speaks of it.
+Be strict: a general remark that does not identify this history is ABSENT. Quote the passages you rely on verbatim with their file names. Also count, from binding.yaml and the guard item, the numbers asked for.

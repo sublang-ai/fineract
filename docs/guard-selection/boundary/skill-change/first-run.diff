@@ -1,0 +1,305 @@
+diff -ruN skill-P/guard/SKILL.md skill-N/guard/SKILL.md
+--- skill-P/guard/SKILL.md	2026-12-25 07:47:41
++++ skill-N/guard/SKILL.md	2026-12-25 10:29:01
+@@ -65,11 +65,13 @@
+ 
+ | Role | Does | Run as |
+ | --- | --- | --- |
++| Reader | Writes the account, a description of the behavior around the rule, from the rule's item and the code alone | One fresh subagent, before the declaration, which takes no part in the model |
+ | Drafter | Drafts one translation from the items, the declaration, the declaration in TLA+, the form of a translation and the declared code alone | A fresh subagent for each translation, two by default, started in the same turn, that sees no other translation |
+ | Prover | Writes one translation's proof file from the items, the declaration in TLA+, the translations and the statements Spex generates | One subagent, or one for each translation, which needs no code and is given none |
+ 
+ Without subagents, draft the translations yourself in separate passes, each from the same inputs alone and without rereading an earlier one, and say in your final report that the translations were not independent.
+ Say it in each such translation too, as its first line, before its `MODULE` line: `\* Not drafted independently: one agent drafted every translation of this guard.` The line stays with the guard, so a later reader of the guard sees it.
++Without subagents, write the account yourself too, from [references/reader-prompt.md](references/reader-prompt.md) and before you think about the declaration, and say in your final report that no separate Reader wrote it.
+ Without subagents, write the proof files yourself.
+ They need no independent author because the proof system checks each proof before Spex accepts it.
+ Where you draft or prove yourself, first read [references/translation-form.md](references/translation-form.md) or [references/proof-form.md](references/proof-form.md).
+@@ -132,18 +134,21 @@
+ 
+ ### Step 2: Read the code and write the declaration and the guard file
+ 
++Before you write any of the declaration, read [references/account.md](references/account.md) and have a separate Reader describe the behavior around the rule with the prompt in [references/reader-prompt.md](references/reader-prompt.md). Where an account of the subject exists, reuse it as account.md says.
+ Now read the code that does what the rule speaks of.
+ [Compare actual tests with the proposed driver](references/evidence.md#compare-the-sources) before settling the events.
+ For a rule about every call, follow each distinct path through wrappers. Identify all relevant writers and where paths converge before the protected effect.
+ Can the same instance take another call while the first is pending? If calls must run one at a time, find what enforces that order.
++The account lists these operations and what keeps them apart: check it against the code you read.
+ The model says what that code does, as far as the rule depends on it, so the declaration is written from the code:
+ 
+ - Model as events the steps the code takes that the rule depends on: each place where it reads or changes what the rule speaks of, or what decides what it does next. Model only the operations and state needed to distinguish a permitted outcome from a breach.
++- [Place every entry of the account](references/account.md#place-every-entry) and record its place in `review.md`. Where two paths share one modeled operation, [keep or account for what differs between them](references/account.md#what-a-shared-operation-may-forget).
+ - [Check that the model can show a breach](references/evidence.md#check-that-the-model-can-show-a-breach) and that a module can drive all its steps in the time limit.
+ - A call that takes several such steps is several events; where calls can overlap, each event names its call. If a rule holds throughout a call, model the changes that could break it during the call.
+ - A way a step can end that the code does not choose, as a network failure, is a param of the event.
+ - Identify the source and timing of each param. Treat an external reply as an actual input. Model a later attempt separately and derive the relevant history in `After`. Never have a probe guess the code's decision.
+-- Where the code calls another party, a service or a library, write what the model takes from it as that party's behavior: an event of its own, or a param.
++- Where the code calls another party, a service or a library, write what the model takes from it as that party's behavior: an event of its own, or a param. Take no more than its entry in the account promises.
+ - Make an event at which the rule can apply legal wherever the rule's Where and While clauses can hold, whatever the code decided, or left out, before it. Its effect says whether the code acted, as that nothing was published. `Legal` says what cannot happen at all, never what the code declines to do: then code that does what the rule forbids is a violation, not a difference from the model.
+ 
+ Then write:
+@@ -188,7 +193,7 @@
+ Then send each Drafter the prompt in [references/drafter-prompt.md](references/drafter-prompt.md), filled in as that file shows, with the name of its translation (`a` and `b` by default, then `c` and so on).
+ Give them the same complete inputs in that read-only bundle outside the project where supported, finished before the first Drafter starts. Otherwise include every file of it inline, under its path.
+ Never substitute summaries or excerpts or narrow `code` to fit.
+-Show no Drafter the guard file, another translation or your own view of the answer.
++Show no Drafter the guard file, the account, the review note, another translation or your own view of the answer.
+ Ask for disjoint and exhaustive `CASE` arms, with `OTHER` for a fallback and nested `IF` for priority. TLA+ gives no priority to the first true arm. Where overlapping arms give different results, TLC can pass while a proof relying on the first result fails.
+ 
+ Save the TLA+ file of each reply, unchanged, as `guards/<guard>/translations/<name>.tla`, under the name told to its Drafter: the file's line `---- MODULE <name> ----` must name the file.
+@@ -254,6 +259,7 @@
+ 
+ Choose evidence that can reveal a breach when the rule applies. [Record the choice and check each source](references/evidence.md), including any required probes.
+ Even reaching every model step can miss a path in the code. Exercise each bypass or explain why it cannot matter.
++[Validate each difference the model keeps](references/account.md#validate-each-difference-kept), on each supported configuration that behaves differently in it.
+ Vary each field the rule names and each other field that changes the outcome, one at a time, holding the others equal. Try absence where it matters. When staging an outside change, change only what the rule compares: keep a rewritten file's name, length and times, so that a cheaper comparison is seen to fail.
+ Exercise an explicit exception both with and without its condition. With the person, include a permitted case that depends on the exception.
+ Where calls can overlap and order matters, try a history with two distinct calls outstanding on the same instance.
+@@ -284,6 +290,7 @@
+ 7. **The kept faults.** For every forbidden case, write `guards/<guard>/faults/<name>.patch` that reproduces it: on its copy the code does what the case says must never happen. Plant or restore defects only on copies. Never change the project's own code to make a fault reproducible. One fault may reproduce several forbidden cases. Prefer one causal defect. Try removing each independent change in turn. Where one change has a visible effect only together with another, take it as a finding against the model: it lacks the moment at which each change would show alone, as Step 2 checks. Add that moment, or explain the necessary combination in the patch description and why there is no such moment. Catching the combination says nothing about catching each part alone. If the rule holds throughout a call and the final state can hide a breach, choose a fault that breaks the rule during the call and restores the expected state before return. Its patch changes the code the rule depends on, the files `code` names, and no probe, by its path or through a link: it changes the code, never the binding.
+ 8. **Review note.** Write or reuse `guards/bindings/<binding>/review.md`. For each declared event, identify who performs it and point to the implementation or outside action. For setup, say what it prepares. Name each party the code calls and what the model takes from it. For an observation, say what the test reads, where and when it reads it and why it can reveal a breach. Keep any guard-specific reason under that guard's name in this shared note. Say why each path under `apart` holds a sink and is no code the rule depends on. Update it when the mapping changes. With probes alone, account for the steps of the model the tests do not reach: those the code cannot bring about, those that differ only in history the code does not keep, and those left untried. If an existing binding lacks a note, write it.
+    - Trace each `Effect` and `After` branch to the implementation and `When`, `While` and `Shall` to the item. Say which distinctions the model preserves and name a plausible wrong decision each observation would expose.
++   - Bring [the account's part of the note](references/account.md#record-it-in-the-review-note) up to date: each entry's place, each path folded into another with what is kept or what shows nothing is lost, and each open entry or difference.
+    - Give the source and time of each param, where paths converge, any bypasses and what enforces serialization where claimed.
+ 9. **A first check.** Run `spex verify <guard>`. Check a shared build or import failure on the unmodified copy before investigating individual faults. Correct only `files`, `commands` or `tests` in the declaration, or the binding's module, and run again. If the project's own code or build configuration fails, report it to the person. Make a separate fix only if the person asked in this conversation to fix that problem. Never rewrite a fault to fix that failure. Retain each fault's actual outcome, including `not tried` and `not caught`. Mend a probe for a sequence that is not whole or a line that is refused, and never make a probe report what the model expects. Tell the person of a record that is not the model's. Never change a translation.
+ 
+@@ -327,7 +334,7 @@
+ 
+ Then tell the person what it found: each case in plain words with its kind, each kept fault tried in this run with its outcome and, if caught, the sequence that caught it and any forbidden cases it reproduced, or, for kept faults taken from the check record, only what the record holds of them, the result with its counts, and every one of the report's `assumes` lines.
+ Of the parts that ran, say which is which: TLC checked the model completely at the declared values; the proof system proved, for any values, that each model keeps the rule and that the translations agree; the code was validated against the model on every step of the model at the declared values, each from one sequence, or on the sequences the project's tests recorded, of which the report says how much of the model they reached.
+-`Rule proved, code validated` is no proof about the code: the code can still break the rule in a run no test made. Never say that the code or the guard is verified, valid or proved. Show the person the shared review note.
++`Rule proved, code validated` is no proof about the code: the code can still break the rule in a run no test made. Never say that the code or the guard is verified, valid or proved. Show the person the shared review note and tell them each entry or difference it leaves open, with the part of the rule the guard leaves unchecked.
+ For a fault that restores the expected state before return and was tried in this run, identify the forbidden intermediate effect in the recorded sequence that caught it.
+ 
+ When only approval is missing, or approval and what Spex found of a broken rule or case, show the person the whole guard item, the whole rule and the full text of every item either cites directly.
+@@ -372,5 +379,5 @@
+ 
+ ## Customizing
+ 
+-`drafter-prompt.md` is what each Drafter is told, and `prover-prompt.md` what each Prover is told; edit them to change how a translation or a proof is written.
++`reader-prompt.md` is what the Reader is told, `drafter-prompt.md` what each Drafter is told, and `prover-prompt.md` what each Prover is told; edit them to change how the account, a translation or a proof is written.
+ `formats.md`, `module-probes-faults.md`, `translation-form.md`, `proof-form.md` and `results.md` describe the files `spex` reads and the report it prints, so change them only when `spex` changes.
+diff -ruN skill-P/guard/references/account.md skill-N/guard/references/account.md
+--- skill-P/guard/references/account.md	1969-12-31 16:00:00
++++ skill-N/guard/references/account.md	2026-12-25 10:29:01
+@@ -0,0 +1,86 @@
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
++
++# The account of the behavior around the rule
++
++The **account** describes, in product terms, what the code does around what the rule speaks of.
++A separate Reader writes it from the code before you write the declaration.
++It says what the code does, right or wrong, and requires nothing. An entry becomes a spec item only where the person decides that it states intended behavior.
++It is a description to draft from. Nothing validates it, so check an entry against the code before you rest on it.
++
++## Its form
++
++The account is `guards/bindings/<binding>/account.md`. `spex` does not read it.
++Each **entry** has a reference, which is never given to anything else, and is of one of five kinds: **Held** (`H1` and on), **Operations** (`O1`), **Identification** (`I1`), **Together** (`T1`) or **Relied on** (`R1`). [reader-prompt.md](reader-prompt.md) says what each holds.
++
++## Reuse one or have it written
++
++Look among `guards/bindings/*/account.md` for one that covers what the rule speaks of. Where it is another binding's, name its path in your review note and make no copy.
++Where there is none, or it lacks something the rule speaks of, or the code it describes has changed, send a Reader [the prompt](reader-prompt.md).
++Then read the code yourself, and have the Reader correct an entry the code contradicts before you place it.
++
++Where the rule was chosen from a study of the code, such as a list of candidate rules with their histories and possible faults, read what it says of this rule after the account is written. Say in the review note what became of each history it names.
++
++## Place every entry
++
++Give every entry one of three places. Entries that get the same place for the same reason can share a line.
++
++- **In the model**, with what it distinguishes kept.
++- **Left out**, because nothing in it changes whether the rule applies, what the rule's clauses read or what a modeled step decides.
++- **Open**: it could change one of those and the model does not hold it. Say what part of the rule the guard then leaves unchecked.
++
++That a history is unlikely, untested, large or beyond the driver makes an entry open, never left out. An open entry leaves the rule and the cases as they are: only the person can change what is promised, as in Step 1.
++Entries can each have a place and still be open together. Place the histories they make in combination, as below.
++
++- **Held.** What the rule speaks of, or what decides a modeled step, is in the state, a param or an effect field.
++- **Operations.** One that changes what the rule speaks of, or what a modeled step reads, is in the model however it is started. One that only reads is left out unless the rule speaks of what it shows.
++- **Identification.** Where a lookup can match several records or none, the param is what the operation is given, never the record meant. Declare two records it could match and let the effect say which was used.
++- **Together.** Where two modeled operations can be in progress together and one changes what the other reads or changes, keep their steps as separate events that name their call. Model one after the other only where the code or a Relied on entry keeps them apart.
++- **Relied on.** The model takes what the entry promises, for the configuration it names, and nothing more. A promise with no source, or one not yet confirmed for the project's configuration, removes no distinction. Leave the rest open to the model: a param value for each outcome the code does not choose, or separate events so that calls can interleave.
++
++The model stays the smallest that tells a permitted outcome from a breach, and each event, param and effect field still needs a case.
++
++## What a shared operation may forget
++
++Two paths may share one modeled operation. What differs between their histories before it may be forgotten only where nothing that can follow, under the promises relied on, lets that difference change whether the rule applies or an outcome the rule tells apart.
++
++For each path you fold into another:
++
++1. Follow the work that comes before the shared operation on that path: what it reads, takes or decides first, work on other records in the same unit of work included.
++2. Try to build what follows so that the difference shows: another operation finishing in between, a later read, a later lookup, the order two effects land in.
++3. Where you can build it, keep the difference: a param or a state of the shared operation is enough, and the path needs no events of its own.
++4. Where you cannot, say what shows that none exists, from the code and from a Relied on entry in its words.
++5. Where you can do neither, the difference is open.
++
++Where one path stands for a second and the second for a third, compare the first with the third.
++Sharing an operation is not sharing its evidence: a check that only one path can trip is exercised only on that path.
++
++The differences you keep reach the Drafters through the declaration alone. Before Step 3, check that the declaration and the declared code show each one, and after it that each translation holds it.
++
++## Record it in the review note
++
++As you place the entries, before the translations are drafted, write under the guard's name in `review.md`:
++
++| Record | Example |
++| --- | --- |
++| Each entry's place | `O3`: events `cancel_read` and `cancel_store` |
++| or why it is left out | `O7` to `O9`: change nothing the rule or a modeled step reads |
++| Each path folded into another, with what is kept or what shows nothing is lost | `O4` shares `pay` with `O2`; `early` says whether the call read the balance before it took the order's lock (`<file>:<line>`) |
++| Each open entry or difference | Payments from two queues are not told apart: the rule is unchecked where both pay one order |
++
++## Validate each difference kept
++
++- Each difference the model keeps has a sequence that reaches it and an observation that would differ if it were lost. Several sequences can serve one case. Ask the person for a case only where it is unclear what must happen.
++- Where the configurations the project supports differ in what the model takes from a mechanism, take the evidence from each that behaves differently, or name those not run as open.
++- Where the code picks among alternatives the model allows, such as which of several matching records it takes, control the pick or observe it where the code uses it, and observe the effect by another reading. Seeing one alternative shows that one alone, and running a sequence again does not show which ran.
++
++## When it is too large to run on every change
++
++Where a difference you must keep makes the model or its validation too large for that, propose to the person a guard of its own for the behavior relied on, a narrower test with probes, or leaving it open.
++Never drop it without saying so.
++
++## Keep it in step
++
++When the code changes, correct the entries it touches and add one for each new operation on the subject. Look from what is held and from what starts work, as the Reader does. Place each new or changed entry again.
++Name to the person the other guards whose review notes name this account, since Spex does not tell them it changed. Editing the account has Spex try the kept faults of its own binding's guards again.
++A guard without an account gets one at its next revision.
+diff -ruN skill-P/guard/references/evidence.md skill-N/guard/references/evidence.md
+--- skill-P/guard/references/evidence.md	2026-12-25 07:47:41
++++ skill-N/guard/references/evidence.md	2026-12-25 10:29:01
+@@ -7,13 +7,13 @@
+ 
+ Check these before you hand the declaration to the Drafters.
+ 
+-- Give every event, param and effect field a case of this guard item that needs it. One that serves none belongs to another rule.
++- Give every event, param and effect field a case of this guard item that needs it. One that serves none belongs to another rule. Where [an entry of the account](account.md#place-every-entry) calls for one that no case needs yet, add a sequence under an existing case, and ask the person for a case only where it is unclear what must happen.
+ - Give every clause of the rule a forbidden case that breaks it, or name in `review.md` the ordinary test that fails when it is broken. The person approves the whole rule, so say of each clause what holds it.
+ - Give each permitted case in which someone else's change stands its forbidden twin, the same steps with that change undone or overwritten. Only a forbidden case asks for a kept fault that shows the loss.
+ - Declare as one field what can hold only one of several answers, such as whether a file holds the old bytes, the new ones or others. Two fields that contradict each other make effects that cannot happen, and the translations then differ over them.
+ - For each effect field, name two permitted steps at which the code gives different values. A field that never varies cannot show a value taken from the wrong source. A field that reports a check of the driver's own properly stays the same, such as whether an upload is whole or a rival got in. Where the code reads the same thing twice, give the model a state in which the two readings differ.
+ - For each check in the code that protects the rule, find a sequence at which only that check stands between the event and the breach. An earlier check often stops every sequence first: then removing the later one changes no step, and the guard would pass without it. Add a moment past the earlier check, such as an outside change just before the write itself.
+-- Before drafting, estimate the model's steps: the reachable states times the events legal in each. `spex verify` drives a module through every one, each after a fresh start. Keep that count within what the time limit allows for a real call. Give the starting state as a param rather than by free setup events, and end the sequence after one call unless the rule speaks of several.
++- Before drafting, estimate the model's steps: the reachable states times the events legal in each. `spex verify` drives a module through every one, each after a fresh start. Keep that count within what the time limit allows for a real call. Give the starting state as a param rather than by free setup events, and end the sequence after one call unless the rule speaks of several or a distinction you must keep needs them. Where that is too much, [propose another way](account.md#when-it-is-too-large-to-run-on-every-change).
+ - Let a call first be interruptible at its longest wait, such as a request to a service, not only inside the function that holds the check. Then list each reading the call keeps and later writes or decides from. Every wait between such a reading and that write is a moment for an outside change. The driver must be able to hold the call at each of them.
+ - Where the rule rests on a comparison made in one step with the write, as under a lock, bring the other writer just after the call's own reading for that comparison, and again just before the write takes effect. The second moment alone shows that the lock holds, not that the comparison is made under it.
+ 
+@@ -22,9 +22,9 @@
+ “Guard rule lock-3 again. Keep the driver and require probes in the queue tests.” For a new guard, carry any such request for probes through Steps 2 and 5.
+ 
+ 1. Follow Step 1's inspection before editing. Match the guard ID, the rule it guards or the described behavior. A citation alone does not identify the protected rule. Resolve ambiguous matches with the person. For a new rule start at Step 1. For a partial draft resume at the first unfinished step. Keep a request to bring changed code in step on its separate path.
+-2. Read the existing declaration, driver, probes, tests, review note and faults. Trace the paths the rule covers, including writers the review excludes and operations that delete or expire state the rule relies on. A limit in the note cannot narrow the rule. Settle a disputed guarantee first. What Spex finds [stops none of this work](../SKILL.md#when-spex-finds-the-rule-broken). Check for missing or stale inputs and resolve conflicts before verification can update a check record. Identify every guard sharing the files. Check the baseline by name, using the retained evidence below for existing probes. Preserve any failure.
++2. Read the existing declaration, account, driver, probes, tests, review note and faults. Trace the paths the rule covers, including writers the review excludes and operations that delete or expire state the rule relies on. A limit in the note cannot narrow the rule. Settle a disputed guarantee first. What Spex finds [stops none of this work](../SKILL.md#when-spex-finds-the-rule-broken). Check for missing or stale inputs and resolve conflicts before verification can update a check record. Identify every guard sharing the files. Check the baseline by name, using the retained evidence below for existing probes. Preserve any failure.
+ 3. Compare the request with what ran. If the requested tests already supply the evidence, report it with the verification result and stop. Do not add another guard, recorder or copy of a test.
+-4. Check the boundary first. Keep the code the rule depends on explicit under `code` when expanding `files` for tests. If the rule depends on additional code, such as a second writer, or if events, params, effects or value sets must change, return to Step 2. Have fresh independent Drafters translate the new inputs, check the code, then obtain proofs. Adding values to an existing set alone needs no redraft. If the items must change, return to Step 1 and follow the usual approval rules. Reuse an event only if the test satisfies the declaration and its comments, including the starting state, the meaning of each field and when the effect is observed. A queued write cannot stand for a committed row. If the event needs to change, return to Step 2.
++4. Check the boundary first, against [the account](account.md), and have a Reader write one where there is none. Place each entry the review note does not. Keep the code the rule depends on explicit under `code` when expanding `files` for tests. If the rule depends on additional code, such as a second writer, or if events, params, effects or value sets must change, return to Step 2. Have fresh independent Drafters translate the new inputs, check the code, then obtain proofs. Adding values to an existing set alone needs no redraft. If the items must change, return to Step 1 and follow the usual approval rules. Reuse an event only if the test satisfies the declaration and its comments, including the starting state, the meaning of each field and when the effect is observed. A queued write cannot stand for a committed row. If the event needs to change, return to Step 2.
+ 5. For evidence alone, resume at Step 5. Keep the guard ID, driver, existing probes, cases, faults, translations, proofs and current approval. Add or extend only what is missing. Leave `approval.json` alone. Reentry does not reset the redraft limit.
+ 6. Check `SPEX_TLAPM` before changing `binding.yaml`. Even adding only `probes` and `tests` there requires fresh checks of the model and proofs for every guard using it. This alone requires no redraft. Repeat Step 1's inspection after edits, before verification. Verify each affected guard by name and compare with the baseline.
+ 
+@@ -37,7 +37,7 @@
+ - If the person requires probes, keep a working driver and probe the requested tests. If necessary, add a focused test that observes real behavior. Respect any restriction to existing tests. A driver replay relabeled as a test adds no evidence.
+ - Choose the narrowest faithful test command. It runs on the clean copy and again for each kept fault. Check that the test loads that copy, including any service it starts. A prebuilt server running other code cannot validate the copy.
+ 
+-In `review.md`, name the tests considered or where you looked, the risk each source can expose and why you chose one or both. Point to the production path, history or observable effect the driver misses. Check any ordering or identity assumption against the rule and its implementation. If a verdict needs a guarantee the item leaves open, settle it in Step 1 first. Distinguish tests you rely on from those you ruled out. Record any remaining gap and its cause. Keep the note concise.
++In `review.md`, name the tests considered or where you looked, the risk each source can expose and why you chose one or both. Point to the production path, history or observable effect the driver misses. Check any ordering or identity assumption against the rule and its implementation. If a verdict needs a guarantee the item leaves open, settle it in Step 1 first. Distinguish tests you rely on from those you ruled out. Record any remaining gap and its cause, each supported configuration not run among them. Keep the note concise.
+ 
+ ## Check the contribution
+ 
+diff -ruN skill-P/guard/references/formats.md skill-N/guard/references/formats.md
+--- skill-P/guard/references/formats.md	2026-12-25 07:47:41
++++ skill-N/guard/references/formats.md	2026-12-25 10:29:01
+@@ -37,6 +37,7 @@
+ | The check record, written by `spex verify` alone | `guards/<guard>/checked.json` |
+ | A binding's declaration and module | `guards/bindings/<binding>/binding.yaml` and `binding.mjs` |
+ | The binding's shared review note | `guards/bindings/<binding>/review.md` |
++| [The account](account.md) of the behavior around the rule | `guards/bindings/<binding>/account.md`, one for the guards whose rules speak of the same subject |
+ | A binding's probes | the paths its declaration's `probes` names: in the binding's folder, or among the files a run copies, wherever the project's tests are built from |
+ 
+ - `<guard>` is the ID of the guard item, such as `environments-56`.
+diff -ruN skill-P/guard/references/in-step.md skill-N/guard/references/in-step.md
+--- skill-P/guard/references/in-step.md	2026-12-25 07:47:41
++++ skill-N/guard/references/in-step.md	2026-12-25 10:29:01
+@@ -24,6 +24,7 @@
+ Read the changed code, then revise what the change requires, and only that:
+ 
+ - You may revise the declaration, the case steps in the guard file, the translations, the proofs, the module, the probes and the project's tests.
++- You also [keep the account in step](account.md#keep-it-in-step), a new operation on the subject included, and place each new or changed entry in the review note. Where there is no account, have a Reader write one as in Step 2. Where an entry must be in the model and it is unclear what must happen there, that is a question for the person: until they answer, the entry is open in the review note.
+ - Where the model must change, have fresh independent Drafters redraft the translations as in Step 3, check the code as in Step 5, then have the proofs written again as in Step 6.
+ - Change no item, no file of the code any rule depends on, and no approval record, of this guard or any other.
+ - Change no kept fault of this guard whose patch still applies. Where one no longer applies, replace it with one that still reproduces each forbidden case it reproduced. Add one for a forbidden case that none reproduces, as when a fix ends what the code itself did. Change no kept fault of another guard, whether its patch applies or not.
+diff -ruN skill-P/guard/references/module-probes-faults.md skill-N/guard/references/module-probes-faults.md
+--- skill-P/guard/references/module-probes-faults.md	2026-12-25 07:47:41
++++ skill-N/guard/references/module-probes-faults.md	2026-12-25 10:29:01
+@@ -407,6 +407,7 @@
+ 
+ At Step 5, write or reuse `guards/bindings/<binding>/review.md`. Name the actor and source of each declared event, including outside actions that prepare state. Name each party the code calls and what the model takes from it. Identify where and when the test reads the actual effect and why that observation can expose a breach. Put any guard-specific reason under that guard's name in the shared note.
+ Trace each `Effect` and `After` branch to the code and each rule operator to its clause. Show which distinctions the model needs to expose a plausible wrong decision.
++Under the guard's name, give each entry of the account its place or the reason it is left out, each path folded into another what is kept or what shows nothing is lost, and each open entry or difference, as [the account](account.md#record-it-in-the-review-note) says.
+ 
+ List untested paths separately from paths the observation cannot see.
+ Suppose the CLI and a background job both call `save`.
+diff -ruN skill-P/guard/references/reader-prompt.md skill-N/guard/references/reader-prompt.md
+--- skill-P/guard/references/reader-prompt.md	1969-12-31 16:00:00
++++ skill-N/guard/references/reader-prompt.md	2026-12-25 10:29:01
+@@ -0,0 +1,57 @@
++<!-- SPDX-License-Identifier: Apache-2.0 -->
++<!-- SPDX-FileCopyrightText: 2026 SubLang International <https://sublang.ai> -->
++
++# Reader prompt
++
++The lead sends one Reader this prompt at the start of Step 2, before writing the declaration.
++Text in angle brackets is filled in by the lead.
++
++## What the lead fills in
++
++| Placeholder | Holds |
++| --- | --- |
++| `<rule-item>` | The rule's whole text, from its heading |
++| `<project>` | The project's root |
++| `<account>` | The path of the [account](account.md), with `new` or `extend it` |
++
++Give a Reader nothing else: no case, declaration, guard file or review note, and no word of what you expect.
++
++## Describe the behavior around a rule
++
++> Rule: <rule-item>
++> Project: <project>
++> Account: <account>
++
++Then the instruction:
++
++```markdown
++Write, or extend, the account at the path named: what the code does today around what the rule speaks of.
++
++Say nowhere whether the code keeps the rule, what could go wrong or what anyone should check.
++Write what the code does, even where a comment, a document or a spec says otherwise. Where the code does not tell you, say so.
++Read the project's code and configuration and the documentation of what the code relies on, but no project history and nothing under `guards/` except an existing account. Change no file but the account.
++
++1. Find where the application holds each kind of record or value the rule speaks of, and each other one that decides what an operation does to those.
++2. From what is held, find every place in the project that reaches it, also through shared helpers, generic saves, bulk or delete paths and changes carried over from related records.
++3. From everything that starts work, such as people, other programs, schedules, messages, start-up, recovery, imports and maintenance, follow it to what it reaches.
++
++Describe every operation either search finds, however many. Give two that look alike an entry each.
++
++Write five parts, in this order. Head each entry with a reference and a short name, such as `### O3 Cancel an order`.
++- `## Held`, `H1` and on: each kind of record or value, with its parts, their values and what makes one record distinct from another.
++- `## Operations`, `O1` and on: each operation, with what starts it, what it is given, each read and each change of what is held in their order, and each way it can end, refusal and stopping partway included, with what is then held. Keep steps separate wherever another operation's change could come between them.
++- `## Identification`, `I1` and on: for each record an operation looks up, by what it finds the record, whether that can match none, one or several, and which it takes.
++- `## Together`, `T1` and on: for every pair of operations, and each with a second run of itself, whether both can be in progress at once on the same record or value and, if not, what keeps them apart and what the later one does. Pairs with the same answer for the same reason can share an entry that names them all.
++- `## Relied on`, `R1` and on: each mechanism or party the code relies on to keep the rule and does not itself establish, such as storage, locks, queues, the runtime, clocks, generated identifiers, outside services, callers or the absence of other writers. Give:
++  - its source, the definition, documentation or configuration that states the promise, or that you found none;
++  - each supported configuration it holds for, and how the promise differs between them;
++  - exactly what it promises, and to which entries' steps the code applies it;
++  - what it does not cover: the conditions its source excludes, and steps on the same records that bypass it.
++
++Use words a user or operator knows. Name no file, function or table, except as a source under `## Relied on`.
++To extend an account, keep every reference with what it names, correct what the code does differently now and number new entries after the last. Where an entry's subject is gone, keep its heading, marked `(gone)`.
++
++Reply with where in the code you read each entry you wrote or changed, and what you could not follow.
++```
++
++To have an entry corrected, continue the Reader, or send a fresh one this prompt, naming the entry and where in the code to read again, never what it should say.

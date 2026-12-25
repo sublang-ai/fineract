@@ -1,0 +1,58 @@
+savings-first                no.1   dep 1 posts 8 debit [5] credit [3] | savings interest,control [5, 3] | loan interest,portfolio [13, 11] | right
+loan-first                   no.1   dep 1 posts 8 debit [14] credit [12] | savings interest,control [14, 12] | loan interest,portfolio [4, 2] | right
+s1-1-loan-first              no.3   dep 1 posts 8 debit [55] credit [53] | savings interest,control [55, 53] | loan interest,portfolio [45, 43] | right
+s1-2-loan-firstx2            no.4   dep 2 posts 8 debit [73] credit [71] | savings interest,control [73, 71] | loan interest,portfolio [63, 61] | right
+s1-3-loan-firstx3            no.5   dep 3 posts 8 debit [91] credit [89] | savings interest,control [91, 89] | loan interest,portfolio [81, 79] | right
+s1-4-savings-first           no.6   dep 1 posts 8 debit [108] credit [106] | savings interest,control [100, 98] | loan interest,portfolio [108, 106] | wrong: debit LOAN, credit LOAN
+s1-5-savings-firstx2         no.7   dep 2 posts 8 debit [126] credit [124] | savings interest,control [118, 116] | loan interest,portfolio [126, 124] | wrong: debit LOAN, credit LOAN
+s1-6-savings-firstx3         no.8   dep 3 posts 8 debit [144] credit [142] | savings interest,control [136, 134] | loan interest,portfolio [144, 142] | wrong: debit LOAN, credit LOAN
+s1-7-loan-firstx5            no.9   dep 5 posts 8 debit [163] credit [161] | savings interest,control [163, 161] | loan interest,portfolio [153, 151] | right
+s1-8-savings-firstx5         no.10  dep 5 posts 8 debit [180] credit [178] | savings interest,control [172, 170] | loan interest,portfolio [180, 178] | wrong: debit LOAN, credit LOAN
+fresh2-savings-first         no.1   dep 1 posts 8 debit [5] credit [11] | savings interest,control [5, 3] | loan interest,portfolio [13, 11] | wrong: debit savings, credit LOAN
+sf-1-savings-first           no.2   dep 1 posts 8 debit [23] credit [29] | savings interest,control [23, 21] | loan interest,portfolio [31, 29] | wrong: debit savings, credit LOAN
+sf-2-savings-first           no.3   dep 1 posts 8 debit [41] credit [47] | savings interest,control [41, 39] | loan interest,portfolio [49, 47] | wrong: debit savings, credit LOAN
+sf-3-savings-first           no.4   dep 1 posts 8 debit [59] credit [65] | savings interest,control [59, 57] | loan interest,portfolio [67, 65] | wrong: debit savings, credit LOAN
+sf-4-savings-first           no.5   dep 1 posts 8 debit [77] credit [83] | savings interest,control [77, 75] | loan interest,portfolio [85, 83] | wrong: debit savings, credit LOAN
+sf-5-savings-first           no.6   dep 1 posts 8 debit [95] credit [101] | savings interest,control [95, 93] | loan interest,portfolio [103, 101] | wrong: debit savings, credit LOAN
+sf-6-loan-first              no.7   dep 1 posts 8 debit [112] credit [120] | savings interest,control [122, 120] | loan interest,portfolio [112, 110] | wrong: debit LOAN, credit savings
+sf-7-loan-first              no.8   dep 1 posts 8 debit [130] credit [138] | savings interest,control [140, 138] | loan interest,portfolio [130, 128] | wrong: debit LOAN, credit savings
+sf-8-savings-first           no.9   dep 1 posts 8 debit [149] credit [155] | savings interest,control [149, 147] | loan interest,portfolio [157, 155] | wrong: debit savings, credit LOAN
+fresh3-savings-first         no.1   dep 1 posts 8 debit [5] credit [11] | savings interest,control [5, 3] | loan interest,portfolio [13, 11] | wrong: debit savings, credit LOAN
+rep1-loan-first              no.1   dep 1 posts 8 debit [4] credit [12] | savings interest,control [14, 12] | loan interest,portfolio [4, 2] | wrong: debit LOAN, credit savings
+rep1-savings-first           no.1   dep 1 posts 8 debit [5] credit [11] | savings interest,control [5, 3] | loan interest,portfolio [13, 11] | wrong: debit savings, credit LOAN
+rep2-loan-first              no.1   dep 1 posts 8 debit [14] credit [2] | savings interest,control [14, 12] | loan interest,portfolio [4, 2] | wrong: debit savings, credit LOAN
+rep2-savings-first           no.1   dep 1 posts 8 debit [5] credit [3] | savings interest,control [5, 3] | loan interest,portfolio [13, 11] | right
+rep3-loan-first              no.1   dep 1 posts 8 debit [4] credit [12] | savings interest,control [14, 12] | loan interest,portfolio [4, 2] | wrong: debit LOAN, credit savings
+rep3-savings-first           no.1   dep 1 posts 8 debit [13] credit [3] | savings interest,control [5, 3] | loan interest,portfolio [13, 11] | wrong: debit LOAN, credit savings
+rep4-loan-first              no.1   dep 1 posts 8 debit [4] credit [12] | savings interest,control [14, 12] | loan interest,portfolio [4, 2] | wrong: debit LOAN, credit savings
+rep4-savings-first           no.1   dep 1 posts 8 debit [13] credit [3] | savings interest,control [5, 3] | loan interest,portfolio [13, 11] | wrong: debit LOAN, credit savings
+rep5-loan-first              no.1   dep 1 posts 8 debit [4] credit [12] | savings interest,control [14, 12] | loan interest,portfolio [4, 2] | wrong: debit LOAN, credit savings
+rep5-savings-first           no.1   dep 1 posts 8 debit [13] credit [3] | savings interest,control [5, 3] | loan interest,portfolio [13, 11] | wrong: debit LOAN, credit savings
+r-1-savings-first            no.2   dep 1 posts 8 debit [31] credit [21] | savings interest,control [23, 21] | loan interest,portfolio [31, 29] | wrong: debit LOAN, credit savings
+r-2-loan-first               no.3   dep 1 posts 8 debit [40] credit [48] | savings interest,control [50, 48] | loan interest,portfolio [40, 38] | wrong: debit LOAN, credit savings
+r-3-savings-first            no.4   dep 1 posts 8 debit [59] credit [65] | savings interest,control [59, 57] | loan interest,portfolio [67, 65] | wrong: debit savings, credit LOAN
+r-4-loan-first               no.5   dep 1 posts 8 debit [76] credit [84] | savings interest,control [86, 84] | loan interest,portfolio [76, 74] | wrong: debit LOAN, credit savings
+many                         no.1   dep 1 posts 8 debit [13] credit [11] | savings interest,control [5, 3] | loan interest,portfolio [13, 11] | wrong: debit LOAN, credit LOAN
+many                         no.2   dep 1 posts 8 debit [22] credit [30] | savings interest,control [32, 30] | loan interest,portfolio [22, 20] | wrong: debit LOAN, credit savings
+many                         no.3   dep 1 posts 8 debit [49] credit [47] | savings interest,control [41, 39] | loan interest,portfolio [49, 47] | wrong: debit LOAN, credit LOAN
+many                         no.4   dep 1 posts 8 debit [58] credit [66] | savings interest,control [68, 66] | loan interest,portfolio [58, 56] | wrong: debit LOAN, credit savings
+many                         no.5   dep 1 posts 8 debit [85] credit [83] | savings interest,control [77, 75] | loan interest,portfolio [85, 83] | wrong: debit LOAN, credit LOAN
+many                         no.6   dep 1 posts 8 debit [94] credit [102] | savings interest,control [104, 102] | loan interest,portfolio [94, 92] | wrong: debit LOAN, credit savings
+s2-1-savings-firstx3         no.7   dep 3 posts 8 debit [121] credit [119] | savings interest,control [113, 111] | loan interest,portfolio [121, 119] | wrong: debit LOAN, credit LOAN
+s2-2-loan-firstx3            no.8   dep 3 posts 8 debit [140] credit [138] | savings interest,control [140, 138] | loan interest,portfolio [130, 128] | right
+s2-3-savings-first-loan-mapped-first no.9   dep 1 posts 8 debit [149] credit [147] | savings interest,control [149, 147] | loan interest,portfolio [157, 155] | right
+s2-4-loan-first-savings-mapped-first no.10  dep 1 posts 8 debit [166] credit [164] | savings interest,control [176, 174] | loan interest,portfolio [166, 164] | wrong: debit LOAN, credit LOAN
+s2-5-savings-first-loan-mapped-first no.11  dep 1 posts 8 debit [185] credit [183] | savings interest,control [185, 183] | loan interest,portfolio [193, 191] | right
+s2-6-loan-first-savings-mapped-first no.12  dep 1 posts 8 debit [202] credit [200] | savings interest,control [212, 210] | loan interest,portfolio [202, 200] | wrong: debit LOAN, credit LOAN
+s2-7-savings-only            no.13  dep 1 posts 8 debit [221] credit [219] | savings interest,control [221, 219] | loan interest,portfolio None | right
+
+  6  loan-first                         right
+ 11  loan-first                         wrong: debit LOAN, credit savings
+  1  loan-first                         wrong: debit savings, credit LOAN
+  2  loan-first-savings-mapped-first    wrong: debit LOAN, credit LOAN
+  2  savings-first                      right
+  8  savings-first                      wrong: debit LOAN, credit LOAN
+  4  savings-first                      wrong: debit LOAN, credit savings
+ 10  savings-first                      wrong: debit savings, credit LOAN
+  2  savings-first-loan-mapped-first    right
+  1  savings-only                       right

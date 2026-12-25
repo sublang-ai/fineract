@@ -1,0 +1,9 @@
+entries 5542 5542
+differs: BOOT-INF/classes/org/apache/fineract/portfolio/savings/service/SavingsAccountReadPlatformServiceImpl$SavingAccountMapper.class (3150089271, 21374) (1442541250, 21374)
+differs: BOOT-INF/classes/org/apache/fineract/portfolio/savings/service/SavingsAccountReadPlatformServiceImpl$SavingAccountMapperForInterestPosting.class (1132142892, 29890) (3302872493, 29941)
+differs: BOOT-INF/classes/org/apache/fineract/portfolio/savings/service/SavingsAccountReadPlatformServiceImpl$SavingAccountMapperForLookup.class (459714890, 3572) (3113873619, 3572)
+differs: BOOT-INF/classes/org/apache/fineract/portfolio/savings/service/SavingsAccountReadPlatformServiceImpl$SavingAccountTemplateMapper.class (1659990994, 12158) (341429315, 12158)
+differs: BOOT-INF/classes/org/apache/fineract/portfolio/savings/service/SavingsAccountReadPlatformServiceImpl$SavingsAccountTransactionTemplateMapper.class (4108820783, 3743) (4020014340, 3743)
+differs: BOOT-INF/classes/org/apache/fineract/portfolio/savings/service/SavingsAccountReadPlatformServiceImpl$SavingsAccountTransactionsForBatchMapper.class (1844521113, 2500) (560946606, 2500)
+differs: BOOT-INF/classes/org/apache/fineract/portfolio/savings/service/SavingsAccountReadPlatformServiceImpl$SavingsAccountTransactionsMapper.class (2997072168, 10150) (3183820341, 10150)
+differs: BOOT-INF/classes/org/apache/fineract/portfolio/savings/service/SavingsAccountReadPlatformServiceImpl.class (2365196586, 30193) (619603541, 30193)

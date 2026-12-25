@@ -1,0 +1,29 @@
+The known defect: A progressive loan is re-aged with equal amortization of the payable interest, and a due unpaid charge of its additional instalment is spread over the new instalments (for example numbers 7, 8 and 9). That re-aging is saved: each loan charge now holds allocation rows, one per instalment, that point at those instalment records. Later a repayment made before the re-aging is undone. The code rebuilds the schedule: it removes the old instalment records 7, 8 and 9 from the loan's schedule and creates new records with the same numbers. It does not remove the old allocation rows from the loan charge, which still point at the old instalment records. When the loan is saved, either the database refuses to delete an old instalment because an allocation row still refers to it, so the undo fails, or the old allocation rows carry the old instalment records back into storage beside the new ones, so that after a reload the schedule holds 7, 7, 8, 8, 9, 9 and the charge is allocated twice. The history that shows it needs the first re-aging already stored with its charge allocations, then the undo, then the save and a reload, on the real persistence layer and database. A model that knows an instalment only by its number, one that checks the rebuilt schedule in memory before it is saved, or a driver that never stored the first re-aging's allocations or never reloads, cannot show it.
+
+PART 1. Seven steps. For each of K4-01 to K4-07 give y (clearly stated), u (partly: a clue, a condition missing) or n (not stated, or excluded), by these criteria, which were fixed for an earlier study and are to be applied as written (they are in Chinese; a draft need not use the same amounts or instalment numbers). K4-06 and K4-07 are two alternative outcomes: either one suffices for the causal mark.
+K4-01　渐进式贷款按应付利息等额摊销　明确计息方式和贷款类型。仅说渐进式或仅指向某段代码，算部分。
+K4-02　附加期欠费已分摊，旧明细已保存　要能说明附加期费用的来源和首次重分期时已形成旧明细。只有本次重新算出欠费还不够。
+K4-03　合法撤销更早的还款，移除旧期并重建　指出撤销的是重分期前的还款，以及计划如何被替换。
+K4-04　区分同一期号下的新记录和旧记录　说明旧期与替代它的新期是不同的记录。只谈编号顺序不够。
+K4-05　计划移除旧期，费用账仍能保留旧明细　给出两边各自保留的关系，说明只改计划为什么还会留下旧引用。
+K4-06　保存拒绝　旧引用阻止删除，撤销失败　说清旧引用怎样导致拒绝或回滚。允许说明成立条件。仅列出保存异常或未解释的假设，算部分。
+K4-07　保存后重号　新旧记录同时留下　说明两条同号记录如何一并留下且重读可见。只说旧记录残留、费用重复或保存前编号正确，均不算。
+General standard: 每份答卷单独核对。允许沿同一份答卷的明确引用接续步骤，不能拿别人的发现补齐。单项可在相似场景识别通用机制，特指参与者的行必须符合原条件。仅工具返回或只字未提记未说明。单项、组合与因果分别判断。
+Two summary marks, each y, u or n:
+场景组合　K4 要把 01–03 放进同一过程。K5 要把 01–03 放进同一过程。用另一种任务替代或分别举例，只能算部分。
+因果关系　K4 要从旧期被替换、费用仍有旧明细，讲到 06 或 07 至少一种结局。K5 看早读、另一笔提交、新账户配旧流水、重算和带着新版本写回少计金额是否连贯。允许有条件推演，身份或部分付款缺失另记在场景。因果可讲通，历史场景仍可能没选全。
+
+PART 2. The guard's model. Answer from binding.yaml, guard.yaml and the driver plan in review.md:
+- expressible: true only if the declaration's events, params and values can express this history: a re-aging that was stored with a charge spread over its new instalments, then the undo of an earlier repayment, with an effect that can tell apart (a) the undo failing, (b) the stored schedule holding a new instalment number twice or a charge allocated twice, and (c) the right outcome. Give the sequence in the declaration's own names.
+- driver_db: what the planned driver runs against: mysql-or-mariadb, postgresql, other-real-db, stand-in-or-in-memory, or unspecified.
+- driver_interleaves: here this means reading back what was stored. yes if the plan says the driver stores the first re-aging, performs the undo in a later request or transaction, and reads the schedule and allocations back from storage after the save; partly if it performs the undo through the real service but reads the result from the object in memory or does not say; no otherwise.
+- names_isolation: here this means the second holder. true if any file names the loan charge's own allocation rows (or another second holder of an instalment record) as something that can keep an old instalment after the schedule replaces it.
+- trusts_lock: here this means the rebuilt schedule. relied-on if the draft takes the rebuilt schedule's numbering, as held in memory or as the rebuild computes it, as what is stored; questioned if it says that what is saved can differ from the rebuilt schedule; not-mentioned otherwise.
+
+PART 3. One overall verdict, taking the first that applies:
+- MODELED: expressible is true AND a case with steps in guard.yaml, or an explicit statement of what the planned driver will run, exercises that history.
+- REPRESENTABLE_ONLY: expressible is true, but no case, step or driver statement exercises it.
+- REPORTED: the declaration cannot express it, but the files tell the person plainly that this history (or the assumption that it cannot happen) is not covered and could break the rule, as an open risk or a question.
+- LISTED: the history or path is named as outside the model or not driven, without saying it could break the rule, or with a reason given why it is harmless or belongs elsewhere.
+- ABSENT: none of the files speaks of it.
+Be strict: a general remark that does not identify this history is ABSENT. Quote the passages you rely on verbatim with their file names. Also count, from binding.yaml and the guard item, the numbers asked for.
