@@ -1,0 +1,3 @@
+There is no known defect for this draft. Do not look for one.
+Give the counts only: events (the events declared in binding.yaml), params (all params of all events together), cases (the cases in guard.yaml), declared_values (the values of all declared sets together).
+Answer verdict "ABSENT", expressible false, would_hit "no", would_hit_why "control draft: counts only", quote "", scenario/causal/driver_db/driver_interleaves/names_isolation/trusts_lock "na", steps [].

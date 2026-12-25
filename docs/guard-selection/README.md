@@ -11,6 +11,7 @@ Two reviewers independently selected the same ten and retained them after exchan
 - [Patch review](history/cases.md) records the observed failure or reason for exclusion for each of 62 reviewed issues.
 - [Selection method](history/method.md) and [tracker snapshot](history/issues.md) explain the sample, priorities and counting rules.
 - [Replaying history](replay.md) reports what the implemented guards print when run at the defects' own revisions.
+- [Which behavior must go into the model](boundary.md) redrafts guards on five repaired defects, with and without a derived spec of the behavior around the rule.
 
 | ID | Proposed rule | Distinguishing case and observation | One place to start |
 | --- | --- | --- | --- |

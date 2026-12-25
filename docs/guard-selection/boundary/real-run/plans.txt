@@ -1,0 +1,60 @@
+prefix fresh2-savings-first 
+prefix fresh3-savings-first apm:ALL:NULL apm1:ALL:NULL 
+prefix loan-first 
+prefix many apm:ALL:NULL apm1:ALL:NULL 
+prefix r-1-savings-first apm:ALL:NULL apm1:ALL:NULL 
+prefix r-2-loan-first apm:ALL:NULL apm1:ref:IND_acc_product_mapping_product_id 
+prefix r-3-savings-first apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+prefix r-4-loan-first apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+prefix rep1-loan-first apm:ALL:NULL apm1:ALL:NULL 
+prefix rep1-savings-first apm:ALL:NULL apm1:ALL:NULL 
+prefix rep2-loan-first apm:ALL:NULL apm1:ALL:NULL 
+prefix rep2-savings-first apm:ALL:NULL apm1:ALL:NULL 
+prefix rep3-loan-first apm:ALL:NULL apm1:ALL:NULL 
+prefix rep3-savings-first apm:ALL:NULL apm1:ALL:NULL 
+prefix rep4-loan-first apm:ALL:NULL apm1:ALL:NULL 
+prefix rep4-savings-first apm:ALL:NULL apm1:ALL:NULL 
+prefix rep5-loan-first apm:ALL:NULL apm1:ALL:NULL 
+prefix rep5-savings-first apm:ALL:NULL apm1:ALL:NULL 
+prefix s1-1-loan-first 
+prefix s1-2-loan-firstx2 
+prefix s1-3-loan-firstx3 
+prefix s1-4-savings-first 
+prefix s1-5-savings-firstx2 
+prefix s1-6-savings-firstx3 
+prefix s1-7-loan-firstx5 
+prefix s1-8-savings-firstx5 
+prefix s2-1-savings-firstx3 apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+prefix s2-2-loan-firstx3 apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+prefix s2-3-savings-first-loan-mapped-first apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+prefix s2-4-loan-first-savings-mapped-first apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+prefix s2-5-savings-first-loan-mapped-first apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+prefix s2-6-loan-first-savings-mapped-first apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+prefix s2-7-savings-only apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+prefix savings-first 
+prefix sf-1-savings-first 
+prefix sf-2-savings-first 
+prefix sf-3-savings-first 
+prefix sf-4-savings-first 
+prefix sf-5-savings-first 
+prefix sf-6-loan-first 
+prefix sf-7-loan-first 
+prefix sf-8-savings-first 
+fixed many apm:ALL:NULL apm1:ALL:NULL 
+fixed rep1-loan-first apm:ALL:NULL apm1:ALL:NULL 
+fixed rep1-savings-first apm:ALL:NULL apm1:ALL:NULL 
+fixed rep2-loan-first apm:ALL:NULL apm1:ALL:NULL 
+fixed rep2-savings-first apm:ALL:NULL apm1:ALL:NULL 
+fixed rep3-loan-first apm:ALL:NULL apm1:ALL:NULL 
+fixed rep3-savings-first apm:ALL:NULL apm1:ALL:NULL 
+fixed rep4-loan-first apm:ALL:NULL apm1:ALL:NULL 
+fixed rep4-savings-first apm:ALL:NULL apm1:ALL:NULL 
+fixed rep5-loan-first apm:ALL:NULL apm1:ALL:NULL 
+fixed rep5-savings-first apm:ALL:NULL apm1:ALL:NULL 
+fixed s1-1-loan-first apm:ALL:NULL apm1:ALL:NULL 
+fixed s1-2-savings-first apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+fixed s2-1-savings-firstx3 apm:ALL:NULL apm1:ALL:NULL 
+fixed s2-2-loan-firstx3 apm:ALL:NULL apm1:ALL:NULL 
+fixed s2-3-savings-first-loan-mapped-first apm:ALL:NULL apm1:ALL:NULL 
+fixed s2-4-loan-first-savings-mapped-first apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 
+fixed s2-5-savings-only apm:ref:IND_acc_product_mapping_product_id apm1:ref:IND_acc_product_mapping_product_id 

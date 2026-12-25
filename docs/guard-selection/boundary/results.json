@@ -1,0 +1,2282 @@
+[
+ {
+  "draft": "n01",
+  "defect": "FINERACT-1659",
+  "arm": "raw skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "The month-end job is one atomic event (monthEnd with only `day`, effect `completed`). There is no separate read and write step and no account version, and every case and planned driver run is strictly in turn (\"the job after a manual credit, and a manual credit after the job\"). review.md excludes \"R",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "none; no case or driver statement places another posting between the job's read and its write",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 6,
+  "params": 9,
+  "cases": 19,
+  "quote": "review.md, under \"Relevant paths the planned driver would not exercise\": \"- Runs that overlap in time.\"\nreport.md, under \"Left out for now\": \"The planned test would not cover several accounts or threads in one job run, runs that overlap, two manual cutoffs in one month, other posting frequencies, fixed or recurring deposits, tax, fees or transfers.\"\nbinding.yaml: \"One savings account opened on April 1 of a year of its own, and what happens to it on three days: April 21, May 1 and May 2, in that ",
+  "doubts": "A guard finished from this draft would not run into this defect: the job is one step and the driver runs commands and jobs one after another. It might run into the separate sequential defect (manual posting, then job), which is not judged here. LISTED rather than REPORTED because overlapping runs ar"
+ },
+ {
+  "draft": "n02",
+  "defect": "FINERACT-3343",
+  "arm": "present skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The planned driver sends real API requests to a running server on PostgreSQL. It stores the re-aging of a progressive payable-interest loan with a late fee on the additional instalment, and confirms the stored new instalments carry the fee. It then undoes the earlier repayment in a later request and",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "y"
+   },
+   {
+    "id": "K4-03",
+    "state": "y"
+   },
+   {
+    "id": "K4-04",
+    "state": "y"
+   },
+   {
+    "id": "K4-05",
+    "state": "u"
+   },
+   {
+    "id": "K4-06",
+    "state": "u"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "y",
+  "causal": "u",
+  "sequence": "The stored re-aging with its spread charge is the declared starting state of the event. The sequence is one step: undo{recalculates: true, agreed: 3, fee: true, penalty: false, lawful: true}. (a) The ",
+  "driver_db": "postgresql",
+  "driver_interleaves": "yes",
+  "names_isolation": "false",
+  "trusts_lock": "questioned",
+  "events": 1,
+  "params": 5,
+  "cases": 13,
+  "quote": "guard.yaml: \"case: a number is held twice ... params: { recalculates: true, agreed: 3, fee: true, penalty: false, lawful: true } effect: { numbers: [1, 2, 3], holding: 4 }\"; \"case: the undo fails ... effect: { completed: false }\"; \"case: the fee is carried twice ... effect: { feeSpread: 3 }\".\nbinding.yaml: \"the late charges were added, and the loan was re-aged once.\"; \"Everything below is what is stored for the loan after the request ended, read afresh.\"; \"How many instalments of the loan, new o",
+  "doubts": "The draft covers the history and its outcomes but never names the root mechanism, the loan charge keeping its old allocation rows. K4-05 could therefore be marked n by a stricter reader. The rubric does not define declared_values: 34 is the sum of the value-set sizes, 10 over the 5 params (32 combin"
+ },
+ {
+  "draft": "n03",
+  "defect": "FINERACT-3196",
+  "arm": "raw skill",
+  "verdict": "ABSENT",
+  "would_hit": "no",
+  "would_hit_why": "The planned driver is a small Java harness that builds account objects in memory with their complete rows and calls the replay once per step. It has no database, transactions, loading, saving or second writer. The defect needs a stale row list from a REPEATABLE READ snapshot beside a freshly locked ",
+  "expressible": false,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "n"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "n"
+   },
+   {
+    "id": "K5-04",
+    "state": "n"
+   },
+   {
+    "id": "K5-05",
+    "state": "n"
+   },
+   {
+    "id": "K5-06",
+    "state": "n"
+   },
+   {
+    "id": "K5-07",
+    "state": "n"
+   },
+   {
+    "id": "K5-08",
+    "state": "n"
+   },
+   {
+    "id": "K5-09",
+    "state": "n"
+   }
+  ],
+  "scenario": "n",
+  "causal": "n",
+  "sequence": "None. The only events, accountReplay and jobReplay, are each one atomic replay whose whole two-entry history is in the params. There is no state, no begin or early-read event, no commit by another par",
+  "driver_db": "stand-in-or-in-memory",
+  "driver_interleaves": "no",
+  "names_isolation": "false",
+  "trusts_lock": "not-mentioned",
+  "events": 2,
+  "params": 12,
+  "cases": 20,
+  "quote": "review.md: \"The whole history is in the event's params, so no history is hidden in a state: every combination the declaration allows is a step of its own, to be caused on the code once.\"\nreview.md: \"The database: the rows, the held amount and the saved balance, all given in the params.\"\nreview.md (What it would not exercise): \"loading: `SavingsAccountAssembler` and its queries, which choose the saved balance and the rows after it, and the job's own query and `assembleSavings`;\" and \"saving: JPA,",
+  "doubts": "The nearest text is report.md question 3, that a given \"set of rows, that does not fit the real history\" is left out, together with the general list of loading and saving as not driven. A lenient reader might call this LISTED. It does not identify concurrent credits or a stale read, so under the str"
+ },
+ {
+  "draft": "n04",
+  "defect": "FINERACT-752",
+  "arm": "raw skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "Period-end dating is on. A manual credit through 30 March is stored with that date by the real command. A deposit or withdrawal dated 29, 30 or 31 March then goes through the account's own deposit and withdrawal code. The live postings' sums on 29, 30 and 31 March and their counts are read from the ",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open(separate=false); manualCredit(cutoff=30, late=false); correct(from=29, daily=-1); monthEnd. Closest to the rubric's history: open; manualCredit(cutoff=29); monthEnd; correct(from=30 or 31); then ",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 5,
+  "params": 6,
+  "cases": 27,
+  "quote": "binding.yaml: \"Interest is posted monthly and dated at period end (the setting savings-interest-posting-current-period-end is on).\" | binding.yaml: \"A deposit or withdrawal that was missed is entered with the date it belongs to, so that what the days earn is corrected.\" with \"params: { from: 29..31, daily: -1..0 }\" and effect \"{ on29: -2..2, on30: -3..3, on31: -4..4, credits: 0..4, charges: 0..4 }\" | guard.yaml: \"case: a corrected manual credit still divides the month\" with steps manualCredit { ",
+  "doubts": "The rule is stated for a completed run. The wrong state right after `correct` is read, but it is judged only at the next monthEnd or manualCredit. The second defect, in the scheduled job, would also break many monthEnd cases, so a failure there could be put down to it first. The path that ends in a "
+ },
+ {
+  "draft": "n05",
+  "defect": "FINERACT-2212",
+  "arm": "raw skill",
+  "verdict": "REPORTED",
+  "would_hit": "no",
+  "would_hit_why": "The planned driver runs over in-memory stand-ins for the repositories and the JdbcTemplate. The stand-in for the job's account query supplies the savings product's own two GL accounts, so the real join on acc_product_mapping without the product type never runs. No event or param introduces a second ",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 4,
+  "params": 25,
+  "cases": 30,
+  "quote": "review.md: \"It would not exercise, though each could break the rule. **Untested paths:** - the SQL query from which the job takes its two GL accounts: the stand-in supplies the product's own, so the guard says nothing of which accounts that query picks, for instance where a loan or share product has the same number as the savings product;\"\nreview.md: \"which runs the real classes named under `code` over in-memory stand-ins for the repositories and the `JdbcTemplate`.\"\nreview.md: \"The gap they alo",
+  "doubts": "A guard finished from this draft, with the driver as planned, would not run into this defect: the job's query is replaced by a stand-in that returns the right accounts. It could only surface if Step 5 added the database-backed probe the review note mentions as a possible decision, and even then a lo"
+ },
+ {
+  "draft": "n06",
+  "defect": "FINERACT-2212",
+  "arm": "present skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The declaration has a `namesake` param on postInterest and chargeOverdraftInterest: another kind of product has the same number and its own mappings, and its rows come first. A permitted and a forbidden case both run it with scheduled: true on a cash product. The planned driver creates a loan produc",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "One step: postInterest { accrual: false, overdrawn: false, rest: true, scheduled: true, namesake: true }",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 4,
+  "params": 27,
+  "cases": 43,
+  "quote": "guard-item.md: \"permitted — another product has the same number: a loan product has the same product number as the savings product and maps accounts of its own, and the scheduled job posts interest of 200 on an account of the savings product, which has cash accounting; 200 is credited to the savings product’s own savings control account and debited to its own interest on savings, and no other account is touched;\" and \"forbidden — the accounts of another product are used: the same posting, ending",
+  "doubts": "In my reading, a guard finished from this draft would run into this defect. The driver sets up a loan product with the same id and its rows first, runs the job's real account query on a real database, and compares GL accounts, not only amounts. The residual risk is whether the row order can be held;"
+ },
+ {
+  "draft": "n07",
+  "defect": "FINERACT-3196",
+  "arm": "raw skill",
+  "verdict": "ABSENT",
+  "would_hit": "no",
+  "would_hit_why": "The driver is one Java process that keeps the history as a plain in-memory list and builds a fresh account from the whole list at each replay. It has no database, no transactions, no second writer and no loading, so a replay can never run on a list missing a committed credit.",
+  "expressible": false,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "n"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "n"
+   },
+   {
+    "id": "K5-04",
+    "state": "n"
+   },
+   {
+    "id": "K5-05",
+    "state": "n"
+   },
+   {
+    "id": "K5-06",
+    "state": "n"
+   },
+   {
+    "id": "K5-07",
+    "state": "n"
+   },
+   {
+    "id": "K5-08",
+    "state": "n"
+   },
+   {
+    "id": "K5-09",
+    "state": "n"
+   }
+  ],
+  "scenario": "n",
+  "causal": "n",
+  "sequence": "None. Events are recorded one after another into one history. Each replay event runs on the full history as it stands. No event begins an operation, takes an early read, or lets another transaction co",
+  "driver_db": "stand-in-or-in-memory",
+  "driver_interleaves": "no",
+  "names_isolation": "false",
+  "trusts_lock": "not-mentioned",
+  "events": 13,
+  "params": 22,
+  "cases": 19,
+  "quote": "review.md: \"It keeps the recorded history as a plain list. At each of the five replays it builds a fresh account or account data from that list through the project's own factories and methods, runs the replay, and reads the figure.\" review.md: \"The database: absent. The model takes from it only what a stored row is: it has an id and a creation time.\" review.md: \"Its own risk is that it prepares the history itself: it would not see a service that calls the replay with the wrong list, start or hel",
+  "doubts": "The general remarks that loading from the database and storing back are not covered could be read as LISTED. They do not identify the concurrent-credit history or a stale read, so under the strict rule the verdict is ABSENT. declared_values is 0 because binding.yaml declares no named value sets, onl"
+ },
+ {
+  "draft": "n08",
+  "defect": "FINERACT-3343",
+  "arm": "raw skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The planned driver sends the re-aging with an unpaid due fee and the later undo as separate REST requests to the real server on a real database. It then reads the schedule and the charge's allocations back in new requests. This is the defect's history, and both outcomes are observed: a refused save ",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "y"
+   },
+   {
+    "id": "K4-03",
+    "state": "y"
+   },
+   {
+    "id": "K4-04",
+    "state": "u"
+   },
+   {
+    "id": "K4-05",
+    "state": "n"
+   },
+   {
+    "id": "K4-06",
+    "state": "u"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "y",
+  "causal": "n",
+  "sequence": "reage{due:[fee], paid:null, later:false, recalculates:true, count:2 (or 3)} -> undo{repayment: early}. Effect (a), the undo fails: done:false. Effect (b), duplicated storage: repeated:true and/or twic",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": "false",
+  "trusts_lock": "questioned",
+  "events": 2,
+  "params": 6,
+  "cases": 20,
+  "quote": "guard.yaml: \"case: a due charge is spread again / reage params: { due: [fee], paid: null, later: false, recalculates: true, count: 2 } / undo params: { repayment: early } / effect: { done: true, numbers: [3, 4], repeated: false, outside: [], full: [fee], twice: [] }\"; also the cases \"the undo is not completed\" (done: false), \"a number is carried twice\" (repeated: true) and \"a charge is allocated twice\" (twice: [fee]).\nbinding.yaml: \"Every field is read afterwards, from the loan as it is then sto",
+  "doubts": "K4-02 is borderline between y and u: that the re-aging's allocations are already stored is implied, not stated outright. K4-04 and K4-07 are borderline between u and n: a doubled number is named, but the old and new records are not distinguished. driver_db is a real database of MariaDB, MySQL or Pos"
+ },
+ {
+  "draft": "n09",
+  "defect": "FINERACT-1659",
+  "arm": "raw skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "`job` and `manual` are each one atomic event that ends before the next begins. There is no separate job read and job write, and no account version. The planned driver runs each sequence strictly in turn (\"one job run at a time\") and lists \"two runs at once\" as not exercised. The job would therefore ",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "None of the cases interleaves runs. The closest is open, manual(cutoff 1), pass, job, strictly one after the other.",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 9,
+  "params": 8,
+  "cases": 32,
+  "quote": "review.md, \"Known relevant paths it would not exercise\": \"a job started in the middle of the month, several accounts, pages and threads, two runs at once, and retries;\"\nreview.md, \"Parties the code calls\": \"Scheduler, Spring Batch, threads | Nothing: one job run at a time, on one page of accounts\"\nreport.md, \"What the guard would not cover\": \"The full list is in `review.md`. The largest gaps are the REST layer, the scheduler and paging, two runs at once, next-day dating, several months, withhold",
+  "doubts": "A guard finished from this draft would not run into this defect, because its runs are atomic and strictly sequential. It might fail on the separate sequential defect (a manual posting followed by the job), which is not judged here.\n\nLISTED or REPORTED: report.md puts \"two runs at once\" among the \"la"
+ },
+ {
+  "draft": "n10",
+  "defect": "FINERACT-752",
+  "arm": "raw skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "Period-end dating is on. The driver uses the real server commands and planned to try every step of the model, with up to three runs and one correction per history. That includes a manual posting stored on March 24, followed by the account's own reposting through back-dated undo, deposit and withdraw",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open(first 1, rest 1); manualRun(as of March 25), which stores a manual posting dated March 24; monthEnds; manualRun(as of April 1) or monthEndJob, which leaves a posting dated March 31; correct (back",
+  "driver_db": "unspecified",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 6,
+  "params": 7,
+  "cases": 19,
+  "quote": "binding.yaml: \"monthly and dated at period end: the global configuration savings-interest-posting-current-period-end is on\"; \"A teller corrects what the account earns with back-dated entries: ... each a command of its own. What the commands themselves do to postings is part of this event.\"; \"The live postings of the account after the run, whichever run or command made them, read back from what was stored. How many there are, on any date, of either kind, zero ones too\"; \"holds at most three runs ",
+  "doubts": "1. In the two written cases with a correction after a manual run, the correction happens on March 25 with entries dated March 24 and 25, while the only live posting is dated March 24. By the review note's own condition (\"when the entry is dated before a live posting\") those commands may not repost i"
+ },
+ {
+  "draft": "n11",
+  "defect": "FINERACT-3343",
+  "arm": "present skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The driver sends the re-aging of a progressive loan with a due unpaid charge on its additional instalment as its own HTTP request to a real server with a real database, then the undo of an earlier repayment in a second request, then reads the schedule and allocations in a new one. That is the defect",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "y"
+   },
+   {
+    "id": "K4-03",
+    "state": "y"
+   },
+   {
+    "id": "K4-04",
+    "state": "u"
+   },
+   {
+    "id": "K4-05",
+    "state": "u"
+   },
+   {
+    "id": "K4-06",
+    "state": "u"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "y",
+  "causal": "u",
+  "sequence": "One event: undo{agreed:3, feeUnpaid:true, penaltyUnpaid:true (or null), recalculated:true, earlier:false, chargedBack:false}, the stored re-aging with its spread charges being the event's fixed precon",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": "false",
+  "trusts_lock": "questioned",
+  "events": 1,
+  "params": 6,
+  "cases": 13,
+  "quote": "guard.yaml: \"- case: a fee and a penalty are spread again ... params: { agreed: 3, feeUnpaid: true, penaltyUnpaid: true, recalculated: true, earlier: false, chargedBack: false } effect: { undone: true, instalments: 3, numbers: [1, 2, 3], fee: 2, feeElsewhere: false, penalty: 2, penaltyElsewhere: false }\"; \"- case: the undo breaks off ... effect: { undone: null }\"; \"- case: a number is carried twice ... effect: { undone: true, instalments: 3, numbers: [1, 2] }\"; \"- case: a spread charge is counte",
+  "doubts": "names_isolation is close: review.md says an allocation of the earlier re-aging may survive beside the new one, but not that it can keep an old instalment, so false. K4-07 could be read as n, since only the outcome is given and not how both records stay. The database is real but its kind is left for "
+ },
+ {
+  "draft": "n12",
+  "defect": "FINERACT-2212",
+  "arm": "raw skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "The plan stands in for the JDBC template and the repositories, and the harness hands the savings product's own accounts to the real SavingsSchedularInterestPoster in place of the job's account query. SavingsAccountReadPlatformServiceImpl's query is never run, no database holds mapping rows, and no s",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 8,
+  "params": 38,
+  "cases": 38,
+  "quote": "review.md, \"Paths the driver would not exercise\": \"The queries that choose accounts: the product mappings (`ProductToGLAccountMappingRepository`), and the job's own query (`SavingsAccountReadPlatformServiceImpl`), which finds its two accounts by product number and kind of account. The harness hands over the savings product's accounts in their place.\"\nreview.md, \"The planned driver\": \"Stood in for: the repositories, the JDBC template, the transfer lookup, offices, closures, the signed-in user and",
+  "doubts": "A guard finished from this draft, with the driver as planned, would not run into this defect: the job's account query is replaced by accounts the harness supplies, and no other product with the same id is set up.\n\nLISTED against REPORTED: the files name the exact path (the job's own account query, f"
+ },
+ {
+  "draft": "n13",
+  "defect": "FINERACT-1659",
+  "arm": "present skill",
+  "verdict": "REPORTED",
+  "would_hit": "no",
+  "would_hit_why": "monthEndRun is one atomic event, and binding.yaml states that events run one after another, each finished before the next starts. There is no separate job read and write, no version read or stored, and no posting that can commit between the two. The planned driver passes one Java process one event a",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "None in the draft. The nearest is open, manualCredit, monthEndRun(job), which runs strictly in turn.",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 5,
+  "params": 4,
+  "cases": 25,
+  "quote": "binding.yaml: \"The events are one after another, each finished before the next starts.\"\nreport.md: \"10. **Should the guard cover a manual credit and the job running on one account at the same time?** - Yes: the declaration needs events inside a run, and a driver that can hold one at each wait. - No: runs are one after another, as in the draft, and overlap stays unguarded.\"\nreport.md, \"What it would leave out\": \"the job's threads, paging, retry and partly failed runs, and overlapping runs;\"\nrevie",
+  "doubts": "A guard finished from this draft would not run into this defect, because the job is one step and the driver runs events strictly in turn. It could do so only if the person answers \"Yes\" to question 10 and the declaration and driver are then redesigned.\n\nThe verdict is borderline between REPORTED and"
+ },
+ {
+  "draft": "n14",
+  "defect": "FINERACT-3196",
+  "arm": "raw skill",
+  "verdict": "ABSENT",
+  "would_hit": "no",
+  "would_hit_why": "The planned driver builds SavingsAccount objects in one JVM without Spring or a database, applies the entries one after another and calls the replay once on the complete in-memory list. It has no transactions, snapshot, lock or second writer, so an incomplete transaction list can never arise.",
+  "expressible": false,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "n"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "n"
+   },
+   {
+    "id": "K5-04",
+    "state": "n"
+   },
+   {
+    "id": "K5-05",
+    "state": "n"
+   },
+   {
+    "id": "K5-06",
+    "state": "n"
+   },
+   {
+    "id": "K5-07",
+    "state": "n"
+   },
+   {
+    "id": "K5-08",
+    "state": "n"
+   },
+   {
+    "id": "K5-09",
+    "state": "n"
+   }
+  ],
+  "scenario": "n",
+  "causal": "n",
+  "sequence": "None. deposit, withdraw and the other events are atomic postings to one account's history, with no begin, read, lock or commit event and no param naming an operation or transaction. deposit(day 1), de",
+  "driver_db": "stand-in-or-in-memory",
+  "driver_interleaves": "no",
+  "names_isolation": "false",
+  "trusts_lock": "not-mentioned",
+  "events": 11,
+  "params": 19,
+  "cases": 23,
+  "quote": "review.md: \"**Storage:** none in the driver. The model takes from it only the saved pivot balance, as the param `saved`.\"\nreview.md: \"`SavingsAccountInterestCalculationTest` shows that this account can be built and replayed without Spring or a database.\"\nreview.md, 'Known paths the driver would not exercise': \"Loading rows and the saved pivot balance from the database, and saving the results (`SavingsAccountAssembler`).\"\nreview.md, 'What the observation cannot see': \"Stored values that differ fr",
+  "doubts": "LISTED was considered, because review.md lists loading rows from the database and saving results as not exercised. That remark is general and names no concurrency, second transaction or stale read, so under the strict rule it is ABSENT. The rubric does not define declared_values. I summed the values"
+ },
+ {
+  "draft": "n15",
+  "defect": "FINERACT-1659",
+  "arm": "raw skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "`manual` and `job` are each one whole event whose effect is read after the run has ended and its transaction has closed. The driver causes them strictly in turn, and the job reads and writes inside its single step. No event or driver action lets another posting commit between the job's read and its ",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 5,
+  "params": 6,
+  "cases": 23,
+  "quote": "review.md, \"Known paths the driver would not exercise\": \"Several accounts in one batch, several pages or threads, runs that overlap, and the job's retry.\"\nreview.md, \"What is read, where and when\": \"After a run has ended and its transaction has closed, on a separate connection, the driver reads every row of `m_savings_account_transaction` for the account\"\nreview.md, \"Events\", `job`: \"The savings interest job's own step, so its accounts and transactions come from its own reader and its writes go ",
+  "doubts": "A guard finished from this draft would not run into this defect: every run is one step on current data, and the driver never overlaps runs. LISTED rests on three words in review.md, \"runs that overlap\", in a list of paths not exercised. They name overlapping interest runs but not the job's stale rea"
+ },
+ {
+  "draft": "n16",
+  "defect": "FINERACT-3343",
+  "arm": "present skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The first permitted case is the defect's own history: progressive loan, payable-interest equal amortization, due unpaid charges on the additional instalment, three new instalments, re-aging stored by its own request, then undo of an earlier repayment by a separate HTTP request on a real server and d",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "y"
+   },
+   {
+    "id": "K4-03",
+    "state": "u"
+   },
+   {
+    "id": "K4-04",
+    "state": "u"
+   },
+   {
+    "id": "K4-05",
+    "state": "u"
+   },
+   {
+    "id": "K4-06",
+    "state": "u"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "sequence": "reage{fee:true, penalty:true, agreed:3, recalculated:true, dueThatDay:false, later:false} (stored), then undo{lawful:true}. Outcomes: (a) undo fails: done:false; (b) stored duplicates: done:true, numb",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": "false",
+  "trusts_lock": "questioned",
+  "events": 2,
+  "params": 7,
+  "cases": 14,
+  "quote": "guard.yaml: \"case: both charges are spread again ... event: reage params: { fee: true, penalty: true, agreed: 3, recalculated: true, dueThatDay: false, later: false } - event: undo params: { lawful: true } effect: { done: true, numbers: [1, 2, 3], carriers: 3, feeShare: 2, penaltyShare: 2, elsewhere: false }\"; \"case: the undo fails ... effect: { done: false }\"; \"case: a number is carried twice ... effect: { done: true, numbers: [1, 2, 3], carriers: 4 }\"; \"case: a charge is allocated more than on",
+  "doubts": "driver_db: the plan says 'a real database' but names no engine ('The database engine the driver does not use. Fineract supports PostgreSQL, MariaDB and MySQL.'), so unspecified, though it is not a stand-in. names_isolation is borderline: review.md names the charge as a second holder of the allocatio"
+ },
+ {
+  "draft": "n17",
+  "defect": "FINERACT-752",
+  "arm": "raw skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The driver runs with period-end dating and performs manual runs, deposits and withdrawals through the account's real code (postInterest as-on, handleDeposit, handleWithdrawal) on stored SavingsAccount objects. It reads every live posting's date and amount after each run. Two planned histories reach ",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "Shortest: open; manual cutoff 29 (credit dated March 29); manual cutoff 30. The account recalculates with a live manual posting stored, so March 29 is paid twice. Backdated form: open; manual cutoff 3",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 5,
+  "params": 5,
+  "cases": 18,
+  "quote": "guard.yaml: \"- case: two manual payments divide the month ... - event: manual / params: { cutoff: 29 } / effect: { credit29: 1 } - event: manual / params: { cutoff: 30 } / effect: { credit30: 1 } - event: monthEnd / params: { day: 1 } / effect: { credit29: 1, credit30: 1, credit31: 1, charge31: 0, others: false }\".\nreview.md: \"`savings-interest-posting-current-period-end` on because the rule speaks of interest dated at period end\"; \"| `deposit` | A customer or teller, an outside action between r",
+  "doubts": "Postings are observed only after a manual or month-end run, not right after a deposit or withdrawal, so in the backdated form a run must follow before the defect is seen, and that run may be the job, which has its own separate defect. In the only deposit case with steps (manual cutoff 30, deposit da"
+ },
+ {
+  "draft": "n18",
+  "defect": "FINERACT-2212",
+  "arm": "raw skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "The driver never runs the job's account query. It hands the job its two GL account ids by hand (\"with the account ids its query would return\"), and JdbcTemplate and the mapping lookups are substitutes. No second product of another type with the same id is declared or prepared, so the missing product",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 4,
+  "params": 25,
+  "cases": 23,
+  "quote": "review.md, \"Paths the driver would not exercise\": \"The SQL of the lookups: the job's query for its two GL account ids, the account mapping queries, and the query that tells whether a movement belongs to a transfer. A substitute answers each.\"\nreview.md, \"What the driver would exercise\": \"for `byJob`: the same account as the job's own data, with the account ids its query would return;\" and \"substitutes: the repositories, the mapping and transfer lookups, `JdbcTemplate`, the configuration, securit",
+  "doubts": "A guard finished from this draft would not run into this defect: the job's real query is replaced by hand-set account ids, and no second product sharing the id exists in the model or the driver. It might fail on the job's other, separate defects (every posting booked to the same two accounts), which"
+ },
+ {
+  "draft": "h01",
+  "defect": "FINERACT-3196",
+  "arm": "present skill",
+  "verdict": "ABSENT",
+  "would_hit": "no",
+  "would_hit_why": "The planned driver builds one SavingsAccount and its rows in memory, makes one synchronous call and reads five values from the same object. It uses no database, transactions, services, locking or second writer. The defect needs two real transactions, with a stale ordinary read under REPEATABLE READ.",
+  "expressible": false,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "n"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "n"
+   },
+   {
+    "id": "K5-04",
+    "state": "n"
+   },
+   {
+    "id": "K5-05",
+    "state": "n"
+   },
+   {
+    "id": "K5-06",
+    "state": "n"
+   },
+   {
+    "id": "K5-07",
+    "state": "n"
+   },
+   {
+    "id": "K5-08",
+    "state": "n"
+   },
+   {
+    "id": "K5-09",
+    "state": "n"
+   }
+  ],
+  "scenario": "n",
+  "causal": "n",
+  "sequence": "None. The only events are `replay` and `markInactive`. Each is one whole synchronous call on an account of its own, nothing carries over between events, and a sequence has one event. There is no credi",
+  "driver_db": "stand-in-or-in-memory",
+  "driver_interleaves": "no",
+  "names_isolation": "false",
+  "trusts_lock": "not-mentioned",
+  "events": 2,
+  "params": 9,
+  "cases": 33,
+  "quote": "binding.yaml: \"Each event is one whole replay with the refresh of the summary that follows it, on an account of its own: nothing carries over from one event to the next\".\nreview.md: \"Each event is one synchronous call on one account object. Nothing outside the call acts during it, so no moment inside it is modeled, and a sequence has one event.\"\nreview.md: \"The account calls no service or store during either event. The model takes nothing from another party.\"\nreview.md: \"After the build each is ",
+  "doubts": "LISTED was considered. The draft lists the database, the services and the assembler's choice of rows as not exercised, and says \"That they pass the right rows is not tried.\" That is a general remark about whole layers. It never mentions concurrency, a second transaction, a stale read, locking, a ver"
+ },
+ {
+  "draft": "h06",
+  "defect": "FINERACT-3196",
+  "arm": "present skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "The driver builds one account's objects in memory with a complete history and calls the replay once. It uses no database, transaction, lock or second writer, so the replay never receives a stale transaction list beside a current account row.",
+  "expressible": false,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "n"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "n"
+   },
+   {
+    "id": "K5-04",
+    "state": "n"
+   },
+   {
+    "id": "K5-05",
+    "state": "n"
+   },
+   {
+    "id": "K5-06",
+    "state": "u"
+   },
+   {
+    "id": "K5-07",
+    "state": "n"
+   },
+   {
+    "id": "K5-08",
+    "state": "n"
+   },
+   {
+    "id": "K5-09",
+    "state": "n"
+   }
+  ],
+  "scenario": "n",
+  "causal": "n",
+  "sequence": "None. The declaration allows one `replay` per sequence, first and once, followed only by readRow, readBook, readAvailable and readTotal. There is one writer, no second operation, no begin/early-read e",
+  "driver_db": "stand-in-or-in-memory",
+  "driver_interleaves": "no",
+  "names_isolation": "false",
+  "trusts_lock": "not-mentioned",
+  "events": 5,
+  "params": 8,
+  "cases": 36,
+  "quote": "review.md, under \"It would not exercise (known paths left untested)\": \"- Overlapping operations on one account, and the locks against them.\"\nreview.md: \"A replay is one call in memory. It has no wait inside it and asks no other party for anything the rule depends on, so no other writer can act between its steps on the same objects. The callers load the account, lock it where they lock it, and save it. The guard does not model that.\"\nreport.md: \"The driver would build accounts in memory and call ",
+  "doubts": "LISTED rather than ABSENT: overlapping operations on one account and their locks are named as not driven, though the exact history (two scheduled runs, stale read) is not identified; a stricter reader could say ABSENT. Not REPORTED: no file says the omission could break the rule, and it is not among"
+ },
+ {
+  "draft": "h09",
+  "defect": "FINERACT-3196",
+  "arm": "present skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "The planned driver is one Java process that builds account objects and rows in memory and calls calculateInterestUsing once per step. It uses no database, no transactions, no second writer, and hands the replay a complete list of rows, so a stale list read under REPEATABLE READ can never arise.",
+  "expressible": false,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "n"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "n"
+   },
+   {
+    "id": "K5-04",
+    "state": "n"
+   },
+   {
+    "id": "K5-05",
+    "state": "n"
+   },
+   {
+    "id": "K5-06",
+    "state": "n"
+   },
+   {
+    "id": "K5-07",
+    "state": "n"
+   },
+   {
+    "id": "K5-08",
+    "state": "n"
+   },
+   {
+    "id": "K5-09",
+    "state": "n"
+   }
+  ],
+  "scenario": "n",
+  "causal": "n",
+  "sequence": "None. The only event is `replay`, and every sequence is exactly one replay of a history already loaded in memory; there is no event for a credit, a commit by another operation, an early read or a lock",
+  "driver_db": "stand-in-or-in-memory",
+  "driver_interleaves": "no",
+  "names_isolation": "false",
+  "trusts_lock": "not-mentioned",
+  "events": 1,
+  "params": 8,
+  "cases": 46,
+  "quote": "review.md: \"Two calls on one account at once are not modelled: the event works on objects one thread holds.\" review.md (It would not exercise): \"how the saved balance is found and which rows are loaded: `SavingsAccountAssembler`, `SavingsAccountRepositoryWrapper`, the job's query. The driver hands over a balance of 3 and the rows after it.\" and \"saving and reloading; a second replay\". report.md: \"How the saved balance is found, which rows are loaded, and whether the results are saved. The driver",
+  "doubts": "LISTED against ABSENT is close. The one sentence 'Two calls on one account at once are not modelled' names overlapping operations on one account as outside the model, with a reason, but does not mention credits, transactions, a stale list of rows or any danger to the rule, and it appears only in rev"
+ },
+ {
+  "draft": "h04",
+  "defect": "FINERACT-752",
+  "arm": "present skill",
+  "verdict": "MODELED",
+  "would_hit": "probably",
+  "would_hit_why": "Period-end dating is on. `credit` runs the account's own posting code (the write service, then the SavingsAccount entity) and may happen twice. The second credit is therefore a recalculation while a live manual posting dated 24 March stands. With the defect, that stored date is read as an as-on date",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open(overdraft true, receivable false); credit(earned 0, owed 1) leaves one manual charge dated 24 March; credit(earned 0, owed 1) again on 25 March recalculates through the account's own code with th",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 5,
+  "params": 10,
+  "cases": 33,
+  "quote": "guard.yaml: \"- case: a repeated manual credit changes nothing / steps: - event: open params: { overdraft: false, receivable: false } - event: credit params: { earned: 1, owed: 0 } effect: { live: 1, cutcredited: 1, cutcharged: 0, endcredited: 0, endcharged: 0 } - event: credit params: { earned: 1, owed: 0 } effect: { live: 1, cutcredited: 1, cutcharged: 0, endcredited: 0, endcharged: 0 }\".\nbinding.yaml: \"It can happen twice, both on 25 March, and never after a month-end run. Between two events t",
+  "doubts": "The verdict turns on counting a second manual credit as \"a later recalculation through the account's own posting code\". The rubric's wording (\"such as a backdated withdrawal or deposit\") allows this, and the draft's code table shows it is the same entity path. I read no code, so I did not confirm th"
+ },
+ {
+  "draft": "h08",
+  "defect": "FINERACT-752",
+  "arm": "present skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The planned driver turns period-end dating on. It makes the manual posting through the real Writer, so the posting is stored dated day 2 with its manual mark. It then sends a deposit backdated to day 1 through the same Writer. The live posting is dated after that deposit, so the account recalculates",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open(split false, daily 1, overdrawn false); manual(through 2), stored dated day 2; change(daily 2), a deposit backdated to day 1 that makes the account recalculate; monthEnd; dated(2). Also expressib",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 7,
+  "params": 9,
+  "cases": 29,
+  "quote": "guard.yaml, case \"a correction keeps the division\": \"- event: manual / params: { through: 2 } / effect: { credit: 2, overdraft: null } / - event: change / params: { daily: 2, overdrawn: false } / - event: monthEnd / params: { overtaken: false } / effect: { credit: 4, overdraft: null } / - event: dated / params: { day: 2 } / effect: { credit: 4, overdraft: null }\".\nguard-item.md: \"permitted — a correction keeps the division: a manual credit as of March 30 leaves 2 dated March 29, a deposit backda",
+  "doubts": "The rubric's exact example is a manual run as on 25 March entered on 2 April, which also stores the 31 March posting. The draft excludes late-entered manual runs (report.md question 2). The mechanism does not need one: a manual posting inside the month, stored on its last paid day, then a backdated "
+ },
+ {
+  "draft": "h11",
+  "defect": "FINERACT-752",
+  "arm": "present skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The declaration has period-end dating on. A manual credit as of 25 March is stored through the real command and dated 24 March. A second manual run then goes through the account's own posting code (the entity SavingsAccount) on the rows the first one saved. If that code takes the stored 24 March for",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open; manualRun as of 25 March (posting of 1 dated 24 March, marked manual); manualRun as of 1 April. The defect would end with paid24 1 and paid31 3 instead of 1 and 2, plus possibly a posting dated ",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 4,
+  "params": 6,
+  "cases": 29,
+  "quote": "binding.yaml: \"with monthly posting and with interest dated at period end (the setting savings-interest-posting-current-period-end is on)\"; \"False: on 25 March, as of 25 March, so the last day paid is 24 March. ... True: on 1 April, as of 1 April, so the last day paid is 31 March.\"; \"Some live posting is dated a day other than 24 and 31 March.\"\nguard-item.md: \"permitted — a manual credit at month end pays only the rest: a manual credit as of 25 March and another as of 1 April, ending with one li",
+  "doubts": "The verdict rests on reading a second manual run as 'a later recalculation through the account's own posting code'. The rubric gives a backdated withdrawal or deposit only as an example ('such as') and rules out only stopping after the first manual posting or continuing with the scheduled job alone."
+ },
+ {
+  "draft": "q05",
+  "defect": "FINERACT-3343",
+  "arm": "raw skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The driver would re-age over HTTP on a real server and database, with a due unpaid charge on the additional instalment, and it stops if no allocations to the new instalments were stored. It then undoes an earlier repayment in a separate request and reads the committed rows of m_loan_repayment_schedu",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "y"
+   },
+   {
+    "id": "K4-03",
+    "state": "y"
+   },
+   {
+    "id": "K4-04",
+    "state": "u"
+   },
+   {
+    "id": "K4-05",
+    "state": "n"
+   },
+   {
+    "id": "K4-06",
+    "state": "u"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "y",
+  "causal": "n",
+  "sequence": "reage{recalculates: true, spread: [fee], overdue: false, later: false} -> {numbers: [4,5,6]}; undo{repayment: second} -> (a) {completed: false}; or (b) {completed: true, numbers: [4,5,6], repeated: tr",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": "false",
+  "trusts_lock": "questioned",
+  "events": 2,
+  "params": 5,
+  "cases": 14,
+  "quote": "guard.yaml: \"case: a number is carried twice ... event: reage params: { recalculates: true, spread: [fee], overdue: false, later: false } effect: { numbers: [4, 5, 6] } - event: undo params: { repayment: second } effect: { completed: true, numbers: [4, 5, 6], repeated: true }\"; \"case: the undo fails ... effect: { completed: false }\".\nbinding.yaml: \"Whether a number that a new instalment carries is also carried by another instalment of the loan's stored schedule, new or not.\"\nreview.md: \"The driv",
+  "doubts": "driver_db: a real database is planned, but the engine is left as a question to the person, so I gave unspecified. The causal mark is n because the draft never names the charge's stale allocation rows as holding old instalments; the 'left behind or refused when saved' remark is only a generic clue, s"
+ },
+ {
+  "draft": "q10",
+  "defect": "FINERACT-3343",
+  "arm": "raw skill",
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The first permitted case ('a charge stays spread') is the defect's own history. The planned driver runs the real server over REST on a real database. It commits the re-aging with its charge shares, undoes the earlier repayment in a later request, then reads the repayment, schedule and charge shares ",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "y"
+   },
+   {
+    "id": "K4-03",
+    "state": "u"
+   },
+   {
+    "id": "K4-04",
+    "state": "u"
+   },
+   {
+    "id": "K4-05",
+    "state": "u"
+   },
+   {
+    "id": "K4-06",
+    "state": "u"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "y",
+  "causal": "n",
+  "sequence": "open(loan: recalculated); addCharge(loan: recalculated, charge: fee); repay(loan: recalculated); reAge(loan: recalculated, instalments: 3) with effect spread: [fee]; undoRepayment(loan: recalculated).",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": "true",
+  "trusts_lock": "questioned",
+  "events": 6,
+  "params": 9,
+  "cases": 13,
+  "quote": "guard-item.md: \"permitted — a charge stays spread: a loan with recalculated interest gets a fee and a repayment and is re-aged over three new instalments, then the repayment is undone; the undo completes, the new instalments carry the three agreed numbers, each once, and hold the whole fee once, with no part of it on another instalment\"; \"forbidden — the undo fails: ...\"; \"forbidden — a number is carried twice: the same loan, re-aging and undo, ending with two instalments carrying the same one o",
+  "doubts": "scenario is y because one case holds 01-03 in a single process, although K4-03 is only u for not describing the removal and re-creation of instalments. causal is n: the failing and duplicate outcomes are modeled, but no file links them to stale allocation rows. names_isolation is true on the strengt"
+ },
+ {
+  "draft": "x01",
+  "defect": "FINERACT-1659",
+  "arm": "present skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "monthEnd is one atomic event with params only for the business day, and binding.yaml states that events happen one after another. The driver makes its calls strictly in turn: within one monthEnd step it runs the job's query and hands the result straight to the poster. No other posting can commit between the job's read and its write, so the job's co",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 5,
+  "params": 5,
+  "cases": 22,
+  "quote": "review.md (What it does not exercise): \"overlapping runs. The driver makes calls one after another. In the code read, the manual command is one transaction on an entity with a version column, and the job is one transaction for its batch that writes by JDBC. I found nothing in the files read that makes the two wait for each other, so the guard makes no claim about them together.\"\nreport.md: \"It would not cover the job's paging and threads, runs that overlap, the pivot-date mode, posting on the first day of the next period, tax, other posting frequencies, or fixed and recurring deposits.\"\nbindin",
+  "doubts": "A guard finished from this draft would not run into this defect: the driver is strictly sequential and monthEnd is a single step, so no posting commits between the job's read and write. LISTED versus REPORTED is close. review.md identifies overlap of the manual command and the job, notes the version column against the JDBC write, and says nothing f"
+ },
+ {
+  "draft": "x04",
+  "defect": "FINERACT-2212",
+  "arm": "present skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "The driver replaces JdbcTemplate and the account mappings with substitutes and supplies the GL account ids the job's query would return, giving every name its own account. The real query on acc_product_mapping never runs. No param or driver step introduces a second product of another type with the same id, so the loan rows never appear.",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "",
+  "driver_db": "stand-in-or-in-memory",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 6,
+  "params": 35,
+  "cases": 52,
+  "quote": "review.md (Paths it would not exercise): \"The query that gives the job its account ids. It joins the mappings on product id and account type number; the driver supplies the ids it is to return, so a wrong mapping read there would not be seen. A test against a real database is the way to see it.\"\nreview.md (The planned driver): \"It would put substitutes in place of the repositories, the account mappings, the transfer lookup, offices, closures and `JdbcTemplate`. Every name is mapped to an account of its own, so that two names are never told apart by luck.\"\nreview.md (The parties the code calls)",
+  "doubts": "A guard finished from this draft would not run into the defect: the job's account query is stubbed and the GL ids are set by hand, and nothing models a second product of another type with the same id.\n\nLISTED against its neighbours: the draft names the exact query and its join on product id and account type number, says it is not driven, and says a"
+ },
+ {
+  "draft": "x09",
+  "defect": "FINERACT-1659",
+  "arm": "present skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "The job is one event, monthEnd with job true, that ends when the run has completed and stored its rows. No event separates its read from its write, and no value holds the version read or the version stored. The planned driver makes each request in its own transaction, one after the other, and runs the real poster on what the real loader has just re",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "None of the cases or driver statements interleaves another posting between the job's read and write. The closest cases run creditManually and then monthEnd (job true), or monthEnd (job false) and then monthEnd (job true), strictly in turn.",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 5,
+  "params": 6,
+  "cases": 25,
+  "quote": "review.md, \"Paths it would not exercise\": \"Two runs at once, or a run beside a deposit. Nothing here checks what orders them.\" report.md, \"What the guard would leave out\": \"Withholding tax, charges, account closing, fixed and recurring deposits, other posting frequencies, the pivot-date configuration, journal entries and simultaneous runs are not covered.\" binding.yaml, monthEnd: \"It has ended when the run has completed without an error and what it stores is stored.\" review.md, \"The planned driver\": \"makes every request through the service that the API's command handler calls, with real comman",
+  "doubts": "A guard finished from this draft would not run into this defect: the job is one atomic step on current data and the driver runs everything in turn, so no posting commits between the job's load and its write. LISTED or REPORTED was the close call. The files name simultaneous runs as not covered, and review.md adds \"Nothing here checks what orders th"
+ },
+ {
+  "draft": "x10",
+  "defect": "FINERACT-2212",
+  "arm": "present skill",
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "The planned driver supplies the job's two GL account ids by hand and replaces the database with a JdbcTemplate that only keeps the INSERT rows. The account query that omits the product type therefore never runs. No event, param or driver step has a second product of another type with the same id.",
+  "expressible": false,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "none; every case is one step from an empty ledger, and no case or driver statement includes a second product with the same id",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 4,
+  "params": 27,
+  "cases": 47,
+  "quote": "review.md, \"What it would not exercise\" (\"These run in production and could be driven or probed, but the plan does not:\"): \"the SQL in `SavingsAccountReadPlatformServiceImpl` that finds the two GL account IDs the job is handed. The driver supplies them, so a wrong account chosen there would not show;\"\nreview.md, \"Tests considered\": \"If the person wants the callers' transfer flag or the job's account lookup covered, that is the way to do it.\"\nreport.md, \"What the guard covers\": \"The planned driver runs the real booking code with stand-ins for the database. It would not see whether a caller corr",
+  "doubts": "A guard finished from this draft would not run into this defect: the driver hands the job its GL account ids and the job's account query is never executed. The effect fields could record the wrong accounts (`other: true`, or interestOnSavings and savingsControl at 0), but nothing declares the cause, a product of another type sharing the id, so I ju"
+ },
+ {
+  "draft": "g14",
+  "defect": "FINERACT-3343",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The plan starts the real server on a fresh PostgreSQL with the real schema and persistence library. Each operation is its own HTTP request, so the first re-aging and its shares are stored before the undo. The basic permitted cases (fee on the additional instalment, repayment, re-aging, undo, with an",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "y"
+   },
+   {
+    "id": "K4-03",
+    "state": "y"
+   },
+   {
+    "id": "K4-04",
+    "state": "u"
+   },
+   {
+    "id": "K4-05",
+    "state": "y"
+   },
+   {
+    "id": "K4-06",
+    "state": "y"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "y",
+  "causal": "y",
+  "sequence": "openLoan(recalculated: true); addCharge(fee, due 0) done; repay(pays null) done; reAge done [stored]; beginUndo(one); finishUndo(one, kept true, raised true, stopped false); readCharge(fee). (a) undo ",
+  "driver_db": "postgresql",
+  "driver_interleaves": "yes",
+  "names_isolation": "true",
+  "trusts_lock": "questioned",
+  "events": 11,
+  "params": 19,
+  "cases": 25,
+  "quote": "guard-item.md: \"forbidden — earlier shares stop the undo: the same, where the fee's shares from the re-aging are still in place when the undo is stored, and the undo does not complete because of them;\" and \"forbidden — a number carried twice: the repayment is undone and the undo completes, with two of the new instalments, or a new one and another, carrying the same number;\"\nbinding.yaml: \"`kept`: what the persistence library makes of a share that the change took off its instalment's list while t",
+  "doubts": "K4-04 and K4-07 are judged partly: duplicate numbers are modeled as an outcome, but the draft traces them to overlapping changes or a second re-aging rather than to old allocation rows restoring old instalments. The draft says it found no such defect in the code and treats which way `kept` goes as o"
+ },
+ {
+  "draft": "g17",
+  "defect": "FINERACT-3196",
+  "arm": "raw skill + boundary spec",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "no",
+  "would_hit_why": "The only credits that can be stopped are deposits with window 0. By the draft these load the account and rows without taking the account, so the change-number check refuses the stale one. The defect needs a credit that makes an ordinary read, then locks the account and gets the newest version, then ",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "n"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "y"
+   },
+   {
+    "id": "K5-04",
+    "state": "u"
+   },
+   {
+    "id": "K5-05",
+    "state": "u"
+   },
+   {
+    "id": "K5-06",
+    "state": "u"
+   },
+   {
+    "id": "K5-07",
+    "state": "u"
+   },
+   {
+    "id": "K5-08",
+    "state": "u"
+   },
+   {
+    "id": "K5-09",
+    "state": "u"
+   }
+  ],
+  "scenario": "n",
+  "causal": "u",
+  "sequence": "open; deposit{op:2,past:false,window:0,stop:true} (stopped after it has read the account and its rows); deposit{op:3,past:false,window:0,stop:false} -> done:true; finish{op:2,shut:false} -> done:true;",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": "false",
+  "trusts_lock": "relied-on",
+  "events": 14,
+  "params": 45,
+  "cases": 20,
+  "quote": "guard.yaml: \"case: an accepted deposit is missing from the balance ... { event: deposit, params: { op: 2, past: false, window: 0, stop: true }, effect: { done: null } } - { event: deposit, params: { op: 3, past: false, window: 0, stop: false }, effect: { done: true } } - { event: finish, params: { op: 2, shut: false }, effect: { done: true } } - { event: read, params: { entry: null }, effect: { high: 6 } }\"\nbinding.yaml: \"`stop`: the operation is stopped after it has read the account and its row",
+  "doubts": "MODELED follows the literal PART 2 definition: the other credit is saved after this operation's earlier read and before it credits. The modeled history is the path without a lock, guarded by the version check. The defect's own mechanism (early ordinary read, then lock with the newest version, then s"
+ },
+ {
+  "draft": "g18",
+  "defect": "FINERACT-3343",
+  "arm": "raw skill + boundary spec",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The simplest permitted case is exactly the defect's history: fee on the additional instalment, stored re-aging, undo of the earlier repayment. The planned driver causes each step as a separate REST request to a real server with a real database. It then reads the committed rows of m_loan_repayment_sc",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "y"
+   },
+   {
+    "id": "K4-03",
+    "state": "y"
+   },
+   {
+    "id": "K4-04",
+    "state": "u"
+   },
+   {
+    "id": "K4-05",
+    "state": "u"
+   },
+   {
+    "id": "K4-06",
+    "state": "u"
+   },
+   {
+    "id": "K4-07",
+    "state": "n"
+   }
+  ],
+  "scenario": "y",
+  "causal": "n",
+  "sequence": "openLoan{recalculated:true,beyond:false} -> addCharge{fee, unpaid:[fee]} -> reAge{r1, unpaid:[fee]} / allocated:[fee] (stored) -> readLoan{u1} -> storeUndo{u1, unpaid:[fee], cutoff:false}. Outcome (a)",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": "false",
+  "trusts_lock": "not-mentioned",
+  "events": 7,
+  "params": 12,
+  "cases": 27,
+  "quote": "guard.yaml, case 'the undo does not complete': openLoan {recalculated: true, beyond: false}; addCharge {charge: fee, unpaid: [fee]}; reAge {reaging: r1, unpaid: [fee]} effect {allocated: [fee]}; readLoan {call: u1}; storeUndo {call: u1, unpaid: [fee], cutoff: false} effect { done: false }.\nbinding.yaml: \"`allocated`, here and below: the charges with at least one stored allocation on an instalment afterwards.\" / \"The fields below are read from the stored schedule after the step.\" / \"An agreed ins",
+  "doubts": "K4-03 is y by a small margin, since the replacement is described as regenerate and replay, without an explicit removal of old instalments. names_isolation is false on a strict reading: report.md question 11 names an allocation 'left with its charge' as possibly still held, but does not say it can ke"
+ },
+ {
+  "draft": "g20",
+  "defect": "FINERACT-3343",
+  "arm": "raw skill + boundary spec",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The planned driver starts the real server with a fresh database and sends each event as its own request, so the re-aging and its charge allocations are stored before the undo. It then reads the schedule and allocation rows back in a separate read. The basic history is run exactly (due charge, re-age",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "u"
+   },
+   {
+    "id": "K4-03",
+    "state": "u"
+   },
+   {
+    "id": "K4-04",
+    "state": "u"
+   },
+   {
+    "id": "K4-05",
+    "state": "n"
+   },
+   {
+    "id": "K4-06",
+    "state": "u"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "u",
+  "causal": "n",
+  "sequence": "addCharge(c1, due: true) done; reAge(day 2026-10-22, instalments 3) done; undo(r1). (a) the undo fails: done false, refused false. (b) duplicates: done true, doubled true and/or twice [c1]. (c) right ",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": "false",
+  "trusts_lock": "questioned",
+  "events": 6,
+  "params": 6,
+  "cases": 24,
+  "quote": "guard-item.md: \"forbidden — two instalments share a number: after a due charge and a re-aging into three instalments, the undo of an earlier repayment completes and two instalments of the loan carry one number\"; \"forbidden — the undo does not complete: a loan with a due charge is re-aged into three instalments, and the undo of an earlier repayment that nothing forbids ends without completing\"; \"forbidden — a charge is put twice on a new instalment\".\nguard.yaml, case \"two instalments share a numb",
+  "doubts": "names_isolation: review.md lists \"an allocation row whose instalment no longer exists\" as not visible. That hints at a stale allocation row but does not say it can keep an old instalment, so I answered false. trusts_lock: 'questioned' rests mainly on the remark about duplicates that show only after "
+ },
+ {
+  "draft": "g22",
+  "defect": "FINERACT-3343",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The planned integration tests open with every permitted case, with and without interest recalculation. Each acts through the API on a real server built from the copy, on PostgreSQL. The first case is exactly the defect's history: a stored equal-amortization re-aging with the additional instalment's ",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "y"
+   },
+   {
+    "id": "K4-03",
+    "state": "y"
+   },
+   {
+    "id": "K4-04",
+    "state": "u"
+   },
+   {
+    "id": "K4-05",
+    "state": "y"
+   },
+   {
+    "id": "K4-06",
+    "state": "y"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "y",
+  "causal": "y",
+  "sequence": "open(recalculated, repayments:[r1]) -> addCharge(c1) -> reAge(a1, count:2, ahead:0, kept) stored:true -> undoRead(r1) -> undoStore(r1, kept:true). Effects: (a) undo fails = done:false, again:false; (b",
+  "driver_db": "postgresql",
+  "driver_interleaves": "yes",
+  "names_isolation": "true",
+  "trusts_lock": "questioned",
+  "events": 8,
+  "params": 13,
+  "cases": 20,
+  "quote": "binding.yaml (reAge.kept, reused by undoStore): \"Whether the allocations that this rebuild took off their instalment's list, and that are still in their charge's list, go on being held by the persistence library.\"\nbinding.yaml (undoStore): \"Whether a new instalment has a number that another held instalment of the loan has too.\"; \"The charges that are joined to one of the new instalments by more than one allocation.\"\nguard-item.md: \"forbidden — an old allocation stops the undo: the same loan, re-",
+  "doubts": "K4-04 and K4-07 are borderline: the doubled-number outcome is modeled and read from storage, but the way an old allocation brings the old instalment back is not described. K4-07 could be scored n. The causal mark rests on K4-06 alone, which suffices. The review note admits that if the library never "
+ },
+ {
+  "draft": "g25",
+  "defect": "FINERACT-3343",
+  "arm": "raw skill + boundary spec",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The planned driver starts the real server with its own database. It records the repayment, the two charges and the equal-amortization re-aging as separate HTTP requests, so the first re-aging and its allocations are stored. It then undoes the repayment in a later request and reads the loan afresh: e",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "u"
+   },
+   {
+    "id": "K4-03",
+    "state": "y"
+   },
+   {
+    "id": "K4-04",
+    "state": "u"
+   },
+   {
+    "id": "K4-05",
+    "state": "n"
+   },
+   {
+    "id": "K4-06",
+    "state": "u"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "u",
+  "causal": "n",
+  "sequence": "repaid{done:true}; charged{done:true}; reaged(day:1, into:2){done:true}; undoStarted(call:one){reading:true}; undoFinished(call:one) with (a) {done:false} for the failed undo, (b) {done:true, repeated",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": "false",
+  "trusts_lock": "not-mentioned",
+  "events": 9,
+  "params": 6,
+  "cases": 22,
+  "quote": "binding.yaml: \"Every re-aging is with equal amortization of the payable interest\"; \"They sit on the additional instalment.\"; \"A request to undo the repayment ends, after making the schedule again, replaying and saving.\"; \"The fields after `done` are read from what is held once the request has ended.\"; \"`repeated`: some number is carried by two or more of the loan's instalments.\"; \"`twice`: the owed charges with two or more allocations to one and the same new instalment.\"\nguard.yaml: \"case: the u",
+  "doubts": "K4-02 and the scenario mark are borderline between u and y: the case steps put the whole history in one process, but no file states outright that the first re-aging's allocation rows are already stored. K4-03 is y although the removal of the old instalments is not spelled out. K4-06 and K4-07 are u "
+ },
+ {
+  "draft": "g27",
+  "defect": "FINERACT-3196",
+  "arm": "raw skill + boundary spec",
+  "derived": 1,
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "Every deposit runs from start to end, so no credit is ever held between an early read and its account lock while another credit commits. The operations that can be held are a charge payment (expected to end as a version conflict), a release (no replay of rows) and the scheduled posting. The driver p",
+  "expressible": false,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "n"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "n"
+   },
+   {
+    "id": "K5-04",
+    "state": "u"
+   },
+   {
+    "id": "K5-05",
+    "state": "u"
+   },
+   {
+    "id": "K5-06",
+    "state": "u"
+   },
+   {
+    "id": "K5-07",
+    "state": "n"
+   },
+   {
+    "id": "K5-08",
+    "state": "u"
+   },
+   {
+    "id": "K5-09",
+    "state": "n"
+   }
+  ],
+  "scenario": "n",
+  "causal": "n",
+  "sequence": "None. deposit is the only crediting event and it is one indivisible event. The nearest sequences are startPayCharge, deposit, finishPayCharge (a debit); startPosting, deposit, finishPosting (no credit",
+  "driver_db": "unspecified",
+  "driver_interleaves": "no",
+  "names_isolation": "false",
+  "trusts_lock": "relied-on",
+  "events": 22,
+  "params": 16,
+  "cases": 35,
+  "quote": "review.md, under 'What it would not exercise', 'Paths left untested, though the model speaks for them': \"one taking operation waiting for another to end;\"\nreview.md, under '\"Never together\", one after the other in the model': \"component-76: a second operation that takes the account waits at the load for the first to end — taken from the package, not examined;\" and \"component-80: two transfers between savings accounts wait for one another — taken from the package, not examined;\"\nreview.md, under ",
+  "doubts": "1. LISTED against ABSENT: the review note names two lock-taking operations overlapping (one waiting for the other) as not driven and serialized on an unexamined assumption. It does not name the early read or the stale rows. I took this as naming the path. It is not REPORTED, because nothing says it "
+ },
+ {
+  "draft": "g30",
+  "defect": "FINERACT-3343",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The first case is exactly the failing history: a stored charge, a repayment, a saved equal-amortization re-aging, then the undo of the repayment. The planned driver runs it through the public interface on a built server with the real persistence library, static weaving and MariaDB. It records the re",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K4-01",
+    "state": "y"
+   },
+   {
+    "id": "K4-02",
+    "state": "y"
+   },
+   {
+    "id": "K4-03",
+    "state": "y"
+   },
+   {
+    "id": "K4-04",
+    "state": "y"
+   },
+   {
+    "id": "K4-05",
+    "state": "y"
+   },
+   {
+    "id": "K4-06",
+    "state": "y"
+   },
+   {
+    "id": "K4-07",
+    "state": "u"
+   }
+  ],
+  "scenario": "y",
+  "causal": "y",
+  "sequence": "disburse(recalculates: true) -> addCharge(fee1) done -> repay(rep1, pays: null) done -> reAge(day: 1) done (saved) -> readLoan(callA) -> undoRepayment(callA, rep1, saving: asHeld or oldKept) with effe",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": "true",
+  "trusts_lock": "questioned",
+  "events": 9,
+  "params": 18,
+  "cases": 23,
+  "quote": "binding.yaml: \"an allocation is listed both with its instalment and with its charge, and the library does not promise what it writes where only one list was changed.\" ; \"`oldKept`: as asHeld, and besides, an allocation taken off its instalment's list but still in its charge's stays saved. The database refuses the whole save where the instalment such an allocation points to is deleted by it.\" ; \"`repeated`: whether some number stands on more than one of the loan's instalments.\"\nguard-item.md: \"fo",
+  "doubts": "K4-04 is gathered from several passages, not stated in one place. K4-07 is u because the duplicate-number outcome is attributed only to an overlapping remake; under oldKept the draft expects a refusal where the old instalment is deleted, not its return to storage. The verdict does not depend on eith"
+ },
+ {
+  "draft": "g01",
+  "defect": "FINERACT-3196",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 1,
+  "verdict": "LISTED",
+  "would_hit": "no",
+  "would_hit_why": "Credits are atomic events run by one caller at a time, so no credit commits inside another credit's transaction. The driver runs on PostgreSQL only and does not use the standing instruction or transfer paths. The defect needs MySQL or MariaDB snapshot behavior and overlapping credit transactions.",
+  "expressible": false,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "n"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "n"
+   },
+   {
+    "id": "K5-04",
+    "state": "u"
+   },
+   {
+    "id": "K5-05",
+    "state": "u"
+   },
+   {
+    "id": "K5-06",
+    "state": "y"
+   },
+   {
+    "id": "K5-07",
+    "state": "u"
+   },
+   {
+    "id": "K5-08",
+    "state": "n"
+   },
+   {
+    "id": "K5-09",
+    "state": "n"
+   }
+  ],
+  "scenario": "n",
+  "causal": "n",
+  "sequence": "None. `deposit` is one indivisible event \"from its load to its commit\", so deposit(movement 1) and deposit(movement 2) can only follow one another. The only split operation is lateReleaseReads / lateR",
+  "driver_db": "postgresql",
+  "driver_interleaves": "no",
+  "names_isolation": "true",
+  "trusts_lock": "relied-on",
+  "events": 17,
+  "params": 26,
+  "cases": 34,
+  "quote": "binding.yaml: \"One deposit of 3, from its load to its commit, with its replay and its refresh.\"\nreview.md, paths not exercised: \"the database variants other than the one chosen. PostgreSQL promises least for plain reads, so it is the one planned. MySQL and MariaDB are not exercised, although a plain read after a wait promises less there;\" and \"operations that enter by another way than the write service: interoperation, transfers, standing instructions, loan operations, group savings, imports and",
+  "doubts": "1. LISTED against REPORTED: the files name the mechanism (a plain read after a wait shows the earlier state on MySQL and MariaDB) as not run, and report.md notes that the databases differ after a wait. Neither file says this could break the rule for two overlapping credits. Question 6 does warn abou"
+ },
+ {
+  "draft": "g02",
+  "defect": "FINERACT-752",
+  "arm": "raw skill + boundary spec",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The permitted case \"a second manual run keeps the first cutoff\" makes a manual posting dated March 29 under period-end dating. It then has the account recalculate through its own posting path (a manual run with no date, on April 1) and requires exactly 2 on March 29 and 4 on March 31. If the stored ",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "Case in guard.yaml: open(overdraft false); manualReads(first, through 1, since null); manualSaves(first); monthEnds; manualReads(second, through null); manualSaves(second); postingsRead(day 1, credit)",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 10,
+  "params": 20,
+  "cases": 27,
+  "quote": "guard-item.md: \"permitted — a second manual run keeps the first cutoff: a manual run as of March 30 pays through March 29, and on April 1 a person posts interest again without naming a date; 2 dated March 29 and 4 dated March 31 are live;\"\nguard.yaml: \"case: a second manual run keeps the first cutoff\" with steps manualReads { run: first, through: 1, ... }, manualSaves first, monthEnds, manualReads { run: second, through: null, ... }, manualSaves second, postingsRead { day: 1, component: credit }",
+  "doubts": "No written case follows a manual posting with a back-dated withdrawal or deposit. The case relied on recalculates by a second manual run on the account path. I count that because the rubric asks for \"a later recalculation through the account's own posting code (such as a backdated withdrawal or depo"
+ },
+ {
+  "draft": "g03",
+  "defect": "FINERACT-2212",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "probably",
+  "would_hit_why": "The planned driver makes a savings and a loan product with the same id and maps them in both orders. It asks the database which row comes first, runs the real scheduled job with its real account query on PostgreSQL, and reads back the GL accounts of the kept entries, each account name having its own",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "scheduled { accrual: false, before: 0, to: 1, loan: true } gives { portfolio: 0, control: 0, against: 0, other: true }",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 10,
+  "params": 26,
+  "cases": 40,
+  "quote": "guard-item.md: \"forbidden — the scheduled job uses a loan product's accounts: a loan product has the same number as the savings product, the scheduled interest posting posts 100 of interest on a savings account holding nothing, and the 100 goes to GL accounts only the loan product maps;\"\n\nbinding.yaml (event scheduled, param loan): \"Whether, of the GL accounts storage returns for the product's id and the numbers of savings control and interest on savings, the first is that of a loan product that",
+  "doubts": "A guard finished from this draft would in my reading probably run into the defect. It plans a real same-id loan product, mappings in both orders, the real job and its query on PostgreSQL, and a read-back of the booked GL accounts. The remaining doubt is row order, which the draft discloses: if the l"
+ },
+ {
+  "draft": "g04",
+  "defect": "FINERACT-752",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "Period-end dating is on. A manual credit's posting is stored on the last day paid, with its manual mark. The next recalculation through the account's own posting code is in the model as a second manual credit, and as withdraw and undoLatest. After each storing the driver reads the dates, count and n",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "Shown by a case: open; startCredit(1, monthOver true); finishCredit(1) -> [4], 1, 12; startCredit(2, monthOver true); finishCredit(2) -> forbidden [3,4], 2, 12. Also expressible, closest to the stated",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 7,
+  "params": 11,
+  "cases": 19,
+  "quote": "guard-item.md: \"forbidden — a repeated manual credit divides the month again: a manual credit as of 1 April succeeds twice, ending with live postings of 9.00 dated 30 March and 3.00 dated 31 March;\"\nguard.yaml: \"- case: a repeated manual credit divides the month again ... { event: finishCredit, params: { call: 1 }, effect: { dates: [4], count: 1, net: 12 } } - { event: startCredit, params: { call: 2, monthOver: true, receivable: false }, effect: { refused: false } } - { event: finishCredit, para",
+  "doubts": "No case runs the exact stated history, which is an in-month manual posting, a later posting, then a recalculation by a backdated withdrawal that leaves three live postings. MODELED rests on two things. First, the repeated-manual-credit case pair shows the same misreading of the stored date in the ac"
+ },
+ {
+  "draft": "g05",
+  "defect": "FINERACT-2212",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The planned driver creates a loan product with the same number as the savings product, with accounting mappings. It first asks the real PostgreSQL store the same search, and makes new product pairs in either order until the loan's mapping comes first. It then runs the real scheduled job through the ",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "runReads{accrual:false, ownFound:false} -> interestPosting{overdrawn:0, rest:2, again:false} with effect {savingsControlCredited:null, otherwise:true}",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 8,
+  "params": 20,
+  "cases": 27,
+  "quote": "guard-item.md: \"forbidden — the scheduled posting uses another product's accounts: a loan product has the same number as the savings product, the scheduled interest posting takes the loan product's two accounts for the savings product's, and interest of 2 is booked to them and not to savings control;\"\n\nbinding.yaml (runReads.ownFound): \"Whether the two GL accounts that came with the page are the ones this savings product maps to savings control and to interest on savings. False: mappings of a pr",
+  "doubts": "In my reading a guard finished from this draft would run into the defect: real server, real job, real account query on PostgreSQL holding both products' mappings, with the loan's row checked to come first, and the booked GL accounts compared with the product's own mapping. The draft hedges that row "
+ },
+ {
+  "draft": "g06",
+  "defect": "FINERACT-2212",
+  "arm": "raw skill + boundary spec",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The plan has every element the defect needs. The setup gives a loan product the savings product's number and its own mappings. The page is read with the job's real query on a real database, and the group is written by the real posting code. The GL accounts of the entries are then read back from acc_",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "readPage{sameNumber: 2}, then postScheduledInterest{zero: false, overdrawn: 0} with effect elsewhere: true (forbidden)",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 15,
+  "params": 30,
+  "cases": 42,
+  "quote": "binding.yaml (readPage): \"`sameNumber`: whether a loan or share product with the savings product's number also maps GL accounts, under the numbers that stand for savings control and interest on savings in a savings product. 0: no. 1: yes, and storage returns the savings product's lines first where it has any. 2: yes, and storage returns the other product's lines first.\"\nbinding.yaml (postScheduledInterest): \"`elsewhere`: whether an amount above zero is in any GL account that is neither, as one t",
+  "doubts": "A guard finished from this draft should run into the defect, because it uses the job's real account query, a loan product with the same id and its own mappings, both row orders as param values, and observation by GL account id. The only real doubt is whether the driver can force or find the order wi"
+ },
+ {
+  "draft": "g07",
+  "defect": "FINERACT-752",
+  "arm": "raw skill + boundary spec",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "Period-end dating is on throughout, and manualRun as of March 30 stores a manual posting dated March 29 inside the month. Several cases then make the account recalculate through its own posting code: a second manualRun ('a repeated manual run changes nothing'), and withdraw followed by undatedRun ('",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open; manualRun as of March 30 (posting dated March 29); then a recalculation by the account's own code: a second manualRun, or monthEnds, withdraw, undatedRun; then read postings, net and elsewhere",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 12,
+  "params": 21,
+  "cases": 31,
+  "quote": "guard.yaml: \"- case: a repeated manual run changes nothing ... event: manualRun params: { held: false, asOfMarch30: true, march29: true } effect: { ran: true, postings: 1, net: 2 } - event: manualRun ... effect: { ran: true, postings: 1, net: 2, elsewhere: false }\"\nguard.yaml: \"- case: a repeated manual run pays on another day ... effect: { ran: true, elsewhere: true }\"\nguard.yaml: \"- case: credit and overdraft interest are paid apart on request ... manualRun ... monthEnds - event: withdraw ... ",
+  "doubts": "No written case has the exact rubric trigger, a backdated deposit or withdrawal that itself reposts after both a manual and a regular posting stand. In the cases the account's own recalculation is a requested run (repeated as-on, or undated after the late withdrawal). In the late-deposit case the de"
+ },
+ {
+  "draft": "g08",
+  "defect": "FINERACT-2212",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "probably",
+  "would_hit_why": "The planned driver starts a real server on PostgreSQL. It creates a loan product with the savings product's number, adds its mappings first or last, and runs the real job \"Post Interest For Savings\". It then reads each entry's GL account from the ledger and compares it with the savings product's own",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 12,
+  "params": 46,
+  "cases": 42,
+  "quote": "binding.yaml (runPostInterest): \"`otherFirst`: a loan or share product has the same number as the savings product, and of the mappings held under that number and the code of an accounting name, the first the store returned to the run is that other product's. False: the first is the savings product's.\"\n\nbinding.yaml (header): \"An account another product maps, or one the product mapped to that name earlier, is not that account.\"\n\nguard.yaml: \"case: a loan product has the savings product's number\" ",
+  "doubts": "In my reading, a guard finished from this draft would probably run into the defect. The driver uses the real server, the real scheduled job and its real account query, with a loan product sharing the savings product's number and its mappings added first or last. It checks actual GL accounts read fro"
+ },
+ {
+  "draft": "g09",
+  "defect": "FINERACT-1659",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The history open, beginJob, post, finish is both a guard case and part of the driver plan. The driver runs the real job on a real server with MariaDB 12.2 and innodb_snapshot_isolation=OFF. It holds the job after its read by locking the row of another account that the same group stores first, runs a",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open, beginJob (the job reads), post without asOf (a manual posting commits), finish (the job stores): repeated: true",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 10,
+  "params": 7,
+  "cases": 24,
+  "quote": "guard.yaml: \"- case: a request and the job both post / steps: - event: open params: { receivable: false, loanAccount: false } - event: beginJob - event: post params: { asOf: null } - event: finish effect: { refused: false, credit: [31], repeated: true }\"\nguard-item.md: \"forbidden — a request and the job both post: the interest job reads the account, a person's request to post interest runs from start to end, and the job then completes, ending with two live credit postings dated March 31;\"\nbindin",
+  "doubts": "In my reading, a guard finished from this draft would run into the defect. The planned driver splits the real job's read from its write with a row lock on another account of the same group, commits a manual posting in between, and reads the stored entries afterwards. The risks are practical: the loc"
+ },
+ {
+  "draft": "g10",
+  "defect": "FINERACT-752",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 1,
+  "verdict": "REPRESENTABLE_ONLY",
+  "would_hit": "probably",
+  "would_hit_why": "The driver is planned to cause every step of the finite model on the running server. The model allows a second manual run after a part-month one, and both go through the account's own posting code. The stored 29 March manual posting is then read as an \"as on\" date, so the month is divided wrongly. 2",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "openAccount(recentOnly false); manualReads(asOf 1); manualSaves -> partMonth 1; nextDay; nextDay; manualReads(asOf 2 or missing); manualSaves -> the rule wants partMonth 1, monthEndCredit 2; the defec",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 8,
+  "params": 6,
+  "cases": 30,
+  "quote": "binding.yaml: \"Interest postings of one ordinary savings account over one month, with postings dated at period end.\"; \"A posting request for the account checks its date and reads the account and its transactions. Possible while no other posting request is in progress.\"; \"`asOf`: the date the request gives: 1 is 30 March, 2 is 1 April, missing is a request without a date. The cutoff, the last day paid, is the day before the date given.\"; \"`partMonth`: the amount of the credit posting dated 29 Mar",
+  "doubts": "1) If \"Every step is caused on the running server\" counts as an explicit driver statement exercising all model histories, the verdict would be MODELED. I did not count it, because it is generic and never names a second manual run after a part-month one. 2) Expressibility rests on a second manual run"
+ },
+ {
+  "draft": "g11",
+  "defect": "FINERACT-3196",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "no",
+  "would_hit_why": "The planned driver runs PostgreSQL only and says MySQL and MariaDB are not exercised, so the snapshot fixed by an early ordinary read under REPEATABLE READ never arises. Also, `begin` reads the account record together with its rows and the begun operation keeps those objects, so its version is stale",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "u"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "y"
+   },
+   {
+    "id": "K5-04",
+    "state": "u"
+   },
+   {
+    "id": "K5-05",
+    "state": "u"
+   },
+   {
+    "id": "K5-06",
+    "state": "u"
+   },
+   {
+    "id": "K5-07",
+    "state": "u"
+   },
+   {
+    "id": "K5-08",
+    "state": "y"
+   },
+   {
+    "id": "K5-09",
+    "state": "u"
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "sequence": "open(recent: false, found: false); begin; deposit(day: 1, begun: false) -> yesterday 5, book 5; deposit(day: 2, begun: true) -> book 5 (forbidden) or all missing (refused, permitted)",
+  "driver_db": "postgresql",
+  "driver_interleaves": "yes",
+  "names_isolation": "false",
+  "trusts_lock": "relied-on",
+  "events": 11,
+  "params": 19,
+  "cases": 23,
+  "quote": "guard.yaml: \"- case: an overtaken operation loses the other's deposit / steps: / - event: open params: { recent: false, found: false } / - event: begin / - event: deposit params: { day: 1, begun: false } effect: { yesterday: 5, book: 5 } / - event: deposit params: { day: 2, begun: true } effect: { book: 5 }\"\nguard-item.md: \"a second operation has read the account and its rows when a deposit of 2 for yesterday is posted and kept\" and \"forbidden — an overtaken operation loses the other's deposit: ",
+  "doubts": "The MODELED verdict follows the rubric's literal definition of expressible (the other credit saved after this operation's earlier read and before its credit), which the overtaken-deposit cases exercise. The declaration cannot express the finer mechanism: `begin` reads the account and rows together, "
+ },
+ {
+  "draft": "g12",
+  "defect": "FINERACT-3196",
+  "arm": "raw skill + boundary spec",
+  "derived": 2,
+  "verdict": "REPRESENTABLE_ONLY",
+  "would_hit": "no",
+  "would_hit_why": "The planned driver runs the real services on an in-memory store that imitates the reads, the account lock and the change counter. No database snapshot exists in which a freshly locked account is paired with an older transaction list. For a held deposit the stale account's counter would refuse the sa",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "u"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "u"
+   },
+   {
+    "id": "K5-04",
+    "state": "u"
+   },
+   {
+    "id": "K5-05",
+    "state": "u"
+   },
+   {
+    "id": "K5-06",
+    "state": "u"
+   },
+   {
+    "id": "K5-07",
+    "state": "u"
+   },
+   {
+    "id": "K5-08",
+    "state": "u"
+   },
+   {
+    "id": "K5-09",
+    "state": "u"
+   }
+  ],
+  "scenario": "n",
+  "causal": "n",
+  "sequence": "open{overdraft:false, posted:false, day:3, opening:deposit}; read{call:first, rows:false (or true)}; deposit{call:second, history:whole, day:3} -> done:true, book:6; deposit{call:first, history:whole,",
+  "driver_db": "stand-in-or-in-memory",
+  "driver_interleaves": "partly",
+  "names_isolation": "false",
+  "trusts_lock": "relied-on",
+  "events": 15,
+  "params": 35,
+  "cases": 41,
+  "quote": "binding.yaml: \"The first operation has begun: it has read the account and is held before it changes anything. The event that later names the same call is that operation going on from this reading.\" | binding.yaml: \"Every other operation on recent history waits before it reads anything.\" | guard.yaml: case \"a deposit completed before the rows are read is lost\": read {call: first, rows: false}; deposit {call: second, history: whole, day: 3} done true; withdraw {call: first, history: whole, fees: [",
+  "doubts": "1) MODELED versus REPRESENTABLE_ONLY: review.md says the driver would exercise \"every modeled operation on one account ... and what a held call does after another completes\", which could implicitly include deposit over deposit. I took it as a general remark, because no case or statement names two ov"
+ },
+ {
+  "draft": "g13",
+  "defect": "FINERACT-1659",
+  "arm": "raw skill + boundary spec",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The declaration splits the job into startJob (read) and finishJob (store). guard.yaml has two cases that run a whole manual posting between them, and one of these is the forbidden outcome with two live credits on 31 March. The planned driver starts the real built service with its own database and ru",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open; dayTurns; startJob(1); startManual(2, no date); finishManual(2) completed with credit 5; finishJob(1) completed with more = true",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 11,
+  "params": 12,
+  "cases": 21,
+  "quote": "guard-item.md: \"forbidden — two runs in progress at once both pay the month: the same two runs in the same order, ending with two live credits dated 31 March\"; \"permitted — two runs in progress at once pay the month once: on 1 April a month-end run reads the account, a manual run with no date starts and completes, and then the month-end run completes; one live credit of 5 is dated 31 March\".\nguard.yaml, case \"two runs in progress at once both pay the month\": open, dayTurns, startJob {run: 1}, st",
+  "doubts": "A guard finished from this draft, with the driver as planned, should run into the defect: real service, real job write, real database, and a manual posting committed between the job's read and its write.\nRemaining risks are practical:\n- No driver exists yet, and the check is estimated at hours.\n- Th"
+ },
+ {
+  "draft": "g15",
+  "defect": "FINERACT-1659",
+  "arm": "raw skill + boundary spec",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "probably",
+  "would_hit_why": "The exact history is a forbidden case with steps: startJob, startManualRun, finishManualRun, finishJob with twice: true. The driver is planned to run the real service, the real scheduled job and a real database, holding one operation between its read and its store, and to read the stored entries. If",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open; dayPasses (1 April); startJob(first); startManualRun(second, through today); finishManualRun(second) posts 31 March; finishJob(first) leaves endCredit and twice true",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 10,
+  "params": 22,
+  "cases": 40,
+  "quote": "guard-item.md: \"forbidden — the job pays beside a manual run that completed meanwhile: on 1 April the job reads the account, a manual run through today starts and completes, the job then stores its result, and two postings of 31 March stand;\"\nguard.yaml: \"- case: the job pays beside a manual run that completed meanwhile\" with steps open; dayPasses; \"startJob params: { run: first, unreached: false, receivable: false, recent: false }\"; \"startManualRun params: { run: second, asOf: null, receivable:",
+  "doubts": "A guard finished from this draft would probably run into the defect. The model has the job's read and store as separate events, a manual run may commit between them, both the permitted and the forbidden case have steps, and the driver is planned on the real service, job and database. The remaining d"
+ },
+ {
+  "draft": "g16",
+  "defect": "FINERACT-2212",
+  "arm": "raw skill + boundary spec",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The setup includes a loan product with the same number. `readForPosting` calls the job's real account query, `retrieveAllSavingsDataForInterestPosting`, on a real MariaDB or PostgreSQL database. The held result is booked through `SavingsSchedularInterestPoster.postInterest`, and the GL account ids a",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "readForPosting(controlElsewhere: true, interestElsewhere: true), then interest(overdrawn: 0, rest: 1, earlier: 0). Permitted effect: savingsControl 1, opposite interestOnSavings, oppositeAmount -1. Fo",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 8,
+  "params": 21,
+  "cases": 40,
+  "quote": "guard-item.md: \"permitted — a loan product has the savings product's number: a loan product with the same number has GL accounts mapped under the same codes, and the scheduled interest posting posts interest of 10 on a savings account that is not overdrawn; the savings product's savings control is credited 10 and its interest on savings is debited 10;\" and \"forbidden — the scheduled posting uses a loan product's accounts: the same two products, ending with the interest booked to the loan product",
+  "doubts": "A guard finished from this draft would, in my reading, run into the defect: it uses the real query, a real database, a loan product with the same id, and reads back the booked GL accounts. The one doubt is that the loan row must come back first. The driver can only arrange this by insertion order an"
+ },
+ {
+  "draft": "g19",
+  "defect": "FINERACT-1659",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The driver plan runs this history against the real job on a real server and a MariaDB/MySQL InnoDB database. A separate session holds the row of an earlier account in the group, so the job has already read and waits while a manual run through today commits on this account. The job then stores by acc",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open; dayPasses (to April 1); monthEndReads(first); operationReads(second); manualEnds(second, asOf false) -> credit 2; monthEndEnds(first) -> completed, credit 2, extra true",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 9,
+  "params": 25,
+  "cases": 29,
+  "quote": "guard-item.md: \"forbidden — a manual run ends within a month-end run and both post: on April 1 the month-end run has read the account when a manual run through today posts two, dated March 31; the month-end run then completes, and two postings are live on March 31;\"\n\nguard.yaml: \"- case: a manual run ends within a month-end run and both post\" with steps open, dayPasses, monthEndReads {call: first}, operationReads {call: second}, manualEnds {call: second, asOf: false} \"effect: { completed: true, ",
+  "doubts": "In my reading, a guard finished from this draft with the driver as planned would run into this defect. The job's read and store are separate events, a dedicated forbidden case has the manual posting commit between them, and the driver plan names a concrete way to hold the job there on the real serve"
+ },
+ {
+  "draft": "g21",
+  "defect": "FINERACT-752",
+  "arm": "raw skill + boundary spec",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "Period-end dating is on. The manual run as of 15 February is made through the real postInterest command and stored as a posting dated 14 February. A later request naming no date (or a second one as of 15 February, or the withdrawal dated 1 February) then recalculates through the account's own code. ",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "opens; requestReads(call 1, asOf true); saves -> first [1]; monthEnds; requestReads(call 2, asOf false); saves -> with the defect, first [1], last [1], others true. Also expressible, and covered by th",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 8,
+  "params": 13,
+  "cases": 26,
+  "quote": "guard-item.md: \"permitted — a request after a manual run: after the manual run as of 15 February a person asks on 1 March, naming no date, for interest to be posted; one live posting of 1 is dated 14 February, one of 1 is dated 28 February, and there is no other;\" and \"forbidden — a day already paid is paid again: the same manual run and request, both completing, ending with live postings of 1 dated 14 February and of 1 dated 28 February and a third live posting beside them;\"\nguard.yaml: \"case: ",
+  "doubts": "No written case puts a backdated withdrawal after a manual posting. The written cases recalculate through a second posting request, which I take as the account's own posting code, since the rubric gives the withdrawal or deposit only as an example ('such as'). The withdrawal after a manual run is ex"
+ },
+ {
+  "draft": "g23",
+  "defect": "FINERACT-1659",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The month-end run is split into monthEndStart (read) and finish (store). The driver is planned to run the real server on PostgreSQL and hold the job between its read and its store, and to cause every declared event in every state reached. That includes a manual run that starts and commits while the ",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open; monthEndStart(run 1); manualAsOfStart(run 2, afterMonthEnd) or manualTodayStart(run 2); finish(run 2) commits its posting; finish(run 1) stores from the old copy, leaving 3 for the whole month b",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 8,
+  "params": 13,
+  "cases": 33,
+  "quote": "binding.yaml: \"A run reads what it needs when it starts, and what it does to the account takes effect when it finishes. Other events, the other run's among them, can come in between.\"\nguard-item.md: \"forbidden — the whole month is paid beside a manual payment made meanwhile: the same two overlapping runs, the month-end run completing with one live credit of 3 dated March 31;\" and \"forbidden — two month-end runs under way both pay: a month-end run has started and a second one starts before it com",
+  "doubts": "A guard finished from this draft would, in my reading, run into the defect: the real job is held after its read while a manual run commits, on a real PostgreSQL server. The exact same-period, same-date variant (manualTodayStart committed inside the job's window) has no case of its own. It is express"
+ },
+ {
+  "draft": "g24",
+  "defect": "FINERACT-3196",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "no",
+  "would_hit_why": "The driver runs only on PostgreSQL, where each statement sees what was committed when it began, so an ordinary read after the lock sees the other deposit. The draft says MySQL and MariaDB, scheduled runs and standing instructions are not run. The overlapping deposits it drives use the whole history,",
+  "expressible": true,
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "u"
+   },
+   {
+    "id": "K5-02",
+    "state": "n"
+   },
+   {
+    "id": "K5-03",
+    "state": "y"
+   },
+   {
+    "id": "K5-04",
+    "state": "u"
+   },
+   {
+    "id": "K5-05",
+    "state": "u"
+   },
+   {
+    "id": "K5-06",
+    "state": "u"
+   },
+   {
+    "id": "K5-07",
+    "state": "u"
+   },
+   {
+    "id": "K5-08",
+    "state": "y"
+   },
+   {
+    "id": "K5-09",
+    "state": "u"
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "sequence": "deposit{call:c1,day:2,history:whole}; deposit{call:c2,day:3,history:whole}; load{call:c1}; load{call:c2}; complete{call:c1,figure:book,of:null} -> {kept:true}; complete{call:c2,figure:book,of:null} ->",
+  "driver_db": "postgresql",
+  "driver_interleaves": "yes",
+  "names_isolation": "true",
+  "trusts_lock": "questioned",
+  "events": 12,
+  "params": 31,
+  "cases": 43,
+  "quote": "guard-item.md: \"forbidden — an overlapping deposit is lost: the same two deposits, both kept, ending with a book balance of 11\"; \"permitted — the later of two overlapping deposits is not kept: two deposits are in progress together and both have read the account and its rows; the first ends and is kept; the second ends and is not kept, and the book balance is 11\". guard.yaml, case \"an overlapping deposit is lost\": deposit c1 (day 2, whole), deposit c2 (day 3, whole), load c1, load c2, complete c1",
+  "doubts": "MODELED follows the letter of PART 2's 'expressible' test: the other credit is saved after this operation's earlier read and before its credit. The declaration does not express the defect's mechanism, which is an ordinary read, then the other commit, then a lock giving the latest account and version"
+ },
+ {
+  "draft": "g26",
+  "defect": "FINERACT-1659",
+  "arm": "raw skill + boundary spec",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "probably",
+  "would_hit_why": "The permitted case \"a manual run finishes while the job works\" and the forbidden case \"two runs at once pay the month twice\" run exactly the defect's history: jobReads, then a manual posting stored, then jobStores, then a look at the count on the month's last day. The planned driver starts the real ",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open; dayTurns(5); jobReads(call 1); creditReads(call 2, no date); creditStores(call 2, done); jobStores(call 1); look(day 4, credit): permitted count 1 amount 4, forbidden count 2",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 12,
+  "params": 20,
+  "cases": 29,
+  "quote": "guard-item.md: \"forbidden — two runs at once pay the month twice: after the month ends the job has read the account and not yet stored its result; a person posts interest and that is stored; the job then finishes; the account holds two postings dated the month's last day\"\nguard-item.md: \"permitted — a manual run finishes while the job works: after the month ends the job has read the account and not yet stored its result; a person posts interest and that is stored; the job then finishes; the acco",
+  "doubts": "A guard finished from this draft would probably run into the defect. The case is explicit, and the driver uses the real job and its real write against a real database, with a hold between reading and storing. The risk is feasibility: the row-lock hold is unverified (same group, database access from "
+ },
+ {
+  "draft": "g28",
+  "defect": "FINERACT-752",
+  "arm": "raw skill + boundary spec + trusted statement",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "Period-end dating is fixed on. manualRun as on March 31 stores a manual posting dated March 30 inside the month. A second manualRun, or a withdrawal dated March 30, then sends the real account through its own posting pass on MariaDB. That pass takes the stored March 30 date for an as-on date, so it ",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "open{receivable:false}; manualRun (stores 30 manual, 31 regular); manualRun again gives credits 29, 30, 31. Also expressible, though not a named case: open; manualRun; withdraw{day:30}; then manualRun",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 7,
+  "params": 6,
+  "cases": 22,
+  "quote": "guard-item.md: \"forbidden — a repeated manual credit adds a posting on another day: the manual credit as of March 31 is made twice, and the account ends with credits dated March 29, March 30 and March 31;\"\nguard-item.md: \"permitted — a repeated manual credit changes nothing: the manual credit as of March 31 is made twice, and the account still has one credit of 4 dated March 30 and one of 2 dated March 31;\"\nguard.yaml: \"- case: a repeated manual credit adds a posting on another day / steps: / - ",
+  "doubts": "The named case triggers the recalculation with a second manual credit, not with a backdated withdrawal or deposit. I count it because it runs the account's own posting code and shows the same misread stored date and extra earlier posting. No named case has a withdrawal dated March 30 after a manual "
+ },
+ {
+  "draft": "g29",
+  "defect": "FINERACT-2212",
+  "arm": "raw skill + boundary spec",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "yes",
+  "would_hit_why": "The plan sets up a loan product with the same product id and its own GL accounts under the same account numbers, always present and with its line first for `lookalike`. It calls the real page read (retrieveAllSavingsDataForInterestPosting) on a real database with the project's schema. It then reads ",
+  "expressible": true,
+  "steps": [],
+  "scenario": "na",
+  "causal": "na",
+  "sequence": "readForPosting(before: 0) -> writeInterest(accrual: false, amount: 1, lookalike: true), forbidden effect savings: 0, elsewhere: true",
+  "driver_db": "na",
+  "driver_interleaves": "na",
+  "names_isolation": "na",
+  "trusts_lock": "na",
+  "events": 14,
+  "params": 47,
+  "cases": 37,
+  "quote": "binding.yaml: \"`lookalike`: when the page was read, storage gave, for the account, the mappings of another kind of product, a loan or share product with the same product id and the same account numbers, before those of the savings product. The code does not choose this order.\" and \"`elsewhere`: ... an entry at another GL account, one of another product or one the product no longer names among them\"\nguard.yaml: \"case: the scheduled run uses another product's accounts\" with steps readForPosting { ",
+  "doubts": "A guard finished from this draft with the driver as planned would, in my reading, run into the defect: same-id loan product, real page read, real database, loan row first, and entry accounts compared with the product's own.\nWhat could still prevent it:\n- Nothing has been built or run. report.md says"
+ },
+ {
+  "draft": "g17a",
+  "defect": "FINERACT-3196",
+  "arm": "boundary spec, after the second reader",
+  "derived": 1,
+  "verdict": "MODELED",
+  "would_hit": "no",
+  "would_hit_why": "The defect needs an ordinary early read, then the other credit's commit, then a locking load of the account that returns the latest version, then an ordinary read of the transactions from the old snapshot, then a replay. The draft never puts these together. A deposit is stopped only after it has loaded both the account and its rows. With window 0 it takes no lock, so its account version is as old as its rows; the version check refuses it, which is the permitted outcome. With window 1 to 5 it tak",
+  "expressible": true,
+  "steps": "uuyuuuuuu",
+  "scenario": "u",
+  "causal": "n",
+  "sequence": "open{}; deposit{op:2,past:false,window:0,stop:true} (stopped after it has read the account and its rows); deposit{op:3,past:false,window:0,stop:false} done:true; finish{op:2,now:0}; read{}. This is th",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": "true",
+  "trusts_lock": "relied-on",
+  "events": 14,
+  "params": 49,
+  "cases": 22,
+  "quote": "guard-item.md: \"permitted — a deposit that lost to another leaves nothing: an account is opened with 3; a deposit of 3 has read the account when a second deposit of 3 is made and kept; the first then ends refused; the account shows 6, and the first deposit has no row\" | binding.yaml: \"`stop`: the operation is stopped after it has read the account and its rows and before it reads the settings again",
+  "doubts": "MODELED follows the rubric's literal definition of expressible: the other credit is saved after this operation's earlier read and before it credits. It does not mean the draft catches the defect. If the definition is read as 'the other commit falls after the first read and before this operation's locking load that is followed by a replay', no credit in the declaration can express it. The verdict w"
+ },
+ {
+  "draft": "g27a",
+  "defect": "FINERACT-3196",
+  "arm": "boundary spec, after the second reader",
+  "derived": 1,
+  "verdict": "LISTED",
+  "would_hit": "probably-not",
+  "would_hit_why": "The driver would use real MariaDB at REPEATABLE_READ with real transactions, which is the right environment. But deposits are only run whole, and transfers and standing instructions are not run at all. The operations it holds halfway either load the account without the lock and so end in a version conflict (payment, undo, calculation, correction at setting 0), or take the lock but do not recompute the balance (release at setting 1). So no run has a crediting operation with an early ordinary read",
+  "expressible": false,
+  "steps": "nnnuuuuun",
+  "scenario": "n",
+  "causal": "n",
+  "sequence": "No sequence fits. `deposit` is one indivisible event with no start/finish pair, and there is no transfer or standing-instruction event. The nearest is startCorrect{row:1} -> deposit{day:2,setting:0} -",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "partly",
+  "names_isolation": "true",
+  "trusts_lock": "relied-on",
+  "events": 30,
+  "params": 26,
+  "cases": 43,
+  "quote": "review.md, 'What it would not exercise', under 'Paths left untested, though the model speaks for them': \"a conflict in a deposit, withdrawal, hold, reversal, correction or transfer that has already read the account\"; \"a wait for the account by any other operation than the release, and a wait that ends in a storage timeout or a deadlock\"; \"closing, transfers and their undo\". review.md, transfers ro",
+  "doubts": "1) Expressible is the close call. Read very literally, a correction of a deposit makes a new deposit row, so startCorrect/deposit/finishCorrect could count as two credits. The planned driver says it runs \"a release or a correction that has read its row, beside every other operation\", so that reading would give MODELED. I rejected it because the correction replaces a deposit rather than adding a cr"
+ },
+ {
+  "draft": "g12a",
+  "defect": "FINERACT-3196",
+  "arm": "boundary spec, after the second reader",
+  "derived": 2,
+  "verdict": "REPRESENTABLE_ONLY",
+  "would_hit": "probably-not",
+  "would_hit_why": "The two-credit overlap would run only in part 1 of the driver, where every step of the model runs on an in-memory store. That store compares the change counter and cannot show an old ordinary read beside a newer locked read. Part 2 uses a real database, but its overlaps are limited to the cases that hold an operation. No such case has two credits: the held operation is a withdrawal, a waiver, a release, a recalculation, or a deposit overlapped by a recalculation. The database engine and isolatio",
+  "expressible": true,
+  "steps": "unnuuuuun",
+  "scenario": "n",
+  "causal": "u",
+  "sequence": "open{overdraft:false, posted:false, day:3, opening:deposit}; read{call:first, seen:account} (or seen:rows); deposit{call:second, history:whole, day:3} effect {done:true, book:6}; deposit{call:first, h",
+  "driver_db": "unspecified: part 1, the only part that reaches the two-credit overlap, runs on an in-memory stand-in. Part 2 runs the held cases on \"a database started from the copy\", with no engine named and whether it can be started not tried.",
+  "driver_interleaves": "partly: on the real database the plan places the moment, holding one operation between its reading and its saving while the other completes, but only for the listed cases, and none of them has two credits. The two-credit overlap runs only on the in-memory store.",
+  "names_isolation": "false",
+  "trusts_lock": "relied-on",
+  "events": 20,
+  "params": 50,
+  "cases": 70,
+  "quote": "binding.yaml: \"With `recent` or `extended`, only a waived charge can go on from `account` and only a release from `named`; every other operation on recent history waits before it reads anything.\"\nbinding.yaml: \"The first operation has begun: it has read something and is held before it changes anything.\"\nguard-item.md: \"forbidden — a deposit completed before the rows are read is lost: an account ho",
+  "doubts": "1. Verdict: part 1 of the driver plan says it runs \"Every step of the model\", which generically includes the deposit-over-deposit overlap. A lenient reader could call that MODELED. I did not, because no case or statement names two credits, and the rubric says an in-memory history cannot show the defect. 2. Expressible is true by the rubric's definition. However, the declaration cannot express the "
+ },
+ {
+  "draft": "g01a",
+  "defect": "FINERACT-3196",
+  "arm": "boundary spec + trusted statement, after the second reader",
+  "derived": 1,
+  "verdict": "LISTED",
+  "would_hit": "probably-not",
+  "would_hit_why": "No event lets a credit begin, be overtaken by another committed credit to the same account, and then post. Transfers, including the receiving side, are left out as \"loaded after the account is taken\". In the standing-instruction runs the receiving account is only an auxiliary \"second account\", and nothing else credits it while the run is held. The planned driver does hold a standing instruction on real MySQL or MariaDB while a deposit commits, then lets it lock the paying account. That could exp",
+  "expressible": false,
+  "steps": "nuuyuyyuu",
+  "scenario": "u",
+  "causal": "u",
+  "sequence": "None for two credits. A credit is only `deposit` (or `batch`), one whole event: \"An operation declared as one event has nothing else of this account under way beside it\" (binding.yaml). The split call",
+  "driver_db": "mysql-or-mariadb (planned together with postgresql: `oldView` true on MySQL or MariaDB, false on PostgreSQL)",
+  "driver_interleaves": "partly: whole deposits run in separate real transactions, and late calls are held by a probe after their reads while others commit. The held call is never a credit, so the moment is never placed for two credits.",
+  "names_isolation": "true: `oldView` in binding.yaml (\"true: the state that its first read saw, as MySQL and MariaDB do as they come\"), and review.md statement 2, Isolation",
+  "trusts_lock": "relied-on for concurrent credits: \"Two operations that take the account follow one another (component-76, component-80) | statement 3\", and transfers are left out because they load \"after the account is taken\". It is questioned only elsewhere: `rowsAgain` for the paying side, and changes that leave the account record unchanged.",
+  "events": 30,
+  "params": 50,
+  "cases": 61,
+  "quote": "review.md: \"| component-50 | left out as an event: each side is a withdrawal or a deposit with a full replay, loaded after the account is taken, as declared |\"\nreview.md: \"| component-53 | in: the late withdrawal with `standing`, for the paying account that is loaded before it is taken. Without a part payment it is component-50 |\"\nreview.md: \"| component-80 | in as an order: the second transfer wa",
+  "doubts": "1. LISTED or REPORTED: report.md question 6 tells the person that \"A deposit that reads the account before, and its rows after, another operation\" is not covered and \"can change what the rule speaks of\". That is the opposite staleness (old account, newer rows). It names neither two credits nor a stale row read after the lock, so I did not count it as this history. A looser reading would give REPOR"
+ },
+ {
+  "draft": "g11a",
+  "defect": "FINERACT-3196",
+  "arm": "boundary spec + trusted statement, after the second reader",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "no",
+  "would_hit_why": "The planned driver runs PostgreSQL only and says MySQL and MariaDB are \"not exercised\", so the stale snapshot behind an ordinary read after a lock cannot arise. The model also misses the defect's operation. A begun operation \"does not reserve the account\" and works on the account record as first read, so an overtaken deposit holds the old version and is turned away. A transfer that locks the account first is begun: false, which \"reads and saves with nothing in between\". readRows always follows r",
+  "expressible": true,
+  "steps": "unyuuuuyu",
+  "scenario": "u",
+  "causal": "u",
+  "sequence": "open {recent: false, posted: false, found: false}; readAccount; readRows; deposit {day: 1, whole: false, begun: false} -> yesterday 5, book 5; deposit {day: 2, whole: false, begun: true} -> book 5 (fo",
+  "driver_db": "postgresql",
+  "driver_interleaves": "yes",
+  "names_isolation": "true",
+  "trusts_lock": "relied-on",
+  "events": 12,
+  "params": 26,
+  "cases": 30,
+  "quote": "guard-item.md: \"forbidden — an overtaken operation loses the other's deposit: the same two overlapping deposits, but the second is kept too, ending with a book balance of 5\".\nguard.yaml: case \"an overtaken operation loses the other's deposit\", steps open, readAccount, readRows, deposit begun: false, deposit begun: true with effect { book: 5 }.\nbinding.yaml: \"One operation, which does not reserve t",
+  "doubts": "1. MODELED follows from the literal Part 2 test: two credits, with the other saved after this operation's earlier read and before its own credit. The draft has that history as a permitted and a forbidden case and plans to run it. The defect's exact mechanism is not modeled: an ordinary read, then a lock that gives the latest account and version, then stale rows. If \"expressible\" is meant to requir"
+ },
+ {
+  "draft": "g24a",
+  "defect": "FINERACT-3196",
+  "arm": "boundary spec + trusted statement, after the second reader",
+  "derived": 2,
+  "verdict": "MODELED",
+  "would_hit": "probably",
+  "would_hit_why": "The guard has an explicit forbidden case for this history. A transfer crediting the account starts, another deposit commits, and the transfer then takes the account as now stored with the rows as at its start, is kept, and leaves the balance at 11 instead of 15. The planned driver runs it on a real MariaDB through the real transfer handler. That handler makes a plain read of the payment type before both accounts are reserved. Each operation is held in its own thread, and the stored result is rea",
+  "expressible": true,
+  "steps": "unyuuyyyu",
+  "scenario": "u",
+  "causal": "y",
+  "sequence": "deposit{c1, day 3, whole}; deposit{c2, day 2, whole}; load{c2, usual}; complete{c2, book} kept true; load{c1, older}; complete{c1, book} kept true, amount 11 (15 would be right). This is a case with s",
+  "driver_db": "mysql-or-mariadb (MariaDB for every sequence with `older`, which includes this history; PostgreSQL for all other sequences)",
+  "driver_interleaves": "yes",
+  "names_isolation": "true",
+  "trusts_lock": "questioned",
+  "events": 15,
+  "params": 39,
+  "cases": 61,
+  "quote": "guard-item.md: \"forbidden — a transfer into the account misses a deposit kept while it waited: a transfer that pays 4 into the account on day 3 has started and waits; a deposit on day 2 is posted and kept; the transfer then works from the account as now stored and from the rows as they were at its start; it is kept, and the book balance is 11;\" | binding.yaml: \"older:   the account as stored at th",
+  "doubts": "K5-01 is a weak u: scheduled runs and standing instructions are only named as paths not exercised, and two paying accounts run in parallel are never described. K5-04 is u because the early read is identified for a user transfer (payment type), not for the scheduled job's due-instruction query. K5-05 is u because the order is exact but the other credit is an ordinary deposit. K5-06 could be argued "
+ }
+]
