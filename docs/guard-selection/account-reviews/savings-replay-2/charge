@@ -1,0 +1,43 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+        // PAY
+        BigDecimal amount=BigDecimal.valueOf(5),amountPaid,amountWaived,amountOutstanding,amountWrittenOff;
+        boolean paid;
+        int count=1;
+        BigDecimal calculateWithdralFeeAmount(BigDecimal x){return amount;}
+        Money getAmountOutstanding(MonetaryCurrency c){return Money.of(c,amountOutstanding);}
+        void updateNextDueDateForRecurringFees(){}
+        void resetPropertiesForRecurringFees(){}
+        boolean isWithdrawalFee(){return true;}
+        boolean isOverdraftFee(){return false;}
+        boolean isAnnualFee(){return false;}
+        boolean isActive(){return true;}
+        Integer getFreeWithdrawalCount(){return count;}
+        void setFreeWithdrawalCount(int v){count=v;}
+        Integer getFrequencyFreeWithdrawalCharge(){return 1;}
+        boolean isEnablePaymentType(){return false;}
+        boolean isEnableFreeWithdrawal(){return true;}
+        SavingsAccountCharge getCharge(){return this;}
+        TaxGroup getTaxGroup(){return null;}
+        PaymentDetail getPaymentType(){return null;}
+        LocalDate getResetChargeDate(){return DAY;}
+        Integer getRestartFrequency(){return 1;}
+        Integer getRestartFrequencyEnum(){return 2;}
+        void setDiscountDueDate(LocalDate d){throw new AssertionError();}

@@ -1,0 +1,56 @@
+== overdraft-source, undo the first transfer
+BEFORE (business date 2026-01-07)
+  movement 411  account 801  DEPOSIT          2026-01-05 amount 100    overdraft share 0    balance 100    
+  movement 413  account 801  WITHDRAWAL       2026-01-07 amount 60     overdraft share 0    balance 40     
+  movement 415  account 802  DEPOSIT          2026-01-07 amount 60     overdraft share 0    balance 60     
+  movement 417  account 801  WITHDRAWAL       2026-01-07 amount 60     overdraft share 20   balance -20    
+  movement 419  account 802  DEPOSIT          2026-01-07 amount 60     overdraft share 0    balance 120    
+  execution 301  details 9001  withdrawal 413  deposit 415
+  execution 309  details 9002  withdrawal 417  deposit 419
+UNDO execution 301 (first)
+  request: account 801 movement 413 authorized true
+  request: account 802 movement 415 authorized true
+AFTER
+  movement 411  account 801  DEPOSIT          2026-01-05 amount 100    overdraft share 0    balance 100    
+  movement 413  account 801  WITHDRAWAL       2026-01-07 amount 60     overdraft share 0    balance -       REVERSED
+  movement 415  account 802  DEPOSIT          2026-01-07 amount 60     overdraft share 0    balance -       REVERSED
+  movement 417  account 801  WITHDRAWAL       2026-01-07 amount 60     overdraft share 20   balance 40      REVERSED
+  movement 419  account 802  DEPOSIT          2026-01-07 amount 60     overdraft share 0    balance 60     
+  movement 421  account 801  WITHDRAWAL       2026-01-07 amount 60     overdraft share -    balance 40     
+  execution 301  details 9001  withdrawal 413  deposit 415 REVERSED
+  execution 309  details 9002  withdrawal 421  deposit 419
+CHECK only the target execution reversed: true
+CHECK movements of the target execution: [413, 415]  movements reversed by the undo: [413, 415, 417]
+CHECK reversed beyond the target's two: 417 WITHDRAWAL (owned by live execution 309)
+CHECK links of execution 301: unchanged
+CHECK links of execution 309: CHANGED withdrawal 417 -> 421, deposit 419 -> 419
+RESULT overdraft-source undo first: differs from the rule's words
+== overdraft-destination, undo the first transfer
+BEFORE (business date 2026-01-07)
+  movement 411  account 801  DEPOSIT          2026-01-05 amount 500    overdraft share 0    balance 500    
+  movement 413  account 802  WITHDRAWAL       2026-01-05 amount 100    overdraft share 100  balance -100   
+  movement 415  account 801  WITHDRAWAL       2026-01-07 amount 60     overdraft share 0    balance 440    
+  movement 417  account 802  DEPOSIT          2026-01-07 amount 60     overdraft share 60   balance -40    
+  movement 419  account 801  WITHDRAWAL       2026-01-07 amount 60     overdraft share 0    balance 380    
+  movement 421  account 802  DEPOSIT          2026-01-07 amount 60     overdraft share 40   balance 20     
+  execution 301  details 9001  withdrawal 415  deposit 417
+  execution 309  details 9002  withdrawal 419  deposit 421
+UNDO execution 301 (first)
+  request: account 801 movement 415 authorized true
+  request: account 802 movement 417 authorized true
+AFTER
+  movement 411  account 801  DEPOSIT          2026-01-05 amount 500    overdraft share 0    balance 500    
+  movement 413  account 802  WITHDRAWAL       2026-01-05 amount 100    overdraft share 100  balance -100   
+  movement 415  account 801  WITHDRAWAL       2026-01-07 amount 60     overdraft share 0    balance -       REVERSED
+  movement 417  account 802  DEPOSIT          2026-01-07 amount 60     overdraft share 60   balance -       REVERSED
+  movement 419  account 801  WITHDRAWAL       2026-01-07 amount 60     overdraft share 0    balance 440    
+  movement 421  account 802  DEPOSIT          2026-01-07 amount 60     overdraft share 40   balance -40     REVERSED
+  movement 423  account 802  DEPOSIT          2026-01-07 amount 60     overdraft share 60   balance -40    
+  execution 301  details 9001  withdrawal 415  deposit 417 REVERSED
+  execution 309  details 9002  withdrawal 419  deposit 423
+CHECK only the target execution reversed: true
+CHECK movements of the target execution: [415, 417]  movements reversed by the undo: [415, 417, 421]
+CHECK reversed beyond the target's two: 421 DEPOSIT (owned by live execution 309)
+CHECK links of execution 301: unchanged
+CHECK links of execution 309: CHANGED withdrawal 419 -> 419, deposit 421 -> 423
+RESULT overdraft-destination undo first: differs from the rule's words

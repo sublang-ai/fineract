@@ -1,0 +1,47 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements. See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership. The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+959a2ffb2d591436f51f183c6a521fc89347912f711bf0cae008cdf045d95319 com/fasterxml/jackson/core/jackson-annotations/2.20/jackson-annotations-2.20.jar
+510bdda75a7a6186c5bf33b851239488a1450906ae5757121f2e1cc48a7e108f com/fasterxml/jackson/core/jackson-databind/2.18.3/jackson-databind-2.18.3.jar
+6f69d6fe9c55a54dcb30e87d8fa2d5f52246af50d7a3445246d9539ef221be1c com/github/spotbugs/spotbugs-annotations/4.9.8/spotbugs-annotations-4.9.8.jar
+dd0ce1b55a3ed2080cb70f9c655850cda86c206862310009dcb5e5c95265a5e0 com/google/code/gson/gson/2.13.2/gson-2.13.2.jar
+de25f2d9a2156529bd765f51d8efdfc0dfa7301e04efb9cc75b7f10cf5d0e0fb com/google/errorprone/error_prone_annotations/2.26.1/error_prone_annotations-2.26.1.jar
+b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar
+f2caefc17f7989a59aea59785f746201ea88635cb5c440c582d9a8ebdbf2a96f io/swagger/core/v3/swagger-annotations-jakarta/2.2.22/swagger-annotations-jakarta-2.2.22.jar
+b01f55552284cfb149411e64eabca75e942d26d2e1786b32914250e4330afaa2 jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar
+be8a26b0e75c84c1b7600f759256fbc68d60333d89ec0ce3f784fc3ffa09aa8c jakarta/persistence/jakarta.persistence-api/3.2.0/jakarta.persistence-api-3.2.0.jar
+63ce00156388c365f3ac1be71fcfaf114682fc0c452020b5df6e7ec236e142ab jakarta/validation/jakarta.validation-api/3.1.1/jakarta.validation-api-3.1.1.jar
+1df8b9430b5c8ed143d7815e403e33ef5371b2400aadbe9bda0883762e0846d1 org/apache/commons/commons-collections4/4.4/commons-collections4-4.4.jar
+69e5c9fa35da7a51a5fd2099dfe56a2d8d32cf233e2f6d770e796146440263f4 org/apache/commons/commons-lang3/3.20.0/commons-lang3-3.20.0.jar
+5b4a0a0cd0e751ded431c162442bdbdd53328d1f8bb2bae5fc1bbeee0f66d80f org/apache/logging/log4j/log4j-api/2.24.3/log4j-api-2.24.3.jar
+1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab org/jspecify/jspecify/1.0.0/jspecify-1.0.0.jar
+00b52467f31d482f8673b0b74306f4be0a305cdce31e587bc1b3d7bf779f1dbf org/mapstruct/mapstruct/1.6.3/mapstruct-1.6.3.jar
+a278cb15ca0b2c7e6009cd52a56eb91f9baaf604a5499dde00882ea58a05dab3 org/mnode/ical4j/ical4j/3.2.19/ical4j-3.2.19.jar
+01f7b1a015e33e2b62d5f5f37053306357ab1415fd181fcba7794f5d198c1126 org/projectlombok/lombok/1.18.46/lombok-1.18.46.jar
+eef3c9198e3f346ea1da386a0b940ed43d7904cf217ecc5755fbe7f4729f0804 org/quartz-scheduler/quartz/2.5.0/quartz-2.5.0.jar
+44508fd1576500688c790b190acdd16fec4f8c79a3e0b900afd70503cf055f55 org/slf4j/slf4j-api/2.0.18/slf4j-api-2.0.18.jar
+40e6be27d583d884183ca466cd20203112691f2a075a650e9e8d5c2e51aa5f49 org/slf4j/slf4j-nop/2.0.18/slf4j-nop-2.0.18.jar
+f134d42d19c1f707408e2ce6ace8d5887a9e7c3e50a351a75ada80afbbd6ecaf org/springframework/boot/spring-boot/3.4.4/spring-boot-3.4.4.jar
+cf2a3f9bfabefca1a8c2c0f0a65c393d9ff83b0cb1cf7b705accac18a6ed0ee4 org/springframework/data/spring-data-commons/4.1.1/spring-data-commons-4.1.1.jar
+e90191b8d9f1c5a9398db0587460f1f4002e0fe4ff267321ed3a107f7fec46e1 org/springframework/data/spring-data-jpa/4.1.1/spring-data-jpa-4.1.1.jar
+98a5011baa78df36fb184e6ce0e8e086ca9a64fcdd8f161c0a96475a3a0907bd org/springframework/security/spring-security-core/7.1.1/spring-security-core-7.1.1.jar
+ff218b827a25c9e8929b0cd56dfb56916cea9d5b669ed97dc7cb262508ff548b org/springframework/spring-beans/7.0.9/spring-beans-7.0.9.jar
+7552a2fcfa30cea53eb14d7a65a7a8e1b1dd82e832a7164fb7e6fb105f438858 org/springframework/spring-context/7.0.9/spring-context-7.0.9.jar
+5195f4722699b39878d99a832549fe65df2890b159d063b88fff31b1ca65ae36 org/springframework/spring-core/7.0.9/spring-core-7.0.9.jar
+ca0d9af1c5721eef8cac1f94c8b9d27a753248bc33c86e3472bd3d1dbd78f450 org/springframework/spring-jdbc/7.0.9/spring-jdbc-7.0.9.jar
+d44082acd9377b67858ae207316057e2ef236a16c96e1b4fd8af8d43a6784b31 org/springframework/spring-orm/7.0.9/spring-orm-7.0.9.jar
+bfb15da6e096e2c0752e9db9987d2415bf0da1d744efc988535c10c6b6c2eedd org/springframework/spring-tx/7.0.9/spring-tx-7.0.9.jar
