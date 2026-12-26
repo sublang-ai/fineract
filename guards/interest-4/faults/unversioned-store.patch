@@ -1,0 +1,24 @@
+The job changes the account whatever version it is at, so it stores its credit over a posting made by hand since its read.
+The condition and its value go together: the statement does not run with one of them.
+
+diff --git a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+--- a/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
++++ b/fineract-savings/src/main/java/org/apache/fineract/portfolio/savings/service/SavingsSchedularInterestPoster.java
+@@ -370,7 +370,7 @@
+                     savingsAccountSummaryData.getLastInterestCalculationDate(),
+                     savingsAccountSummaryData.getInterestPostedTillDate() != null ? savingsAccountSummaryData.getInterestPostedTillDate()
+                             : savingsAccountSummaryData.getLastInterestCalculationDate(),
+-                    auditTime, userId, savingsAccountData.getId(), savingsAccountData.getVersion() });
++                    auditTime, userId, savingsAccountData.getId() });
+ 
+             List<String> transRefNo = new ArrayList<>();
+             List<Object[]> insertionParams = new ArrayList<>();
+@@ -497,7 +497,7 @@
+         return "update m_savings_account set total_deposits_derived=?, total_withdrawals_derived=?, total_interest_earned_derived=?, total_interest_posted_derived=?, total_withdrawal_fees_derived=?, "
+                 + "total_fees_charge_derived=?, total_penalty_charge_derived=?, total_annual_fees_derived=?, account_balance_derived=?, total_overdraft_interest_derived=?, total_withhold_tax_derived=?, "
+                 + "last_interest_calculation_date=?, interest_posted_till_date=?, " + LAST_MODIFIED_DATE_DB_FIELD + " = ?, "
+-                + LAST_MODIFIED_BY_DB_FIELD + " = ?, version = version + 1 WHERE id=? AND version=?";
++                + LAST_MODIFIED_BY_DB_FIELD + " = ?, version = version + 1 WHERE id=?";
+     }
+ 
+     private String batchQueryForTransactionsUpdate() {

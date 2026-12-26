@@ -36,3 +36,5 @@ When `spex verify` exercises monthly savings posting, it shall find each period 
 - forbidden — lost credit: a split month earning 7 and owing 5 ends with only the charge.
 - forbidden — phantom component: a split month earning 7 and owing zero also receives a zero posting.
 - forbidden — offsetting errors: a split month earning 7 and owing 5 leaves one credit and one charge with incorrect amounts but the same net credit of 2.
+- permitted — posted during the job: the month-end job reads an ordinary account earning 31 for March, a manual posting for the whole month then completes for 31, and the job completes successfully; exactly one live March credit of 31 remains.
+- forbidden — posted twice during the job: after the same read and manual posting the job completes successfully with two live March credits of 31, totaling 62.

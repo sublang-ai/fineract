@@ -1,0 +1,42 @@
+pwd: <worktrees>/fineract-replay
+HEAD: 180b275581828539ee9fc16a606d8337dc59b2af
+main sources changed:
+started: Fri Dec 25 16:33:54 PST 2026
+$ spex verify interest-4
+Protect critical behavior on every change
+interest-4 (1 of 1): reading the guard
+interest-4 (1 of 1): finding Java, TLC and the proof system
+interest-4 (1 of 1): testing the code
+
+interest-4 — checks the rule interest-3:
+  When a manual credit or month-end savings interest run completes successfully, the system shall
+  leave exactly one live posting for each applicable component [interest-2] of each period due
+  through that cutoff [interest-1] and no others, each dated at period end for the current signed
+  amount, so that a rerun preserves the balance contribution and a correction replaces any obsolete
+  posting.
+  Approval: approved
+  Not run again: the model check and the proofs, as the check record holds them.
+  On the code: 55 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 5 permitted cases went as their steps state
+    the project's tests ran with the probes on: 2 sequences of records, each whole
+    152 records in 69 sequences: 152 matched, 0 not judged; the rule applied at 132; they reached 55 of the model's 55 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 342a744 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+             the check record is true of this model: not checked
+             the check record is true of these kept faults: not checked
+    Spex 5.0.0, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 342a744 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision 180b275581, copied files sha256 967f0dedbe20
+    limits: 300 seconds for each run of a tool and each command
+  Not run again: the kept faults, as the check record holds them.
+  Passes
+
+1 of 1 guards pass.
+exit code: 0
+ended: Fri Dec 25 16:34:13 PST 2026

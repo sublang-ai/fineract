@@ -1,0 +1,42 @@
+import java.math.*;
+import java.util.*;
+import org.springframework.jdbc.core.*;
+
+// What the database answers when the job's change of an account is refused, and
+// what the job then stores, with four accounts in one page. Run by hand.
+class Counts {
+    public static void main(String[] args) throws Exception {
+        var o = new Overlap(new Driver.SavingsAccountData("ordinary"));
+        var db = o.jdbcTemplate;
+        db.execute((ConnectionCallback<Void>) c -> {
+            var m = c.getMetaData();
+            System.out.println(m.getDatabaseProductName() + " " + m.getDatabaseProductVersion() + ", driver " + m.getDriverName() + " " + m.getDriverVersion());
+            return null;
+        });
+        for (int id = 2; id <= 4; id++)
+            db.update("INSERT INTO m_savings_account (id, status_enum, product_id, currency_code, currency_digits, activatedon_date, deposit_type_enum, "
+                + "sub_status_enum, version) SELECT " + id + ", status_enum, product_id, currency_code, currency_digits, activatedon_date, "
+                + "deposit_type_enum, sub_status_enum, version FROM m_savings_account WHERE id = 1");
+        for (int id = 2; id <= 4; id++)
+            db.update("INSERT INTO m_savings_account_transaction (savings_account_id, office_id, is_reversed, transaction_type_enum, transaction_date, "
+                + "amount, is_manual, ref_no, is_reversal, is_force_transaction, created_on_utc) SELECT " + id + ", office_id, is_reversed, "
+                + "transaction_type_enum, transaction_date, amount, is_manual, 'deposit" + id + "', is_reversal, is_force_transaction, created_on_utc "
+                + "FROM m_savings_account_transaction WHERE savings_account_id = 1");
+        String update = "UPDATE m_savings_account SET total_deposits_derived=?, version = version + 1 WHERE id=? AND version=?";
+        var none = new Object[] { BigDecimal.ONE, 1L, 9 };
+        System.out.println("one account, refused: " + Arrays.toString(db.batchUpdate(update, List.<Object[]>of(none))));
+        o.cause("jobRead");
+        System.out.println("accounts the job read: " + o.page.stream().map(a -> a.id + " at version " + a.version + " with " + a.rows.size() + " rows").toList());
+        db.query("SELECT id, version, status_enum FROM m_savings_account ORDER BY id", (RowCallbackHandler) rs ->
+            System.out.println("  stored before: account " + rs.getInt(1) + " version " + rs.getInt(2) + " status " + rs.getInt(3)));
+        db.update("UPDATE m_savings_account SET version = version + 1 WHERE id IN (1, 3)");
+        o.cause("jobStore");
+        db.query("SELECT a.id, a.version, (SELECT COUNT(*) FROM m_savings_account_transaction t WHERE t.savings_account_id = a.id AND t.transaction_type_enum = 3) n "
+            + "FROM m_savings_account a ORDER BY a.id", (RowCallbackHandler) rs ->
+            System.out.println("account " + rs.getInt(1) + (rs.getInt(1) % 2 == 1 ? " changed after the read" : " unchanged") + ": version "
+                + rs.getInt(2) + ", postings stored by the job " + rs.getInt(3)));
+        var batch = new ArrayList<Object[]>();
+        for (long id = 1; id <= 4; id++) batch.add(new Object[] { BigDecimal.TEN, id, id % 2 == 1 ? 9 : 2 });
+        System.out.println("four accounts, first and third refused: " + Arrays.toString(db.batchUpdate(update, batch)));
+    }
+}

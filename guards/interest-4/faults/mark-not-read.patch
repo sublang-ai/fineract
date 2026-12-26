@@ -1,0 +1,14 @@
+The job reads every posting as one of its own, so it no longer divides the month at a manual credit.
+
+diff --git a/fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingAccountMapperForInterestPosting.java b/fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingAccountMapperForInterestPosting.java
+--- a/fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingAccountMapperForInterestPosting.java
++++ b/fineract-provider/src/main/java/org/apache/fineract/portfolio/savings/service/SavingAccountMapperForInterestPosting.java
+@@ -418,7 +418,7 @@
+                 final Long officeId = rs.getLong("officeId");
+                 final BigDecimal cumulativeBalance = JdbcSupport.getBigDecimalDefaultToZeroIfNull(rs, "cumulativeBalance");
+ 
+-                final boolean manualTransaction = rs.getBoolean("manualTransaction");
++                final boolean manualTransaction = false;
+ 
+                 PaymentDetailData paymentDetailData = null;
+                 if (transactionType.isDepositOrWithdrawal()) {

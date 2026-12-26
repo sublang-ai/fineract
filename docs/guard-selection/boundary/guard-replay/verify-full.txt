@@ -1,0 +1,147 @@
+Protect critical behavior on every change
+interest-4 (1 of 1): reading the guard
+interest-4 (1 of 1): finding Java, TLC and the proof system
+interest-4 (1 of 1): checking the model
+interest-4 (1 of 1): testing the code
+interest-4 (1 of 1): trying kept fault 1 of 12
+interest-4 (1 of 1): trying kept fault 2 of 12
+interest-4 (1 of 1): trying kept fault 3 of 12
+interest-4 (1 of 1): trying kept fault 4 of 12
+interest-4 (1 of 1): trying kept fault 5 of 12
+interest-4 (1 of 1): trying kept fault 6 of 12
+interest-4 (1 of 1): trying kept fault 7 of 12
+interest-4 (1 of 1): trying kept fault 8 of 12
+interest-4 (1 of 1): trying kept fault 9 of 12
+interest-4 (1 of 1): trying kept fault 10 of 12
+interest-4 (1 of 1): trying kept fault 11 of 12
+interest-4 (1 of 1): trying kept fault 12 of 12
+interest-4 (1 of 1): checking the proofs, 1 of 2
+interest-4 (1 of 1): checking the proofs, 2 of 2
+
+interest-4 — checks the rule interest-3:
+  When a manual credit or month-end savings interest run completes successfully, the system shall
+  leave exactly one live posting for each applicable component [interest-2] of each period due
+  through that cutoff [interest-1] and no others, each dated at period end for the current signed
+  amount, so that a rerun preserves the balance contribution and a correction replaces any obsolete
+  posting.
+  Approval: not approved — changed: item interest-4
+    The person reviewing the rule and cases can run spex approve interest-4 if they agree.
+  Check record: cannot be read — guards/interest-4/checked.json: format must be 2
+  Check record: written, commit guards/interest-4/checked.json
+  Cases, without the code: each of 2 translations allows the 5 permitted cases and forbids the 7 forbidden cases
+  Translations against each other: 2 translations, in agreement at every step TLC reached
+  On the model: TLC 2.19 checked every state the model of translation a reaches: 18 states, 55 steps; the rule applied at 49 steps
+    TLC's own estimate of the chance it missed a state: 1.5E-16
+  Proofs: accepted — the proof system 342a744 proved, for any values, that each model keeps the rule and b agrees with a
+  On the code: 55 steps tested, each after a shortest sequence from a fresh start: each gave the model's effect
+    the 5 permitted cases went as their steps state
+    the project's tests ran with the probes on: 2 sequences of records, each whole
+    152 records in 69 sequences: 152 matched, 0 not judged; the rule applied at 132; they reached 55 of the model's 55 steps
+  Result: Rule proved, code validated
+    assumes: the translations say what the rule's item says and what the code does: checked by the cases, by their agreement, by a person's approval of the cases and by the code validated against the model
+             the declaration says what the rule is about, its sets as it states them: checked in part, by each kept fault
+             a proof rests on nothing beyond the declaration's assumptions: checked by Spex's own reading of the proof files
+             TLC and the proof system read a file alike: not checked; a translation and a proof file hold only printable ASCII
+             the proof system 342a744 and its solvers are sound: not checked
+             the module and the probes report every event truly and in order: checked in part, by each kept fault and by each sequence being whole
+             the tests reach the behavior that matters: not checked; the module tries each step of the model once
+    Spex 5.0.0, Node 25.5.0, TLC 2.19 (the pinned copy), the proof system 342a744 (SPEX_TLAPM), Java 25.0.5.1
+    its solvers: Isabelle (Isabelle2025), zenon (zenon version 0.8.4 [a268] 2017-11-14), Z3 (Z3 version 5.4.1 - 64 bit - build hashcode 145c0c51570a357cc558ce898ce77573ba9d4fbf), LS4 (unknown)
+    revision bced63bb6f with changes, copied files sha256 fdd884c760f0
+    limits: 300 seconds for each run of a tool and each command
+  Kept fault blind-by-hand: caught at step 2 of this sequence
+    1. manual -> creditDays1to24=1 creditDays25to31=0 creditDays1to31=0 debitDays1to31=0 other=0 balance=24 amountChanged=false
+    2. postByHand
+       the model gives creditDays1to24=1 creditDays25to31=1 creditDays1to31=0 debitDays1to31=0 other=0 balance=31 amountChanged=false
+       the code gave   creditDays1to24=2 creditDays25to31=1 creditDays1to31=0 debitDays1to31=0 other=0 balance=55 amountChanged=false
+       forbidden by the rule
+  Kept fault forget-cutoff: caught at step 2 of the permitted case "manual then job"
+    1. manual -> creditDays1to24=1 creditDays25to31=0 creditDays1to31=0 debitDays1to31=0 other=0 balance=24 amountChanged=false
+    2. monthly
+       the model gives creditDays1to24=1 creditDays25to31=1 creditDays1to31=0 debitDays1to31=0 other=0 balance=31 amountChanged=false
+       the code gave   creditDays1to24=1 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=55 amountChanged=false
+       forbidden by the rule
+  Kept fault inflate-components: caught at step 1 of the permitted case "separate components"
+    1. split earns=true owes=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=true
+       forbidden by the rule
+  Kept fault mark-not-read: caught at step 3 of this sequence
+    1. manual -> creditDays1to24=1 creditDays25to31=0 creditDays1to31=0 debitDays1to31=0 other=0 balance=24 amountChanged=false
+    2. jobRead
+    3. jobStore
+       the model gives creditDays1to24=1 creditDays25to31=1 creditDays1to31=0 debitDays1to31=0 other=0 balance=31 amountChanged=false
+       the code gave   creditDays1to24=1 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=55 amountChanged=false
+       forbidden by the rule
+  Kept fault merge-components: caught at step 1 of the permitted case "separate components"
+    1. split earns=true owes=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+       forbidden by the rule
+  Kept fault no-reversal: caught at step 3 of the permitted case "net correction"
+    1. net negative=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+    2. net negative=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+    3. net negative=false
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=7 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+       forbidden by the rule
+  Kept fault post-zero: caught at step 3 of the permitted case "separate components"
+    1. split earns=true owes=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+    2. split earns=true owes=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+    3. split earns=true owes=false
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=7 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=2 debitDays1to31=0 other=0 balance=7 amountChanged=false
+       forbidden by the rule
+  Kept fault stale-net: caught at record 3 of the sequence "restoreNetDebit" (28554.jsonl, seq "1")
+    1. net negative=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+    2. net negative=false -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=7 amountChanged=false
+    3. net negative=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=7 amountChanged=false
+       forbidden by the rule
+  Kept fault stale-split: caught at record 3 of the sequence "restoreSplitAfterZero" (31283.jsonl, seq "2")
+    1. split earns=true owes=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+    2. split earns=false owes=false -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=0 other=0 balance=0 amountChanged=false
+    3. split earns=true owes=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=1 other=0 balance=2 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=7 amountChanged=false
+       forbidden by the rule
+  Kept fault typed-net: caught at step 2 of the permitted case "net correction"
+    1. net negative=true -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+    2. net negative=true
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=1 other=0 balance=-5 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=0 debitDays1to31=2 other=0 balance=-10 amountChanged=false
+       forbidden by the rule
+  Kept fault unnoticed-conflict: caught at step 3 of the permitted case "posted during the job"
+    1. jobRead
+    2. postByHand -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=31 amountChanged=false
+    3. jobStore
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=31 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=2 debitDays1to31=0 other=0 balance=62 amountChanged=false
+       forbidden by the rule
+  Kept fault unversioned-store: caught at step 3 of the permitted case "posted during the job"
+    1. jobRead
+    2. postByHand -> creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=31 amountChanged=false
+    3. jobStore
+       the model gives creditDays1to24=0 creditDays25to31=0 creditDays1to31=1 debitDays1to31=0 other=0 balance=31 amountChanged=false
+       the code gave   creditDays1to24=0 creditDays25to31=0 creditDays1to31=2 debitDays1to31=0 other=0 balance=62 amountChanged=false
+       forbidden by the rule
+  Forbidden case "overlap": reproduced by kept fault forget-cutoff
+    forget-cutoff: the module, the forbidden case "overlap"
+  Forbidden case "repeated debit": reproduced by kept fault typed-net
+    typed-net: the module, the forbidden case "repeated debit"
+  Forbidden case "obsolete debit": reproduced by kept faults no-reversal, typed-net
+    no-reversal: the module, the forbidden case "obsolete debit"
+    typed-net: the module, the forbidden case "obsolete debit"
+  Forbidden case "lost credit": reproduced by kept fault merge-components
+    merge-components: the module, the forbidden case "lost credit"
+  Forbidden case "phantom component": reproduced by kept fault post-zero
+    post-zero: the module, the forbidden case "phantom component"
+  Forbidden case "offsetting errors": reproduced by kept fault inflate-components
+    inflate-components: the module, the forbidden case "offsetting errors"
+  Forbidden case "posted twice during the job": reproduced by kept faults unnoticed-conflict, unversioned-store
+    unnoticed-conflict: the module, the forbidden case "posted twice during the job"
+    unversioned-store: the module, the forbidden case "posted twice during the job"
+  Does not pass — not approved
+
+0 of 1 guards pass.

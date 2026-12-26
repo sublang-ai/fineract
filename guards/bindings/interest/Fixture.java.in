@@ -59,6 +59,10 @@ class Driver implements Posting {
         static boolean isAfter(LocalDate a, LocalDate b) { return a.isAfter(b); }
         static boolean isAfterInclusive(LocalDate a, LocalDate b) { return !a.isBefore(b); }
         static boolean isEqual(LocalDate a, LocalDate b) { return a.equals(b); }
+        // Overlap plays on April 1. The March events do not read this date.
+        static LocalDate getBusinessLocalDate() { return MARCH.withDayOfMonth(31).plusDays(1); }
+        static OffsetDateTime getAuditOffsetDateTime() { return getBusinessLocalDate().atStartOfDay().atOffset(ZoneOffset.UTC); }
+        static int getExactDifferenceInDays(LocalDate a, LocalDate b) { return (int) ChronoUnit.DAYS.between(a, b); }
     }
     static class MathUtil {
         static boolean isZero(BigDecimal x) { return x.signum() == 0; }
@@ -100,6 +104,20 @@ class Driver implements Posting {
         }
         Money closingBalance() { return closing; }
         Money getOpeningBalance() { return opening; }
+        // The same facts for the way a posting by hand builds its periods. Overlap
+        // has the ordinary account alone, whose earnings need no activity.
+        static PostingPeriod createFrom(LocalDateInterval interval, Money opening, List<?> activity,
+                MonetaryCurrency currency, SavingsCompoundingInterestPeriodType compound, SavingsInterestCalculationType calculation,
+                BigDecimal rate, int days, LocalDate until, Collection<Long> transfers, boolean transfer, Money min, boolean atEnd,
+                BigDecimal odRate, Money odMin, boolean manual, Integer fiscalMonth) {
+            var p = new PostingPeriod();
+            p.account = new SavingsAccountData("ordinary", null);
+            p.interval = interval;
+            p.date = atEnd ? interval.end : interval.end.plusDays(1);
+            p.opening = p.closing = opening;
+            p.manual = manual;
+            return p;
+        }
         void setOverdraftInterest(Boolean overdraft) { this.overdraft = overdraft; }
         void setSecondPartOfInterval(PostingPeriod part) {}
         boolean isOverdraftInterest() { return overdraft; }
@@ -111,9 +129,13 @@ class Driver implements Posting {
     enum Kind {
         ACTIVITY, CREDIT, DEBIT;
         boolean isOverDraftInterestPosting() { return this == DEBIT; }
+        // SavingsAccountTransactionType: deposit, interest posting, overdraft interest
+        Integer getId() { return switch (this) { case ACTIVITY -> 1; case CREDIT -> 3; case DEBIT -> 17; }; }
+        static Kind of(int id) { return switch (id) { case 1 -> ACTIVITY; case 3 -> CREDIT; case 17 -> DEBIT; default -> throw new AssertionError(id); }; }
+        boolean isDepositOrWithdrawal() { return this == ACTIVITY; }
     }
     static class SavingsAccountTransactionData {
-        final SavingsAccountData account;
+        SavingsAccountData account;
         final LocalDate date;
         final Money amount;
         final Kind kind;
@@ -145,6 +167,32 @@ class Driver implements Posting {
         boolean hasNotAmount(Money money) { return amount.units != money.units; }
         void reverse() { reversed = true; }
         BigDecimal getRunningBalance() { return amount.getAmount(); }
+        static SavingsAccountTransactionData create(Object... args) {
+            var t = new SavingsAccountTransactionData(null, (LocalDate) args[5], Money.of(USD, (BigDecimal) args[7]), ((Overlap.SavingsAccountTransactionEnumData) args[1]).kind(),
+                (Boolean) args[12]);
+            t.id = (Long) args[0];
+            t.reversed = (Boolean) args[10];
+            return t;
+        }
+        void setOverdraftAmount(BigDecimal a) {}
+        void setForceTransaction(boolean f) {}
+        void setChargesPaidByData(Object o) {}
+        void setTaxDetails(Object o) {}
+        // What storing a posting reads (Overlap).
+        Long id;
+        String refNo;
+        Long getId() { return id; }
+        String getRefNo() { return refNo; }
+        void setRefNo(String r) { refNo = r; }
+        boolean isReversed() { return reversed; }
+        BigDecimal getAmount() { return amount.getAmount(); }
+        OffsetTime getTransactionTime() { return null; }
+        LocalDate getBalanceEndDate() { return null; }
+        Integer getBalanceNumberOfDays() { return null; }
+        BigDecimal getCumulativeBalance() { return null; }
+        BigDecimal getOverdraftAmount() { return BigDecimal.ZERO; }
+        boolean isForceTransaction() { return false; }
+        boolean isWithHoldTaxAndNotReversed() { return false; }
         boolean fallsWithin(LocalDateInterval i) { return !date.isBefore(i.start) && !date.isAfter(i.end); }
         boolean spansAnyPortionOf(LocalDateInterval i) { return !date.isAfter(i.end); }
     }
@@ -155,8 +203,12 @@ class Driver implements Posting {
         final String product;
         boolean negative, earns, owes;
         final List<SavingsAccountTransactionData> rows = new ArrayList<>();
-        SavingsAccountData(String product) {
+        SavingsAccountData(String product, Long id) {
             this.product = product;
+            this.id = id;
+        }
+        SavingsAccountData(String product) {
+            this(product, 1L);
             rows.add(new SavingsAccountTransactionData(this, MARCH, new Money(100, null), Kind.ACTIVITY, false));
             if (hasInterestReceivableMapping())
                 rows.add(new SavingsAccountTransactionData(this, MARCH.plusDays(15), new Money(-50, null), Kind.ACTIVITY, false));
@@ -168,12 +220,39 @@ class Driver implements Posting {
         boolean isWithHoldTax() { return false; }
         DepositAccountType depositAccountType() { return DepositAccountType.SAVINGS_DEPOSIT; }
         MonetaryCurrency getCurrency() { return USD; }
-        Long getId() { return 1L; }
+        final Long id;
+        Long getId() { return id; }
+        // What reading and storing an account sets and reads (Overlap).
+        Integer version;
+        Long officeId;
+        Set<Long> existing, existingReversed;
+        Integer getVersion() { return version; }
+        void setVersion(Integer v) { version = v; }
+        Long getOfficeId() { return officeId; }
+        void setOfficeId(Long o) { officeId = o; }
+        void setSavingsAccountTransactionData(SavingsAccountTransactionData t) { t.account = this; rows.add(t); }
+        // What the job's read hands over, by its place in the call: the account's
+        // id, and of a transaction its id, type, date, amount and two marks.
+        static SavingsAccountData instance(Object... args) { return new SavingsAccountData("ordinary", (Long) args[0]); }
+        void setClientData(Object o) {}
+        void setGroupGeneralData(Object o) {}
+        void setSavingsProduct(Object o) {}
+        void setGlAccountIdForInterestReceivable(Long o) {}
+        void setGlAccountIdForOverdraftPorfolio(Long o) {}
+        void setGlAccountIdForInterestPayable(Long o) {}
+        void setGlAccountIdForInterestOnSavings(Long o) {}
+        void setGlAccountIdForSavingsControl(Long o) {}
+        void setGlAccountIdForIncomeFromInterest(Long o) {}
+        void setGlAccountIdForSavingsReference(Long o) {}
+        void setUpdatedTransactions(List<SavingsAccountTransactionData> t) {}
+        Set<Long> getExistingTransactionIds() { return existing; }
+        Set<Long> getExistingReversedTransactionIds() { return existingReversed; }
         LocalDate getActivationLocalDate() { return MARCH; }
         LocalDate start;
         LocalDate getStartInterestCalculationDate() { return start; }
         void setStartInterestCalculationDate(LocalDate d) { start = d; }
-        Summary getSummary() { return new Summary(); }
+        final SavingsAccountSummaryData summary = new SavingsAccountSummaryData();
+        SavingsAccountSummaryData getSummary() { return summary; }
         Object getSavingsAccountTransactionSummaryWrapper() { return null; }
         int getInterestPostingPeriodTypeId() { return 4; }
         int getInterestCompoundingPeriodTypeId() { return 1; }
@@ -205,14 +284,34 @@ class Driver implements Posting {
     static class MonetaryCurrency {
         static MonetaryCurrency fromCurrencyData(MonetaryCurrency c) { return c; }
     }
-    static class Summary {
-        LocalDate getInterestPostedTillDate() { return null; }
-        LocalDate getLastInterestCalculationDate() { throw new AssertionError(); }
+    // The totals are written with an account and nothing here reads them back. The
+    // two dates are what the job stores for its own next selection of accounts.
+    static class SavingsAccountSummaryData {
+        LocalDate postedTill, calculated;
+        SavingsAccountSummaryData(Object... read) {}
+        void setPrevInterestPostedTillDate(LocalDate d) {}
+        LocalDate getInterestPostedTillDate() { return postedTill; }
+        LocalDate getLastInterestCalculationDate() { return calculated; }
+        BigDecimal getTotalDeposits() { return null; }
+        BigDecimal getTotalWithdrawals() { return null; }
+        BigDecimal getTotalInterestEarned() { return null; }
+        BigDecimal getTotalWithdrawalFees() { return null; }
+        BigDecimal getTotalFeeCharge() { return null; }
+        BigDecimal getTotalPenaltyCharge() { return null; }
+        BigDecimal getTotalAnnualFees() { return null; }
+        BigDecimal getAccountBalance() { return null; }
+        BigDecimal getTotalOverdraftInterestDerived() { return null; }
+        BigDecimal getTotalWithholdTax() { return null; }
         BigDecimal getRunningBalanceOnPivotDate() { throw new AssertionError(); }
-        BigDecimal getTotalInterestPosted() { throw new AssertionError(); }
-        void updateSummary(MonetaryCurrency c, Object wrapper, List<SavingsAccountTransactionData> rows) {}
+        BigDecimal getTotalInterestPosted() { return null; }
+        void updateSummary(MonetaryCurrency c, Object wrapper, List<? extends SavingsAccountTransactionData> rows) {
+            for (var row : rows)
+                if (row.isInterestPosting() && !row.reversed && (postedTill == null || row.date.isAfter(postedTill))) postedTill = row.date;
+        }
         void updateSummaryWithPivotConfig(Object... args) { throw new AssertionError(); }
-        void updateFromInterestPeriodSummaries(MonetaryCurrency currency, List<PostingPeriod> periods) {}
+        void updateFromInterestPeriodSummaries(MonetaryCurrency currency, List<PostingPeriod> periods) {
+            calculated = DateUtils.getBusinessLocalDate();
+        }
     }
     List<SavingsAccountTransactionData> findWithHoldSavingsTransactionsWithPivotConfig(SavingsAccountData a) { return List.of(); }
     void createWithHoldTransaction(BigDecimal amount, LocalDate date, SavingsAccountData a) { throw new AssertionError(); }
@@ -253,8 +352,14 @@ class Driver implements Posting {
         var service = new Driver();
         var input = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
         SavingsAccountData account = null;
+        Overlap overlap = null;
         for (String line; (line = input.readLine()) != null;) {
             var parts = line.split(" ");
+            if (Overlap.EVENTS.contains(parts[0])) {
+                if (overlap == null) overlap = new Overlap(account == null ? new SavingsAccountData("ordinary") : account);
+                System.out.println(overlap.cause(parts[0]));
+                continue;
+            }
             boolean manual = parts[0].equals("manual");
             if (account == null) account = new SavingsAccountData(parts[0]);
             account.negative = Boolean.parseBoolean(parts[1]);
