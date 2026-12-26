@@ -7,11 +7,12 @@ This part follows [the account](account.md). References such as `O7` are its ent
 
 Files named below: `Scheduled` is `SavingsAccountInterestPostingServiceImpl.java`, `ByAccount` is `SavingsAccountPostInterestServiceImpl.java`, `Calculator` is `SavingsAccountInterestCalculator.java`, `Poster` is `SavingsSchedularInterestPoster.java`, `Reader` is `SavingsAccountInterestPostingReadServiceImpl.java`, `Mapper` is `SavingAccountMapperForInterestPosting.java`, `Commands` is `SavingsAccountWritePlatformServiceJpaRepositoryImpl.java`.
 
-### Scope of this version
+### Scope of this revision
 
 The guard keeps its ten approved cases and the model behind them. It takes one thing more: the scheduled job's read and its store as separate steps, with a posting by hand between them.
-The coordinating agent of this work (Claude) decided on December 25, 2026 to leave everything else the account shows out of this guard, on the cost shown: about 19,000 states in one guard, and hours of server runs.
-The owner has not confirmed that decision. Below, "open by the decision" means this. It is not an answer to any question about the rule.
+Everything else the account shows that could change the rule's outcome is outstanding: named below, not modeled and not decided.
+The coordinating agent of this work (Claude) chose on December 25, 2026 which difference to add first, on the cost shown for adding all of them at once: about 19,000 states in one guard, counted on a sketch, and hours of server runs.
+Nobody has chosen to leave an outstanding difference unchecked. "Outstanding" below is no answer to any question about the rule, and this guard has work outstanding.
 
 ### Events
 
@@ -30,48 +31,48 @@ The owner has not confirmed that decision. Below, "open by the decision" means t
 | Entry | Place |
 | --- | --- |
 | H1 | In the model: live interest postings of March with the days paid, kind and amount. The manual mark is kept as "March 1-24 was posted apart". Other marks and texts decide no step here |
-| H2 | In the model: the version, as "something was stored since the job read", and overdraft allowed (`net`, `split`). Money that changes in March: open by the decision |
-| H3 | Relied on: the job stores it, and its next read compares it with the day before. April 1 is after every date used, so no read leaves the account out. A run left out for this date: open by the decision |
+| H2 | In the model: the version, as "something was stored since the job read", and overdraft allowed (`net`, `split`). Money that changes in March: outstanding |
+| H3 | Relied on: the job stores it, and its next read compares it with the day before. April 1 is after every date used, so no read leaves the account out. A run left out for this date: outstanding |
 | H4 | In the model: worked out at each run |
 | H5, I6, I16 | Left out: tax is added and reversed beside a posting and never read when a posting is looked for |
-| H6, O68 | In the model: `split` has the receivable mapping, `net` does not. Its change between runs, and I12: open by the decision |
+| H6, O68 | In the model: `split` has the receivable mapping, `net` does not. Its change between runs, and I12: outstanding |
 | H7 | Left out: journals are written after the postings and read by none of these steps. The savings-journal guards cover them |
-| H8, O67, R14 | One setting only: period-end dating on, full history. Next-day dating, its change, short history and relaxing days: open by the decision |
-| H9, O69, R11 | Two days: March 31 and April 1. Other days, a posting for March 25 made later, and a date set back: open by the decision |
+| H8, O67, R14 | One setting only: period-end dating on, full history. Next-day dating, its change, short history and relaxing days: outstanding |
+| H9, O69, R11 | Two days: March 31 and April 1. Other days, a posting for March 25 made later, and a date set back: outstanding |
 | H10, O71, R6, T5 | Left out: the claim decides whether a job starts. Two jobs at work together: not exercised, below |
-| H11, O10, O11, T8, R10 | Open by the decision: close of business |
+| H11, O10, O11, T8, R10 | Outstanding: close of business |
 | H12, O70, R9 | Left out: a repeated key runs nothing. A request run again after a conflict starts from a fresh read |
 | H13, O31, O32, O34 | Left out: a charge record is no transaction |
-| H14, O73 to O81, I17, T13 | Open by the decision: fixed and recurring deposits |
+| H14, O73 to O81, I17, T13 | Outstanding: fixed and recurring deposits |
 | H15 | Left out: it reaches the account only through O20, O22 or O28 |
 | O1, O3 | `manual` and `postByHand` |
-| O2, O4 | Open by the decision: posting by hand without a chosen day |
+| O2, O4 | Outstanding: posting by hand without a chosen day |
 | O5 | `jobRead` |
 | O6, O9 | `jobStore`, and `monthly`, `net` and `split` for the calculation alone |
-| O7, O8 | In the model inside `postByHand`. After a correction of money: open by the decision |
+| O7, O8 | In the model inside `postByHand`. After a correction of money: outstanding |
 | O12 | Folded: between runs it leaves postings as they are. During the job it is one of the other saves, below |
-| O20 to O23, O27, O30, O33, O35 to O42, O58 to O62, O65, O66 | Open by the decision: money entered, undone or changed for a past day. `net` and `split` change what a period earns on the job's side alone |
-| O24, O25, O26, I11 | Open by the decision: a posting undone |
+| O20 to O23, O27, O30, O33, O35 to O42, O58 to O62, O65, O66 | Outstanding: money entered, undone or changed for a past day. `net` and `split` change what a period earns on the job's side alone |
+| O24, O25, O26, I11 | Outstanding: a posting undone |
 | O28, O29, O63, O64, T17 | Other saves of the account during the job: not exercised, below |
 | O43 to O49 | Left out: no posting exists before activation |
-| O50, O51, I14 | Open by the decision with the emptied account. A closed account gets no later run |
+| O50, O51, I14 | Outstanding with the emptied account. A closed account gets no later run |
 | O52 to O56 | Left out: they add no interest posting, and the job does not select an account that is not active |
 | O57, T16 | Left out: accruals are neither interest postings nor money that earns |
-| O72, R7 | A job started again is another `jobRead`. The second try inside one job: open by the decision |
+| O72, R7 | A job started again is another `jobRead`. The second try inside one job: outstanding |
 | O82, O83 | Left out: no interest posting is touched, and O83 exists in the test profile alone |
 | I1, I3, I10, I13, I15 | Left out: each finds one record by its number or finds none and refuses |
 | I2, I4, I5, R16 | In the model with full history: all transactions, by date and order of making |
-| I7 | Open by the decision: short history alone uses it |
+| I7 | Outstanding: short history alone uses it |
 | I8, I9 | In the model: the version read at `jobRead` against the stored one at `jobStore` |
 | T1, T2, T7, T9, T10, T11, T12, T15 | Left out: each is a request that is refused by R1 or waits by R3, so it has the effect of running afterwards |
 | T3 | In the model: `jobRead`, `postByHand`, `jobStore`. The other order of the overlap: not exercised, below |
 | T4 | Left out: a job's workers never hold the same account |
-| T6, R8 | Open by the decision: the job's second try |
-| T14 | Open by the decision: a setting changed between two runs |
+| T6, R8 | Outstanding: the job's second try |
+| T14 | Outstanding: a setting changed between two runs |
 | R1 | Relied on: JPA refuses a save when the version moved and raises it on a change. The driver does the same by hand. Not shown |
 | R2 | Relied on: 0 rows for a refused change. Shown on H2 on every check, and once on MariaDB, below |
 | R3 | Relied on only for one request waiting for another |
-| R4 | Relied on: a unit of work is kept whole or not at all. What the job's page read is shown while others write: open by the decision |
+| R4 | Relied on: a unit of work is kept whole or not at all. What the job's page read is shown while others write: outstanding |
 | R5 | In the model: nothing refuses a second posting for one date |
 | R12 | Left out: relied on for distinct references |
 | R13 | In the model: a posting by hand can come at any time |
@@ -85,7 +86,7 @@ The owner has not confirmed that decision. Below, "open by the decision" means t
 | The read and save of a posting by hand into one event | Another save in between makes the request fail by R1. The job's store in between is not exercised, below |
 | The job's many accounts into one | Each account is worked out and refused by itself. A page of four accounts, two of them refused, was run by hand, below |
 
-### Open by the decision
+### Outstanding
 
 Each row leaves the named part of the rule unchecked. What the code does there, as read, and the questions on what the rule means are in the report this work gave the owner.
 

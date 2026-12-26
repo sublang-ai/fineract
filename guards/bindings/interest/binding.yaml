@@ -69,10 +69,11 @@ events:
   # The effect is read from the stored rows.
   postByHand:
     effect: { creditDays1to24: 0..2, creditDays25to31: 0..2, creditDays1to31: 0..3, debitDays1to31: 0..3, other: 0..2, balance: -20..65, amountChanged: bool }
-  # The job works out the account as jobRead read it, stores what it decided and
-  # has ended successfully. Only after a jobRead, once for each. For a statement
-  # whose condition matches no row the database changes nothing and reports 0
-  # changed rows. The effect is read from the stored rows.
+  # The job works out the account as jobRead read it, goes through its store,
+  # in which a change may be refused, and has ended successfully. Only after a
+  # jobRead, once for each. For a statement whose condition matches no row the
+  # database changes nothing and reports 0 changed rows. The effect is read
+  # from the stored rows.
   jobStore:
     effect: { creditDays1to24: 0..2, creditDays25to31: 0..2, creditDays1to31: 0..3, debitDays1to31: 0..3, other: 0..2, balance: -20..65, amountChanged: bool }
 files:
