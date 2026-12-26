@@ -12,6 +12,7 @@ Two reviewers independently selected the same ten and retained them after exchan
 - [Selection method](history/method.md) and [tracker snapshot](history/issues.md) explain the sample, priorities and counting rules.
 - [Replaying history](replay.md) reports what the implemented guards print when run at the defects' own revisions.
 - [Which behavior must go into the model](boundary.md) redrafts guards on five repaired defects, with and without a derived spec of the behavior around the rule.
+- [Reviewing the guards against accounts of the code](account-reviews.md) gives the results of running 34 histories in which a review said the code appears to break a rule.
 
 | ID | Proposed rule | Distinguishing case and observation | One place to start |
 | --- | --- | --- | --- |

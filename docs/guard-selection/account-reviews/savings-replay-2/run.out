@@ -1,0 +1,3 @@
+opening=10 depositRow=110 withdrawalRow=80
+WITHDRAWAL_FEE paid=true amount=5 reversed=false full=true pivot=false running=null
+book=80 reserved=0 available=80

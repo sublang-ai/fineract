@@ -1,0 +1,167 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+    @interface Override {}
+    record PostingPeriod(){}
+    record SavingsAccountTransactionDTO(LocalDate getTransactionDate,BigDecimal getTransactionAmount){
+        OffsetTime getTransactionTime(){return null;}
+        PaymentDetail getPaymentDetail(){return null;}
+        java.time.format.DateTimeFormatter getFormatter(){throw new AssertionError();}
+    }
+    enum SavingsEvent{SAVINGS_UNDO_TRANSACTION,SAVINGS_WITHDRAWAL}
+    enum SavingsAccountSubStatusEnum{NONE,INACTIVE,DORMANT;Integer getValue(){return ordinal();}}
+    enum PeriodFrequencyType{DAYS,WEEKS,MONTHS,YEARS;Integer getValue(){return ordinal();}}
+    record TaxGroup(Object getTaxGroupMappings){}
+    static class TaxUtils{static Object splitTax(Object... x){throw new AssertionError();}}
+    static class ApiParameterError{
+        static ApiParameterError parameterErrorWithValue(Object... x){throw new AssertionError();}
+        static ApiParameterError parameterError(Object... x){throw new AssertionError();}
+    }
+    static class DataValidatorBuilder{
+        DataValidatorBuilder(Object o){}
+        DataValidatorBuilder resource(Object o){return this;}
+        DataValidatorBuilder parameter(Object o){return this;}
+        DataValidatorBuilder value(Object o){return this;}
+        DataValidatorBuilder reset(){return this;}
+        void failWithCode(Object... x){throw new IllegalArgumentException();}
+        void failWithCodeNoParameterAddedToErrorCode(Object... x){throw new IllegalArgumentException();}
+    }
+    static String SAVINGS_ACCOUNT_RESOURCE_NAME="savings";
+    static class SavingsApiConstants{static String childAccountIdParamName="child",savingsArrayParamName="array",amountParamName,statusParamName,ERROR_MSG_SAVINGS_ACCOUNT_NOT_ACTIVE;}
+    static class MoneyHelper{static RoundingMode getRoundingMode(){return RoundingMode.HALF_EVEN;}}
+    Replay configurationDomainService=this,savingsAccountRepository=this,savingsAccountTransactionRepository=this,
+        interestCalculator=this,savingsAccountInterestCalculationService=this,savingsAccountPostInterestService=this;
+    boolean isSavingsInterestPostingAtCurrentPeriodEnd(){return false;}
+    Integer retrieveFinancialYearBeginningMonth(){return 1;}
+    Long retrieveRelaxingDaysConfigForPivotDate(){return 0L;}
+    boolean isRelaxingDaysConfigForPivotDateEnabled(){return true;}
+    void updateTransactionDetailsWithPivotConfig(Object... x){throw new AssertionError();}
+    void updateExistingTransactionsDetails(Object... x){}
+    void postInterest(Object... x){throw new AssertionError();}
+    void postJournalEntries(Object... x){}
+    List<PostingPeriod> calculatePostingPeriods(Object... x){throw new AssertionError();}
+    void save(Object x){}
+    void saveAndFlush(SavingsAccountTransaction t){t.id=9L;}
+    void saveAll(List<SavingsAccountTransaction> rows){throw new AssertionError();}
+    List<SavingsAccountTransaction> saved=new ArrayList<>();
+    void saveAllAndFlush(List<SavingsAccountTransaction> rows){saved.addAll(rows);}
+    List<SavingsAccountTransaction> findAllTransactions(SavingsAccount a){return List.copyOf(a.transactions);}
+    List<SavingsAccountTransaction> findTransactionsAfterPivotDate(SavingsAccount a,LocalDate date){
+        return a.transactions.stream().filter(t->!t.dateOf.isBefore(date)).toList();
+    }
+    List<SavingsAccountTransaction> findTransactionRunningBalanceBeforePivotDate(SavingsAccount a,LocalDate date){
+        return a.transactions.stream().filter(t->t.dateOf.equals(date)&&!t.reversed&&!t.reversalTransaction).toList();
+    }
+    @interface Transactional{}
+    record JsonElement(Long id){
+        boolean isJsonObject(){return id==null;}
+        boolean isJsonNull(){return false;}
+        boolean isJsonPrimitive(){return id!=null;}
+        JsonElement getAsJsonObject(){return this;}
+        JsonElement get(String key){return new JsonElement(1L);}
+        long getAsLong(){return id;}
+    }
+    static class JsonArray extends ArrayList<JsonElement>{}
+    record JsonCommand(JsonArray rows){
+        static JsonCommand fromExistingCommand(JsonCommand c, JsonElement e){return c;}
+    }
+    record CommandProcessingResult(){}
+    JsonArray extractSavingsArray(JsonCommand c){return c.rows();}
+    CommandProcessingResult deposit(Long id,JsonCommand c){
+        System.out.println("deposit dispatch child="+id);
+        return new CommandProcessingResult();
+    }
+    // GROUP
+    void pivot(SavingsAccount a){
+        var prior=SavingsAccountTransaction.deposit(a,null,null,DAY.minusDays(1),units(10),null);
+        prior.id=0L; prior.setRunningBalance(units(10)); a.transactions.add(0,prior);
+        a.summary.interestPostedTillDate=DAY;
+    }
+    // CALC
+    // REV
+    // VALID
+    // LOAD
+    void refresh(SavingsAccount a,boolean pivot){
+        calculateInterestUsing(a,MathContext.DECIMAL64,DateUtils.getBusinessLocalDate(),false,false,1,null,pivot,false);
+    }
+    void report(SavingsAccount a){
+        System.out.printf("book=%s reserved=%s available=%s%n",a.getAccountBalance(),a.getSavingsHoldAmount(),a.getWithdrawableBalanceWithoutMinimumBalance());
+    }
+    SavingsAccountTransaction hold(SavingsAccount account){
+        BigDecimal amount=BigDecimal.TEN;
+        var runningBalance=Money.of(account.currency,account.getAccountBalance());
+        var transaction=SavingsAccountTransaction.holdAmount(account,null,null,DAY.plusDays(1),units(10),false);
+        BLOCK2139
+        transaction.id=2L;
+        account.addTransaction(transaction);
+        return transaction;
+    }
+    void release(SavingsAccount account,SavingsAccountTransaction source){
+        boolean backdatedTxnsAllowedTill=false;
+        var holdTransaction=source;
+        var transaction=validateReleaseAmountAndAssembleForm(holdTransaction);
+        transaction.setRunningBalance(Money.of(account.currency,account.getAccountBalance()));
+        BLOCK2192
+        System.out.printf("source=%s reversed=%s releaseId=%s releaseReversed=%s%n",source.getTransactionType().name(),source.reversed,source.getReleaseIdOfHoldAmountTransaction(),transaction.reversed);
+    }
+    public static void main(String[] args){new Replay().run(args[0]);}
+    void run(String mode){
+        var a=new SavingsAccount();
+        var dep=SavingsAccountTransaction.deposit(a,null,null,DAY,units(100),null);
+        dep.id=1L; a.addTransaction(dep);
+        if(mode.equals("group")){
+            JsonArray input=new JsonArray();input.add(new JsonElement(null));input.add(new JsonElement(null));
+            gsimDeposit(1L,new JsonCommand(input));
+            System.out.println("dispatch only; no persistence provider");return;
+        }
+        if(mode.equals("fee")){
+            pivot(a);
+            loadTransactionsToSavingsAccount(a,true);refresh(a,true);
+            var wd=a.withdraw(new SavingsAccountTransactionDTO(DAY.plusDays(6),BigDecimal.valueOf(30)),true,true,0L,"w",false);
+            refresh(a,true);
+            var f=a.transactions.getLast();
+            System.out.printf("opening=%s depositRow=%s withdrawalRow=%s%n",a.summary.getRunningBalanceOnPivotDate(),dep.runningBalance,wd.runningBalance);
+            System.out.printf("%s paid=%s amount=%s reversed=%s full=%s pivot=%s running=%s%n",f.getTransactionType().name(),a.fee.paid,a.fee.amountPaid,f.reversed,a.transactions.contains(f),a.savingsAccountTransactions.contains(f),f.runningBalance);
+        }else if(mode.equals("duplicate")){
+            pivot(a);
+            for(int i=1;i<=2;i++){
+                loadTransactionsToSavingsAccount(a,true);refresh(a,true);
+                System.out.printf("load=%d storedInWindow=%d pivotIDs=%s row=%s book=%s%n",i,findTransactionsAfterPivotDate(a,DAY).size(),a.savingsAccountTransactions.stream().map(x->x.id).toList(),dep.runningBalance,a.getAccountBalance());
+            }
+        }else{
+            refresh(a,false);
+            var h=hold(a);report(a);
+            switch(mode){
+                case "record" -> {
+                    var rev=handleReversal(a,List.of(h),false);
+                    System.out.printf("saved=%d reversal=%s original=%s%n",saved.size(),rev.reversalTransaction,rev.originalTxnId);
+                }
+                case "undo" -> {a.undoTransaction(h.id);refresh(a,false);}
+                case "release" -> {release(a,dep);refresh(a,false);}
+                case "reversed" -> {a.undoTransaction(h.id);refresh(a,false);release(a,h);refresh(a,false);}
+                default -> throw new AssertionError();
+            }
+            System.out.printf("hold=%s reversed=%s releaseId=%s%n",h.amount,h.reversed,h.getReleaseIdOfHoldAmountTransaction());
+        }
+        report(a);
+    }
+    static class PlatformApiDataValidationException extends RuntimeException { PlatformApiDataValidationException(Object... x){} }
+    static class SavingsAccountTransactionNotFoundException extends RuntimeException { SavingsAccountTransactionNotFoundException(Object... x){} }
+    static class SavingsAccountTransactionAlreadyReversedException extends RuntimeException { SavingsAccountTransactionAlreadyReversedException(Object... x){} }
+    static class SavingsTransferTransactionsCannotBeUndoneException extends RuntimeException { SavingsTransferTransactionsCannotBeUndoneException(Object... x){} }

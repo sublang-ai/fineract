@@ -1,0 +1,136 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership. The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied. See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+import java.util.*;
+import java.time.*;
+import org.apache.fineract.portfolio.account.PortfolioAccountType;
+import org.apache.fineract.portfolio.savings.*;
+import org.apache.fineract.portfolio.savings.service.SavingsEnumerations;
+import static org.apache.fineract.portfolio.savings.SavingsAccountTransactionType.*;
+
+// @ markers expand to exact production lines (file number in paths, first, last).
+class Origins {
+ boolean mixed;
+ Origins savingsAccountDomainService=this, savingsAccountTransfersService=this;
+ org.apache.fineract.accounting.journalentry.service.JournalEntryWritePlatformServiceImpl journalEntryWritePlatformService=Trial.d.service;
+ Object fmt,transactionTime,paymentDetail,formatter;
+ LocalDate transactionDate=Driver.DATE,date=Driver.DATE;
+ Money amount=new Money(7);
+ SavingsAccount account=new SavingsAccount(),fromSavingsAccount=new SavingsAccount(),toSavingsAccount=account;
+ Set<Long> existingTransactionIds=Set.of(),existingReversedTransactionIds=Set.of();
+ @9,617,628
+ void transfer(PortfolioAccountType fromAccountType,PortfolioAccountType toAccountType){
+   int transactionAmount=mixed?3:7;
+   boolean isRegularTransaction=true;
+   @9,130,134
+   @9,136,136
+   @9,157,158
+   @9,166,166
+   @9,177,180
+   @9,198,198
+   @9,215,216
+   }
+ }
+ Long client(){
+   @5,69,72
+ SavingsAccountTransaction handleWithdrawal(SavingsAccount account,Object f,LocalDate d,int n,Object p,SavingsTransactionBooleanValues v,boolean b){
+   return handleWithdrawal(account,f,d,null,n,p,v,b);
+ }
+ SavingsAccountTransaction handleWithdrawal(SavingsAccount account,Object f,LocalDate d,Object time,int n,Object p,SavingsTransactionBooleanValues transactionBooleanValues,boolean backdatedTxnsAllowedTill){
+   var t=new SavingsAccountTransaction(WITHDRAWAL,n,d);
+   account.addTransaction(t);account.save(10);
+   @8,165,166
+   return t;
+ }
+ SavingsAccountTransaction handleDeposit(SavingsAccount account,Object f,LocalDate d,Object time,int n,Object p,boolean isAccountTransfer,boolean regular,boolean backdatedTxnsAllowedTill){
+   if(mixed){
+     handleWithdrawal(account,f,d.plusDays(1),7,null,new SavingsTransactionBooleanValues(false,true,false,false,false),false);
+     existingTransactionIds=Set.of(10L);
+   }
+   var t=new SavingsAccountTransaction(DEPOSIT,n,d);
+   account.addTransaction(t);account.save(11);
+   @8,252,252
+   return t;
+ }
+ Set<Long> findTransferTransactionIds(List<SavingsAccountTransactionReplacement> rs){return Set.of();}
+ void updateSavingsTransactionReferences(Object x){}
+ @8,298,308
+ static class SavingsAccount {
+  final List<SavingsAccountTransactionReplacement> transactionReplacements=new ArrayList<>();
+  final List<SavingsAccountTransaction> rows=new ArrayList<>();
+  String currency="USD";
+  boolean isWithdrawalFeeApplicableForTransfer(){return false;}
+  SavingsAccount getCurrency(){return this;} String getCode(){return currency;}
+  List<SavingsAccountTransactionReplacement> getTransactionReplacements(){return transactionReplacements;}
+  boolean hasInterestCalculation(){return true;} boolean hasOverdraftInterestCalculation(){return true;}
+  boolean isCashBasedAccountingEnabledOnSavingsProduct(){return true;}
+  boolean isAccrualBasedAccountingEnabledOnSavingsProduct(){return false;}
+  long getId(){return 7;}long productId(){return 1;}long officeId(){return 1;}
+  List<SavingsAccountTransaction> getTransactions(){return rows;}
+  List<SavingsAccountTransaction> retrieveListOfTransactions(){return rows.stream().sorted(Comparator.comparing(t->t.date)).toList();}
+  List<SavingsAccountTransaction> retrieveSortedTransactions(){throw new AssertionError();}
+  List<SavingsAccountTransaction> getSavingsAccountTransactionsWithPivotConfig(){throw new AssertionError();}
+  void addTransaction(SavingsAccountTransaction t){rows.add(t);}
+  void addTransactionToExisting(SavingsAccountTransaction t){throw new AssertionError();}
+  void resetAccountTransactionsEndOfDayBalances(Object a,Object b){}
+  void save(long id){
+    recalculateDailyBalances(new Money(2),Driver.DATE.plusDays(2),false,false);
+    for(var t:rows)if(t.id==null)t.id=id++;
+    for(var r:transactionReplacements)System.out.println("replacement "+r.old.id+"->"+r.next.id+" overdraft "+r.old.od.n+"->"+r.next.od.n);
+  }
+  @12,741,831
+  @12,1701,1744
+ }
+ record SavingsAccountTransactionReplacement(SavingsAccountTransaction old,SavingsAccountTransaction next){}
+ record Money(int n){
+   int getAmount(){return n;}
+   static Money zero(String c){return new Money(0);}
+   Money plus(Money m){return new Money(n+m.n);}
+   Money minus(Money m){return new Money(n-m.n);}
+   Money negated(){return new Money(-n);}
+   boolean isGreaterThanZero(){return n>0;}boolean isLessThanZero(){return n<0;}boolean isZero(){return n==0;}
+ }
+ static class MathUtil {
+  static boolean isEmpty(Money m){return m.isZero();}
+  static boolean isEqualTo(Money a,Money b){return a.equals(b);}
+  static boolean isGreaterThanZero(Money m){return m.n>0;}
+ }
+ static class SavingsAccountChargePaidBy{
+  static SavingsAccountChargePaidBy instance(Object a,Object b,Object c){throw new AssertionError();}
+  Object getSavingsAccountCharge(){throw new AssertionError();}Object getAmount(){throw new AssertionError();}
+ }
+ static class SavingsAccountTransaction {
+  Long id; SavingsAccountTransactionType type;int n;LocalDate date;boolean reversed;Money od=new Money(0);
+  SavingsAccountTransaction(SavingsAccountTransactionType t,int amount,LocalDate d){type=t;n=amount;date=d;}
+  Long getId(){return id;}
+  boolean isCredit(){return type==DEPOSIT;}boolean isDebit(){return type==WITHDRAWAL;}
+  boolean isReversed(){return reversed;} boolean isReversalTransaction(){return false;}
+  boolean isAmountOnHold(){return false;}boolean isAccrual(){return false;}boolean isChargeTransaction(){return false;}
+  void reverse(){reversed=true;}void zeroBalanceFields(){}
+  Money getAmount(String c){return new Money(n);}Money getOverdraftAmount(String c){return od;}
+  void setOverdraftAmount(Money m){od=m;}void setRunningBalance(Money m){}
+  static SavingsAccountTransaction copyTransaction(SavingsAccountTransaction t){return new SavingsAccountTransaction(t.type,t.n,t.date);}
+  static SavingsAccountTransaction reversal(Object t){throw new AssertionError();}
+  Set<SavingsAccountChargePaidBy> getSavingsAccountChargesPaid(){throw new AssertionError();}
+  Map<String,Object> toMapData(String code){
+   System.out.println(id+" "+type+" "+date+" reversed="+reversed+" amount="+n+" od="+od.n);
+   return Map.of("id",id,"officeId",1L,"type",SavingsEnumerations.transactionType(type),"reversed",reversed,"date",date,"currencyCode",code,"amount",Driver.money(n),"overdraftAmount",Driver.money(od.n));
+  }
+ }
+}
