@@ -25,7 +25,7 @@ It then measures that change as it was written into today's `guard` skill, and t
   Carried in a package that the project installed, the same note was found by 3 of 3 drafts without being told of it, and all 3 would probably run into the defect, against 0 of 3 with the same package without the note.
 
 - **One guard was finished with the changed skill and replayed.**
-  A reader and a lead, told of no defect, revisited the fork's interest guard. The lead proposed, among 21 cases, the history of FINERACT-1659. Finished with that one difference added, the guard reports `Rule proved, code validated` on today's code and `Violated on the code` once the fix is taken out: two credits of 31 where the rule allows one. Its two new cases are not yet approved.
+  A reader and a lead, told of no defect, revisited the fork's interest guard. The lead proposed, among 21 cases, the history of FINERACT-1659. Finished with that one difference added, the guard reports `Rule proved, code validated` on today's code and `Violated on the code` once the fix is taken out: two credits of 31 where the rule allows one. After an independent review its two new cases were reworded and approved, by the coordinating agent and no person, and the replay on the final files gives the same two results.
 
 Every "would run into the defect" below is a blind judge's reading of a draft and its driver plan. FINERACT-2212 was run on a server, and FINERACT-1659 through one finished guard.
 
@@ -307,7 +307,7 @@ The others are in [`interest-findings.md`](interest-findings.md). None of them h
 **What it would have cost whole.**
 With every proposal in one model the lead counted, on a sketch and not a translation, about 19,000 states and 66,000 steps, and hours of server runs. The finished guard has 18 states.
 The skill leaves that choice to the person. No person was present, so the coordinating agent chose: the guard keeps its ten approved cases and takes the job's read and its store as separate steps with a posting by hand between them, and nothing else ([its decisions](boundary/guard-replay/scope-decisions.md)).
-The review note records the other 19 differences as open by that decision and not confirmed by the owner.
+The review note recorded the other 19 differences as open by that decision and not confirmed by the owner; it now calls them outstanding, as below.
 
 **The finished guard on today's code** ([report](boundary/guard-replay/verify-full.txt)):
 
@@ -344,9 +344,44 @@ Its notes on passages of the skill that were unclear are in [the log](boundary/g
 **What this does and does not show.**
 - It shows one case of the whole path: account, placement, model, proofs, driver, and a failure on the defective code that the earlier guard did not give.
 - It is one guard and one defect, the defect on which the drafts had already done best.
-- The scope was chosen by an agent, and the two new cases wait for approval.
+- The scope was chosen by an agent. The two new cases were approved by that agent on an independent reviewer's judgment, as below, and by no person.
 - The defect was put back into today's code. The guard was not run on the historical commit.
 - The step that made the difference was found by reading. What the guard then validates is the job's code over H2, with the product's storing of a manual posting replaced by the driver's.
+
+### After an independent review: reworded, approved and replayed again
+
+An independent reviewer (GPT-6.3 Astra at Ultra effort) was asked whether the two added cases are right for the rule ([its judgment](boundary/guard-replay/final/approval-review.md)).
+It agreed with both and asked for one change: the permitted case said that the job "stores its results", and where the job's change is refused it stores nothing for the account. The cases now say that the job completes successfully and what must remain:
+
+- permitted, posted during the job: the month-end job reads an ordinary account earning 31 for March, a manual posting for the whole month then completes for 31, and the job completes successfully; exactly one live March credit of 31 remains.
+- forbidden, posted twice during the job: after the same read and manual posting the job completes successfully with two live March credits of 31, totaling 62.
+
+Changed case words need fresh translations and proofs. Two drafters and two provers, this time GPT-6.3 Astra at Medium effort and each shown only what the skill gives its role, wrote them.
+
+| Part | Result on the final files ([report](boundary/guard-replay/final/verify-full.txt)) |
+| --- | --- |
+| Translations | two, in agreement at once, each allowing the 5 permitted and forbidding the 7 forbidden cases |
+| Model | 18 states, 55 steps, as before |
+| Proofs | accepted for both translations, 89 and 50 obligations |
+| Code | each of the 55 steps gave the model's effect; 152 of 152 records matched |
+| Kept faults | 12 of 12 caught; each of the 7 forbidden cases reproduced |
+| Result | `Rule proved, code validated` |
+
+The coordinating agent then ran `spex approve interest-4`, as the owner had delegated, on that judgment. No person read the cases before the approval.
+With the approval the guard passes, and the replay was repeated on these files:
+
+| Code | Result of `spex verify interest-4` |
+| --- | --- |
+| Today's | `Rule proved, code validated`, 1 of 1 guards pass ([run](boundary/guard-replay/final/control.txt)) |
+| Both fixes undone, the same change as above | `Violated on the code`, at step 3 of the permitted case "posted during the job": stated 31, observed 62 ([run](boundary/guard-replay/final/replay-A.txt)) |
+
+Three things the reviewer told an approver to know, which the approval does not settle:
+
+- **Unpaid accounts the job skips.** Where another change comes in while the job runs and the account is still unpaid, the job skips it and ends successfully. Whether the rule asks for the posting at that point is question 1 of [`interest-findings.md`](interest-findings.md), and these cases do not answer it.
+- **What is outstanding.** The review note now calls the 19 differences this revision does not add outstanding: named, not modeled, and left unchecked by nobody's choice. The agent chose which difference to add first, not that the others may stay unchecked.
+- **The driver's stand-ins.** The older `manual` event runs the scheduled calculation where the product goes through another service, and the save of the posting by hand is the driver's own. Both are in the review note as limits.
+
+The drafters reported 79,000 and 82,000 tokens and the provers 30,000 and 31,000, as their tool counts them, against about 660,000 and 460,000 reported for the first pair of each on another model and tool. The counts are not made the same way, so they show an order of size and no more.
 
 ## A note read from an installed package
 

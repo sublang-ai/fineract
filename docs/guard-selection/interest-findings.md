@@ -4,7 +4,7 @@ The table and questions 1 to 8 and 10 below are copied unchanged from the earlie
 
 On December 25, 2026 the coordinating agent (Claude) decided to leave all of this out of the guard interest-4 for now, because of what it would cost to check. You have not confirmed that decision. Nothing below is settled. "As read" means that the code was read and not run.
 
-One row of the table is now in the guard: the posting that comes between the job's read and its store. The case numbers in the questions are those of the list of proposed cases, copied at the end. Of these, 13 and 14 are now in the guard item, not approved, and the others are not.
+One row of the table is now in the guard: the posting that comes between the job's read and its store. Its two cases, 13 and 14 in the list at the end, were reworded after an independent review to say that the job completes successfully, and were approved for you by the coordinating agent on that review (`boundary/guard-replay/final/approval-review.md`). You can change or withdraw them. Everything else here is outstanding: decided by nobody. The case numbers in the questions are those of the list of proposed cases, copied at the end. Of these, 13 and 14 are now in the guard item, not approved, and the others are not.
 
 ## What was left out and can break the rule
 
