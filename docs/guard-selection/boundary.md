@@ -23,6 +23,10 @@ It then measures that change as it was written into today's `guard` skill, and t
 - **A note that carries the lesson reaches FINERACT-3196.**
   Handed a short note in product terms, of the kind a spec package could carry, 3 of 3 drafts model the history and 2 of 3 would probably run into the defect.
   Carried in a package that the project installed, the same note was found by 3 of 3 drafts without being told of it, and all 3 would probably run into the defect, against 0 of 3 with the same package without the note.
+- **Notes were then withdrawn, and the lesson is written as spec items.**
+  A note is prose that requires nothing, and it was tested on this one defect.
+  When the rule's own wording states the property, 12 of 12 drafts model the overlap, 3 of them given the rule alone, against 0 of 3 under the rule as first written.
+  The fork's spec now states it as a rule and two cases.
 
 - **One guard was finished with the changed skill and replayed.**
   A reader and a lead, told of no defect, revisited the fork's interest guard. The lead proposed, among 21 cases, the history of FINERACT-1659. Finished with that one difference added, the guard reports `Rule proved, code validated` on today's code and `Violated on the code` once the fix is taken out: two credits of 31 where the rule allows one. After an independent review its two new cases were reworded and approved, by the coordinating agent and no person, and the replay on the final files gives the same two results.
@@ -385,7 +389,7 @@ The drafters reported 79,000 and 82,000 tokens and the provers 30,000 and 31,000
 
 ## A note read from an installed package
 
-The note test above handed the note to the drafter. This one sends it the way DR-276 decides: as a skill of a spec package, left out of the package's `main`.
+The note test above handed the note to the drafter. This one sends it the way the decision then in force had it, since withdrawn: as a skill of a spec package, left out of the package's `main`.
 
 **Setup.**
 - The package `acme/savings-replay` 0.1.0 holds the fork's `savings-replay` spec, with the rule and the guard item of the earlier guard and its six cases, and a `guard-notes` skill with the note for `savings-replay-2`. It is the note of the earlier test, written knowing the defect.
@@ -412,6 +416,39 @@ Asked for a note for the finished interest guard, the skill wrote one in product
 It restates no model and names one mechanism as an example. It is not published; its report asks the owner what to publish.
 
 **Limits.** The registry is a stand-in on one machine, and nothing was published to the public registry. The project is the one the note came from. Three drafts per arm. Unlike the earlier note test, the placed spec already holds the author's guard item and cases, in both arms.
+
+## Notes withdrawn: the lesson as spec items
+
+On 2026-12-26 the project's owner withdrew guard notes. A note is long prose beside the spec, it requires nothing of any implementation, and it was tested on one defect. What it said can be said as items, which a package already carries, lints, cites and has approved.
+
+**What the note for FINERACT-3196 became.**
+
+| Part of the note | Where it is now |
+| --- | --- |
+| The requirement the rule never stated | The rule [savings-replay-3](../../specs/packages/savings-replay.md#savings-replay-3): a replay reconciles over every movement stored by then, including one another operation stored after this one began |
+| The history that tells a breach from a pass | The two cases of the test item [savings-replay-4](../../specs/packages/savings-replay.md#savings-replay-4): 5, then 3 and 2, gives 10; the same history giving 7 is forbidden |
+| What shows it | The setting of that test item: the real database, the first operation held after its first read until the second has ended |
+| The mechanism where it arose, and why an unchanged account record proves nothing here | Not written as an item. It is true of one implementation and stays in that project's account and review note |
+
+The two items are new and no test or guard realizes them yet. Today's code has the upstream repair of this defect.
+
+**What was measured for this form.** An earlier round, run before the account existed, gave drafters the pre-fix code with a rule whose wording states the property: the balance equals the balance before plus each of several incoming transfers, "each counted once". Four versions of the spec were tried, three drafts each: the rule alone, the rule with a case, with a statement of who writes the account, and with a statement of what is trusted.
+
+| | Drafts whose model can express two overlapping credits | Lock or version check questioned | Driver planned on MySQL or MariaDB with the two interleaved |
+| --- | --- | --- | --- |
+| Rule states the property (4 versions, 12 drafts) | 12 of 12 | 11 of 12 | 10 of 12 |
+| of which the rule alone | 3 of 3 | 2 of 3 | 2 of 3 |
+| Rule as first written, present skill | 0 of 3 | not recorded | 0 of 3: each drove one call in memory |
+
+The spec versions, the assignment, the rubric and the verdicts are under [boundary/rule-wording](boundary/rule-wording).
+
+**Limits.**
+- The rule is the one from the earlier case study and nearly names its scenario. That is what "states the property" means here, and it was written knowing the defect, as the note was.
+- These are drafts as far as the declaration and the driver plan, judged by one blind judge. No guard was finished from them and nothing ran on a database.
+- They used the skill as it was before the account, so they do not show the two together.
+- An item costs what a note did not: its author's guard needs the case approved, translated and proved, and every project that guards the rule is held to it.
+
+The interest guard's note is withdrawn with the rest. The differences it listed are either cases 13 and 14 of interest-4 or questions in [interest-findings.md](interest-findings.md). The files of both note tests stay under [boundary/note-package](boundary/note-package) as the record of what was tried.
 
 ## What this says about the three loss points
 
@@ -443,7 +480,7 @@ The spec lists every operation on what the rule speaks of, jobs included, so a s
 
 ## What changes in Spex
 
-Two decisions were taken in Spex from this: [DR-275](https://github.com/sublang-ai/spex/blob/main/specs/decisions/275-the-model-accounts-for-the-behavior-around-its-rule.md) and [DR-276](https://github.com/sublang-ai/spex/blob/main/specs/decisions/276-guard-notes-travel-as-a-skill-of-the-package.md).
+One decision in Spex stands from this: [DR-275](https://github.com/sublang-ai/spex/blob/main/specs/decisions/275-the-model-accounts-for-the-behavior-around-its-rule.md). A second, that guard notes travel as a skill of the package, was taken and then withdrawn.
 
 **The model accounts for the behavior around its rule.**
 Before a guard's declaration is written, a separate reader describes from the code what the rule's subject holds, every operation on it, how each identifies its records, which can be in progress together, and what each mechanism the code relies on promises and does not cover.
@@ -461,12 +498,11 @@ Spex itself checks none of this; `spex verify` judges the guard as before.
 The principles stand apart from the measurement. The reader and the kept account are the way the skill applies them today, and existing guards are revised under it only after one guard has been finished and run with it on defective and repaired code.
 The interest guard above is that guard, once its two new cases are approved.
 
-**Guard notes travel as a skill of the package.**
+**What a guard teaches about its rule goes into the spec.**
 The rule, the guard item and the cases already travel with a spec package.
-What an author learned about the boundary can travel too, as a note for a guard item: the differences between histories worth looking into, why each matters, what an implementation would have to guarantee for it not to matter, and what shows it.
-No model, proof, driver or record travels, since those speak of one implementation, and the release format, the package manager and the registry are unchanged: the notes are one skill of the package, left out of its `main`.
-A project that guards the rule describes its own code first and only then reads the note, and places each difference it names like any other.
-A trial against a stand-in registry showed that today's package manager publishes and installs such notes as they are, and a guard run on a project that installed such a package found and read the note without being told of it.
+What guarding a rule teaches about the rule itself is written there: a requirement its wording did not state becomes its wording or an item of its own, and a history that tells a breach from a pass becomes a permitted and a forbidden case.
+A package holds nothing else for guards. No model, proof, driver or record travels, since those speak of one implementation, and the release format, the package manager and the registry are unchanged.
+A project that guards a placed rule describes the behavior around it from its own code, as for any rule.
 
 ## Material
 

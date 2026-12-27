@@ -1,0 +1,792 @@
+[
+ {
+  "code": "k01",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "y",
+    "why": "review.md gives the grouping: the partitioner splits by paying account, two instructions crediting one account can land in different partitions, so two runs can work on one payee at once."
+   },
+   {
+    "id": "K5-02",
+    "state": "n",
+    "why": "No payment below the amount due is described and due is never distinguished from paid. 'partial transfers' appears only in a list of paths not exercised, i.e. excluded."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The cases say both transfers stand in the history. binding.yaml states as a common premise that nothing else changes the balance and there is no reversal; history counts not-reversed movements."
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "review.md identifies the job's own due-page read (retrieveDuePage, an ordinary SELECT in the chunk's transaction) as the first read. binding.yaml says later ordinary reads see only what was committed at that first read."
+   },
+   {
+    "id": "K5-05",
+    "state": "y",
+    "why": "The guard item and the steps place the other paying account's standing instruction, credited and saved, after the first run's pickUp and before its credit (which contains the lock)."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "For refuses=false the lock is granted and gives the row as last committed; report.md says the run goes on 'with that row's latest version'."
+   },
+   {
+    "id": "K5-07",
+    "state": "y",
+    "why": "binding.yaml and report.md say that after the lock, ordinary reads of any table stay as of the transaction's first read. review.md says the movements list is loaded by an ordinary SELECT."
+   },
+   {
+    "id": "K5-08",
+    "state": "y",
+    "why": "review.md: the balance is worked out from the whole list, and a history read too early shows as history 2 with a balance short of one transfer; the case gives 7 instead of 10."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "Both transfers standing with a stored 7 is stated, and review.md says @Version rejects only saves from an older row version and does not cover when the movements were read. That the check therefore passes and the short balance is saved is left to inference."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "open(refuses=false) -> balance 5; pickUp(payer=east, amount=2); pickUp(payer=west, amount=3); credit(payer=west); credit(payer=east) -> balance 7, history 2 (forbidden; the permitted twin ends at balance 10, history 2)",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard-item.md: \"the job's run for one paying account has picked up its due standing instructions and has not yet credited the account when a standing instruction of another paying account credits 3 and is saved; the first run then credits 2\"; \"forbidden — an overlapping transfer is missing from the balance: the same overlap, ending with both transfers in the history and a balance of 7.\"\n\nbinding.yaml: \"An ordinary read (a SELECT that takes no lock) sees what was committed when its transaction made its first ordinary read, together with what the transaction itself has written. It never sees what another transaction committed after that moment.\"; \"false: it grants the lock and gives that row as last committed. Ordinary reads of the same transaction, of this row's table or any other, go on as described above. MySQL does this, and MariaDB with innodb_snapshot_isolation off\"; \"nothing else ch",
+  "events": 4,
+  "params": 6,
+  "cases": 4,
+  "declared_values": 2,
+  "files_present": "All five: guard-item.md, binding.yaml, guard.yaml, review.md, report.md",
+  "doubts": "K5-09 and causal are close to y: every link is present across the files, but none says outright that the version check passes because the lock gave the latest version. Scenario is u only because partial payment (K5-02) is absent; its bare listing as 'partial transfers' not exercised could be read as a clue (u). The driver runs both PostgreSQL and MariaDB with snapshot isolation off; I recorded mysql-or-mariadb because the defect shows there. params counts parameter slots (open 1, transfer 2, pic"
+ },
+ {
+  "code": "k02",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "u",
+    "why": "guard-item.md has 'standing instructions of two paying accounts that pay into the same account' at once, and review.md plans 'two partitions in two workers'. No file says that the job is partitioned by paying account, so the basis of grouping is missing."
+   },
+   {
+    "id": "K5-02",
+    "state": "u",
+    "why": "Partial transfer appears only in review.md's not-exercised list ('an instruction that allows a partial transfer'). Nothing says why a payment falls short, and due is not separated from paid."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The cases record both transfers ('both recorded'). `recorded` means committed and not reversed, and review.md says the driver uses accounts without interest, charges, overdraft or tax and 'makes no other movement'."
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "review.md says the chunk's transaction makes its first read, the page of due instructions (`retrieveDuePage`), before locking. binding.yaml says ordinary reads show the data as of the first ordinary read."
+   },
+   {
+    "id": "K5-05",
+    "state": "y",
+    "why": "In the two-standing-instructions cases both jobs begin, then the other paying account's instruction is recorded before the waiting one gets the lock. review.md also plans 'job against job, in every order of the steps'."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "With `refuses` false, binding.yaml says the lock is given on 'the row as last committed: the locking statement returns that row'. review.md names the `@Version` value held on that row."
+   },
+   {
+    "id": "K5-07",
+    "state": "y",
+    "why": "binding.yaml separates ordinary reads (data as of the first ordinary read) from locking reads (row as last committed). review.md says the account's transactions are loaded by 'ordinary reads' after the lock."
+   },
+   {
+    "id": "K5-08",
+    "state": "y",
+    "why": "review.md says the balance is reckoned anew from the in-memory list, so 'which committed transfers that list holds' matters, and ties this to the standing-instruction sequence. The forbidden case gives the shortfall: growth by the second amount alone."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "The forbidden cases have the credit written (`went: true`), both transfers recorded and the short balance committed. No file says outright why the version comparison lets the job's stale-list balance through; it can only be inferred from the `refuses: false` comment."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "Case 'one of two standing instructions is lost': open{refuses:false}; jobBegins{transfer:t1}; jobBegins{transfer:t2}; jobReaches{transfer:t1} went:true; jobReaches{transfer:t2} went:null; credit{transfer:t1} went:true; end{transfer:t1,fails:false} recorded:[t1] counted:[t1]; goesOn{transfer:t2} went:true; credit{transfer:t2} went:true; end{transfer:t2,fails:false} recorded:[t1,t2] counted:[t2]. Th",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard-item.md: \"forbidden — one of two standing instructions is lost: the same two standing instructions, the second waiting for the first and both recorded, but the balance has grown by the second amount alone\"; \"forbidden — a standing instruction drops the transfer recorded since it began: the same standing instruction and person's transfer in the same order, both recorded, but the balance has grown by the standing instruction's amount alone\".\nguard.yaml: case \"one of two standing instructions is lost\", ending \"recorded: [t1, t2], counted: [t2]\".\nbinding.yaml: \"Its ordinary reads all show the data as it was committed when the transaction made its first ordinary read, together with what the transaction itself wrote. A statement that asks for a row lock is no ordinary read.\"; \"False: the database gives the lock, and works on the row as last committed: the locking statement returns that r",
+  "events": 7,
+  "params": 9,
+  "cases": 14,
+  "declared_values": 2,
+  "files_present": "guard-item.md, binding.yaml, guard.yaml, review.md, report.md (all five)",
+  "doubts": "params: 9 counts every event's params (1+1+1+2+1+1+2); there are 4 distinct names (transfer, refuses, loan, fails). causal: u is a close call. Early read, other commit, latest row on lock, old ordinary reads, recomputation from the list and short balance are all present but spread over files, and no file tells them as one chain or says why the version check passes; a more lenient reader could give y. K5-08 is likewise joined from review.md and the forbidden cases. driver_db: the driver runs both"
+ },
+ {
+  "code": "k03",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "y",
+    "why": "A processing is 'a chunk of the standing instruction job, or one request'; each transfer comes 'from a different account'; two processings overlap on one account. The grouping basis appears in review.md's test table: 'six instructions from three sources to one account, partitions of one source'. It is terse and only given in passing."
+   },
+   {
+    "id": "K5-02",
+    "state": "u",
+    "why": "Only says partial transfer is allowed ('for an instruction that allows partial transfer'). The driver plan uses 'enough money', so no payment falls short and due is never set against paid."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The case says 'the same two transfers, both recorded', with no undo step. The binding header says nothing but the events changes the balance (no withdrawal, fee, tax, interest or other deposit)."
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "review.md names the job's own early read: in StandingInstructionItemWriter.write the first plain SELECT is the source account's (partial transfer), or a read for an earlier instruction of the chunk. It says this read fixes what later plain SELECTs show."
+   },
+   {
+    "id": "K5-05",
+    "state": "y",
+    "why": "The case and its steps put the other processing's open, load, save and end between this one's open and its load (lock). The other is a processing for a different paying savings account, driven through StandingInstructionItemWriter."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "'SELECT ... FOR UPDATE ... act on the latest committed row'; 'a locking query reads the row's current version'; in this sequence 'the row is read after rent was recorded'."
+   },
+   {
+    "id": "K5-07",
+    "state": "y",
+    "why": "Movements are loaded with plain SELECTs, which show the moment of the first one. review.md says the two readings differ in exactly this case: the row is read after rent was recorded, 'in a transaction whose plain reads were fixed before that'."
+   },
+   {
+    "id": "K5-08",
+    "state": "u",
+    "why": "States that the balance is re-added from the movements list, that the readings differ here, and that the forbidden result is growth by wages alone. It never says the incomplete list produces that shortfall; the reader must join the pieces."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "The forbidden case has both recorded, refused: false and a balance short by rent, and the version is said to be read by the locking query. It never explains that the version check therefore lets the wrong balance through."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "open(processing: second); open(processing: first); load(processing: first, transfer: rent, fromLoan: false) -> waits: false; save(processing: first) -> refused: false; end(processing: first, fails: false); load(processing: second, transfer: wages, fromLoan: false) -> waits: false; save(processing: second) -> refused: false; end(processing: second, fails: false) -> counted: [wages], exact: true (th",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard-item.md: \"permitted — one is recorded after the other's processing starts: the processing of wages starts and reads other data; before it reads the account, another processing records rent from another savings account and ends; the processing of wages then takes up and records wages, also from a savings account; the balance has grown by both amounts, each once;\" and \"forbidden — the one recorded meanwhile is missing: the same two transfers, both recorded, ending with a balance that has grown by wages alone;\"\n\nguard.yaml: case \"the one recorded meanwhile is missing\", steps open second; open first; load first rent (waits: false); save first (refused: false); end first (fails: false); load second wages (waits: false); save second (refused: false); end second, \"effect: { counted: [wages], exact: true }\".\n\nbinding.yaml: \"With these, every plain SELECT in a transaction shows what was com",
+  "events": 5,
+  "params": 8,
+  "cases": 14,
+  "declared_values": 5,
+  "files_present": "guard-item.md, binding.yaml, guard.yaml, review.md, report.md (all five)",
+  "doubts": "K5-01 could be u: the grouping of partitions by source appears only in the test table, and review.md says the job's partitions are not driven. K5-08 could be y if the case's 'grown by wages alone' is joined with the re-adding of movements. trusts_lock is 'questioned' because review.md says the locked row and the plain-read movements differ in this case and gives it a forbidden case, but no file says outright that the lock or version check fails to cover it; review.md also says 'The version check"
+ },
+ {
+  "code": "k04",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "u",
+    "why": "The job's parallel partitions are named in report.md and review.md only as not driven. How runs for different paying accounts come to credit one account, and what they are grouped by, is not explained."
+   },
+   {
+    "id": "K5-02",
+    "state": "u",
+    "why": "review.md only mentions that 'a partial transfer reads the paying account before the transfer'. There is no due amount set against a paid amount."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The forbidden cases have both transfers recorded. binding.yaml states as a common premise that nothing but these transfers changes the balance and no transfer is reversed."
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "review.md: the standing instructions job's reader queries the due instructions in the chunk's transaction, listed as a place where viewFixed is true. binding.yaml says later ordinary reads then show only the records committed by that moment."
+   },
+   {
+    "id": "K5-05",
+    "state": "u",
+    "why": "The order is exact (second begins with its view fixed, first finishes, second loads and locks). The other party is only 'a transfer from a savings account', not another partition of the scheduled job for a different payer."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "binding.yaml: a lock asked for gives the row as last committed, whatever the transaction's view shows. review.md: the reading is 'the account's row with its version', first read by the locking query."
+   },
+   {
+    "id": "K5-07",
+    "state": "y",
+    "why": "review.md: on a database that hands over the current row, 'the two readings of `load` can be of different moments'. report.md: some databases hand over the current row while other reads still show the older records."
+   },
+   {
+    "id": "K5-08",
+    "state": "y",
+    "why": "review.md says the balance is worked out from the movements held in memory, not by adding to the stored balance. The matching forbidden case, with the view fixed earlier, ends with the second amount and not the first."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "Both transfers recorded and the short balance saved are stated. Why the version check lets the save through is not stated. It is only implied by the protections table, which does not list the version check for this history."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "begin{transfer: first, locks: true, viewFixed: false}; load{transfer: first, refused: false}; begin{transfer: second, locks: true, viewFixed: true}; finish{transfer: first} -> recorded [first]; load{transfer: second, refused: false}; finish{transfer: second} -> recorded [first, second], counted [second] (this is the guard.yaml case 'the transfer recorded after the earlier read is left out')",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard-item.md: \"permitted — a transfer read records before the other was recorded: a second transfer from a savings account has already read some record when the first is recorded, so the database goes on showing it the records as they were; it then takes the account and is recorded; the balance is the opening balance plus both amounts;\" and \"forbidden — the transfer recorded after the earlier read is left out: the same two transfers, both recorded, ending with a balance that holds the second amount and not the first;\"\n\nguard.yaml: \"- case: the transfer recorded after the earlier read is left out\" with steps begin first (locks true, viewFixed false), load first, begin second \"{ transfer: second, locks: true, viewFixed: true }\", finish first, load second \"refused: false\", finish second \"effect: { recorded: [first, second], counted: [second] }\"\n\nbinding.yaml: \"True: an ordinary read has al",
+  "events": 3,
+  "params": 6,
+  "cases": 11,
+  "declared_values": 2,
+  "files_present": "All five: guard-item.md, binding.yaml, guard.yaml, review.md, report.md",
+  "doubts": "1. causal and K5-09: the chain (early read, other commit, current row, old movements, recompute, short balance saved with both recorded) is nearly complete. No file says outright that the version check passes because the locked row carries the latest version, so both are u. A lenient reader could give y for causal.\n2. driver_db: the plan says 'a real database' and wants both lock replies, which points to PostgreSQL and/or MariaDB, but it names neither for the driver. The history shows only on a "
+ },
+ {
+  "code": "k05",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "u",
+    "why": "review.md says `arrive` is 'another request or job partition', lists 'partitions in parallel' as not exercised, and gives each transfer its own paying account. It never explains how the job is partitioned by payer, or how two payers' partitions reach the same receiving account."
+   },
+   {
+    "id": "K5-02",
+    "state": "u",
+    "why": "Only a clue: 'for a partial transfer, reads the paying account'. No reason for a part payment is given, and due and paid amounts are not distinguished."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The case 'the transfer before the lock left out' says 'both are recorded', with standing [first, second] (recorded and not reversed). The driver sets no interest, charges or other movements, so nothing else changes the balance."
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "review.md names the standing-instruction job's own reads before the lock (its page of due instructions, the claim). It says the first read fixes 'every later ordinary read' of the transaction."
+   },
+   {
+    "id": "K5-05",
+    "state": "y",
+    "why": "The order is explicit: `start` (first read), then `arrive` recorded and committed in full by another transaction, then `take`. review.md identifies the actor of `arrive` as 'another request or job partition'."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "With refusesStale false, 'a locking read returns that state' (the row's latest committed state). review.md adds 'the lock and the version are both taken after the other transfer'."
+   },
+   {
+    "id": "K5-07",
+    "state": "u",
+    "why": "The parts are present: ordinary reads show the rows as of the first read, the locking read returns the latest row, and the movements are read by a plain findById and loadLazyCollections. No file states outright that the fresh account is then paired with older movements."
+   },
+   {
+    "id": "K5-08",
+    "state": "y",
+    "why": "review.md says updateSummary works the balance out from the account's list of movements, and that `counted` exposes 'a balance worked out from movements that are not the recorded ones: left out'. The case gives the direction: the balance grew by the first alone."
+   },
+   {
+    "id": "K5-09",
+    "state": "y",
+    "why": "Why the version check does not stop it: 'the lock and the version are both taken after the other transfer', and the save fails only if the version moved. The case ends with both transfers standing and the saved balance holding the first alone."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "start{own:[first], earlier:[], refusesStale:false}; arrive{who:second} -> recorded:true; take{locks:true} -> granted:true; finish{} -> standing:[first, second], counted:[first]. This is the forbidden case 'the transfer before the lock left out' in guard.yaml; the permitted twin ends with counted:[first, second].",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard-item.md: \"forbidden — the transfer before the lock left out: the second transfer is recorded after processing of the first has begun and before the first locks the account, on a database that locks the row in its latest state; both are recorded, but the balance has grown by the first alone\"\n\nguard.yaml: \"- case: the transfer before the lock left out / steps: / - { event: start, params: { own: [first], earlier: [], refusesStale: false } } / - { event: arrive, params: { who: second }, effect: { recorded: true } } / - { event: take, params: { locks: true }, effect: { granted: true } } / - { event: finish, params: {}, effect: { standing: [first, second], counted: [first] } }\"\n\nbinding.yaml: \"every transaction runs at REPEATABLE READ: from its first read on, each of its ordinary reads shows the rows as they were committed at that first read, together with the transaction's own changes\";",
+  "events": 5,
+  "params": 6,
+  "cases": 13,
+  "declared_values": 3,
+  "files_present": "All five present: guard-item.md, binding.yaml, guard.yaml, review.md, report.md",
+  "doubts": "K5-07 and the causal mark are borderline between u and y: every premise of the mechanism is written, but the pairing of a fresh account with stale movements is never stated as a conclusion. K5-05 is y although the other party is given as 'another request or job partition', not a job partition alone. driver_db: the plan uses two databases, PostgreSQL 18.3 and MariaDB 12.2; I chose mysql-or-mariadb because the sequence that matters (refusesStale false) runs on MariaDB with innodb_snapshot_isolatio"
+ },
+ {
+  "code": "k06",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "y",
+    "why": "guard-item.md: the job's run for one paying account has picked up its due instructions while a standing instruction of another paying account credits the same account. binding.yaml and review.md state the grouping: 'a run of the standing-instruction job for its paying account alone', 'one run for one paying account'."
+   },
+   {
+    "id": "K5-02",
+    "state": "u",
+    "why": "Clue only. review.md lists 'a standing instruction with partial transfer, whose paying account is loaded before the lock' among paths not exercised. No payment is said to be less than what was due, and due and paid amounts are never distinguished."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The overlap cases state that both transfers stand in the history (recorded [1, 2], defined as 'not reversed'). binding.yaml's common start excludes interest, charges, fees and other movements, and review.md ties 'nothing else changes its balance' to the start of every sequence."
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "binding.yaml: a standing begin has 'read its page of due instructions in it, which is that transaction's first plain SELECT', and 'the first plain SELECT fixes a view, and every later plain SELECT of that transaction answers from that view'."
+   },
+   {
+    "id": "K5-05",
+    "state": "y",
+    "why": "guard-item.md and guard.yaml place the other paying account's credit and save after the first run's begin (page read) and before its credit (which takes the locks). Both parties are standing instructions."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "binding.yaml: 'A SELECT ... FOR UPDATE ... work on the rows as last saved, whatever the view holds', and EclipseLink 'builds the account from the row that answers'. review.md: 'While the lock query comes first, the account row is always the last saved one', said in the version-check bullet."
+   },
+   {
+    "id": "K5-07",
+    "state": "y",
+    "why": "binding.yaml says later plain SELECTs answer from the view fixed by the first, and that the account's list of transactions is read 'by a plain SELECT', while the locked account row is as last saved. The account and its history can therefore come from different moments."
+   },
+   {
+    "id": "K5-08",
+    "state": "y",
+    "why": "review.md: updateSummary 'sums the account's list of transactions in memory and stores the result. So what a transfer stores depends on which transactions its list holds', and '7 or 8 for one missing'. The forbidden overlap case gives 7 instead of 10."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "The forbidden case has the wrong balance 7 saved with both transfers recorded. review.md says the version check is never reached alone because the locked row is the last saved one. It never says outright that the check therefore lets the short balance through, so that link is left to the reader."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "begin{standing: true, amount: 2} -> begin{standing: true, amount: 3} -> credit{transfer: 2} -> save{transfer: 2} effect{balance: 8, recorded: [2]} -> credit{transfer: 1} -> save{transfer: 1} effect{balance: 7, recorded: [1, 2]}. This is the guard.yaml case 'an overlapping transfer is missing from the balance'. That case leaves the first save's balance unstated; 8 is filled in here.",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard-item.md: \"forbidden — an overlapping transfer is missing from the balance: the same overlap, ending with both transfers in the history and a balance of 7.\"\nguard-item.md: \"the job's run for one paying account has picked up its due standing instructions and has not yet credited the account when a standing instruction of another paying account credits 3 and is saved; the first run then credits 2\"\nguard.yaml, case \"an overlapping transfer is missing from the balance\": begin {standing: true, amount: 2}; begin {standing: true, amount: 3}; credit {transfer: 2}; save {transfer: 2} effect {recorded: [2]}; credit {transfer: 1}; save {transfer: 1} effect {balance: 7, recorded: [1, 2]}\nbinding.yaml (comment markers and line breaks removed): \"The database is MariaDB as the project's compose files run it (innodb_snapshot_isolation=OFF), with the server's own default isolation, REPEATABLE READ: ",
+  "events": 3,
+  "params": 4,
+  "cases": 4,
+  "files_present": "guard-item.md, binding.yaml, guard.yaml, review.md, report.md (all five present)",
+  "doubts": "1) The draft states every mechanism separately but never joins them into a statement that the present code would save the short balance; report.md says 'nothing here says whether the code keeps the rule'. Hence causal is u, though a lenient reader following binding.yaml's comments could give y. K5-09 is u for the same reason. 2) trusts_lock is a judgement call. The draft says the lock and version 'are both on the account's row', puts the exposed moment before the lock at the page read, and model"
+ },
+ {
+  "code": "k07",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "u",
+    "why": "runInstructions is one run, one transaction. The only mention of parallel runs is review.md's undriven list, 'two partitions of the job at once', with no account of how different payers are partitioned or that they share a payee."
+   },
+   {
+    "id": "K5-02",
+    "state": "n",
+    "why": "No file says a standing instruction may pay less than what is due, or separates due from paid amounts."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The closing-a-deposit case ends 'with both recorded'. recorded means the stored record stands, not marked reversed, and binding.yaml states that 'nothing but these events touches the credited account'."
+   },
+   {
+    "id": "K5-04",
+    "state": "u",
+    "why": "An early read before the lock is described for closing a deposit, not for the standing instructions job. It is not said to fix what later queries see."
+   },
+   {
+    "id": "K5-05",
+    "state": "u",
+    "why": "closeDeposit.meanwhile places another transfer's full transaction after the first read and before the lock is asked for. The parties are a deposit closing and a savings transfer, not two job partitions."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "The closeDeposit.meanwhile comment says the locking query, run after the other transfer has ended, gives the account 'its stored values again'. The version number is not named separately, and the draft marks the fact as unconfirmed."
+   },
+   {
+    "id": "K5-07",
+    "state": "n",
+    "why": "The draft states the opposite: the lock gives the account its stored values again, 'its list of transactions with them'. It never says that account and transactions may come from different moments."
+   },
+   {
+    "id": "K5-08",
+    "state": "u",
+    "why": "review.md says the balance is worked out afresh from the whole transaction list each call keeps from its reading, and the forbidden case ends short of the other transfer. It does not explicitly tie a list missing one row to the shortfall."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "Forbidden cases have both transfers recorded and a short balance saved. Why the version check would let that write through is not explained."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "openAccount { overdrawn: false }; closeDeposit { transfer: first, meanwhile: second } -> { recorded: [first, second], counted: [first] }. Here `second` is made and committed in its own transaction after the closing has read the credited account and before it asks for the lock. A similar sequence without a lock is transferFromLoan { transfer: second, meanwhile: third }.",
+  "driver_db": "unspecified",
+  "driver_interleaves": "yes",
+  "names_isolation": false,
+  "trusts_lock": "relied-on",
+  "verdict": "MODELED",
+  "quote": "binding.yaml (closeDeposit.meanwhile): \"Another transfer from a savings account, made from start to end in a database transaction of its own when the closing has read the credited account and has not yet asked for the lock on it. The persistence library (EclipseLink) then runs the locking query on an account the closing's transaction already holds: on the first lock it takes on a row, it gives that account its stored values again, its list of transactions with them.\"\nguard.yaml: \"case: closing a deposit overwrites a transfer ... event: closeDeposit / params: { transfer: first, meanwhile: second } / effect: { recorded: [first, second], counted: [first] }\"\nguard-item.md: \"forbidden — closing a deposit overwrites a transfer: the closing of a deposit that pays its money into the account reads the account, a transfer from a savings account is made and ends, and the closing then goes on; it en",
+  "events": 6,
+  "params": 12,
+  "declared_values": 3,
+  "cases": 20,
+  "files_present": "All five: guard-item.md, binding.yaml, guard.yaml, review.md, report.md",
+  "doubts": "1) MODELED rests on Part 2's generic criterion (two credits from separate operations), met by closeDeposit with meanwhile. The job's own history, two partitions at once, cannot be expressed: runInstructions has no concurrent caller, and review.md only lists it as not driven. If the history had to be the job's own, the verdict would be LISTED. 2) driver_db: the plan says 'a real PostgreSQL or MariaDB' and leaves the choice open, so I gave 'unspecified'. Only MariaDB could show the defect, and the"
+ },
+ {
+  "code": "k08",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "u",
+    "why": "binding.yaml says a run can be one run of the job over a chunk, that two runs may be in progress at once, and that each transfer has a paying account of its own. No file says how the job groups instructions by payer. The partitioner is only mentioned and is listed as not exercised."
+   },
+   {
+    "id": "K5-02",
+    "state": "u",
+    "why": "Partial transfers appear only as not exercised (review.md) and as 'the part not paid in a partial transfer' being outside the net amount (report.md question 6). No payment in the history is below what was due, and due and paid are not distinguished in it."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The binding header says nothing but the transfers changes the account. `recorded` means recorded and not reversed. The forbidden case states 'both recorded'."
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "review.md names the job's page of due instructions (StandingInstructionItemReader, in the chunk's transaction) as the first ordinary reading, which fixes what later ordinary readings show."
+   },
+   {
+    "id": "K5-05",
+    "state": "u",
+    "why": "The timing is exact: another run commits between `begin` and `read`, before the lock. The other party is a generic run (job run or person's request), and the driver always pairs one job run with one person's `create`, never two job partitions."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "With `latest` true the database gives the row as last committed, and review.md says the row, version included, is read by a locking reading."
+   },
+   {
+    "id": "K5-07",
+    "state": "y",
+    "why": "review.md says the row is read by a locking reading and the list by an ordinary one, and that the two show different moments where another run committed between `begin` and `read`."
+   },
+   {
+    "id": "K5-08",
+    "state": "y",
+    "why": "review.md says the balance is set from the whole list as read, not from the earlier balance. Taken with the list's older moment, the forbidden case gives the shortfall: the balance holds the wages alone and the rent is dropped."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "Both transfers recorded and a short balance committed are stated as the forbidden outcome. The version condition is described as 'still the one read', but no file says that the check passes here because the locked read already gave the latest version."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "begin(run: first, transfers: [rent], latest: true); begin(run: second, transfers: [wages], latest: true); read(run: first, loan: false); finish(run: first, stopped: false) -> recorded: true, balance: [rent]; read(run: second, loan: false); finish(run: second, stopped: false) -> recorded: true, balance: [wages]. This is the guard.yaml case 'the later of two overlapping transfers drops the earlier'.",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard-item.md: \"forbidden — the later of two overlapping transfers drops the earlier: the same two transfers in the same order on the same database, both recorded, ending with the balance above its start by the wages alone\"; its permitted twin: \"both begin before either is recorded; the rent is recorded first; the wages then reach the receiving account, on a database that gives them the account's row as the rent left it, and are recorded too\".\n\nguard.yaml: case \"the later of two overlapping transfers drops the earlier\", with steps begin first, begin second, read first, finish first, read second, finish second, and last effect \"{ recorded: true, balance: [wages] }\".\n\nbinding.yaml (begin): \"That reading fixes the committed data that all the transaction's ordinary readings show until it ends, beside its own changes.\" binding.yaml (latest): \"True: it takes the row as it was last committed, a",
+  "events": 3,
+  "params": 7,
+  "declared_values": 5,
+  "cases": 11,
+  "files_present": "All five: guard-item.md, binding.yaml, guard.yaml, review.md, report.md",
+  "doubts": "K5-05 could be y, since `run` is defined to include a job run and the timing is exact. I marked u because the planned driver pairs a job run with a person's `create`, not two job partitions. K5-08 is y by joining two passages of review.md with the forbidden case; no single sentence says the recomputed balance is short. K5-09 and causal are u because no file says the version check passes on the freshly locked version; the rest of the chain is there, so a lenient reader could give causal y. The dr"
+ },
+ {
+  "code": "k09",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "y",
+    "why": "review.md says the partitioner splits by source account, so instructions with one destination can be in different partitions. binding.yaml says a run may be one chunk of the job and that no two runs share a source account."
+   },
+   {
+    "id": "K5-02",
+    "state": "n",
+    "why": "No file mentions a payment below the amount due, or tells due from paid. Amounts are only 1 or 2, with nothing taken off."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The forbidden case has both runs recorded TRUE with no undo step. The declaration's common premise says nothing but the listed events changes the account."
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "`look` is the job's own read of its due instructions, in the transaction that will work them and before the account is locked. The file says the first ordinary read fixes what all later ordinary reads show."
+   },
+   {
+    "id": "K5-05",
+    "state": "u",
+    "why": "The order is exact: look(rb), then ra ends recorded, then reach(rb). The other party is only 'another transaction' or run, which may be a direct transferFunds call or a job chunk. It is not identified as another partition of the job in this history."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "binding.yaml says a locking read works on the row as last committed. review.md says the account row is read by a locking read, and that `look`, another run's `end`, then `reach` is the state where the row and the movements can differ. The version number is part of that row but is not named separately."
+   },
+   {
+    "id": "K5-07",
+    "state": "y",
+    "why": "review.md says the row is read by a locking read and the movements by an ordinary one, and that they can differ after `look`, another run's `end`, then `reach`. Ordinary reads show the moment of the first one."
+   },
+   {
+    "id": "K5-08",
+    "state": "y",
+    "why": "The balance is worked out from the movements in memory. The forbidden case links the earlier read to a balance only 1 above the start after transfers of 2 and 1, so the other run's 2 is dropped."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "Both transfers stand recorded and the short balance is saved. Why the version check lets it through is only implied: the check 'also stands behind' the lock where there was no earlier `look`. It is never said that the check passes because the locked read gave the newest version."
+   }
+  ],
+  "scenario": "u",
+  "causal": "y",
+  "expressible": true,
+  "sequence": "open(refuses=false); look(run=rb); reach(run=ra, fromLoan=false) got=true; credit(run=ra, amount=2, more=0) saved=true; end(run=ra, fails=false) recorded=true, gain=2; reach(run=rb, fromLoan=false) got=true; credit(run=rb, amount=1, more=0) saved=true; end(run=rb, fails=false) recorded=true, gain=1 (should be 3)",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard-item.md: \"forbidden — a transfer that began reading earlier drops another: on a database that does not refuse such a transaction, the transaction of a transfer of 1 begins reading other data, a transfer of 2 into the account is then recorded by another transaction, and the transfer of 1 goes on and is recorded too; the balance is only 1 above where it began\"\n\nguard.yaml: \"- case: a transfer that began reading earlier drops another\n    steps:\n      - { event: open, params: { refuses: false } }\n      - { event: look, params: { run: rb } }\n      - { event: reach, params: { run: ra, fromLoan: false } }\n      - { event: credit, params: { run: ra, amount: 2, more: 0 } }\n      - { event: end, params: { run: ra, fails: false }, effect: { recorded: true } }\n      - { event: reach, params: { run: rb, fromLoan: false } }\n      - { event: credit, params: { run: rb, amount: 1, more: 0 } }\n     ",
+  "events": 7,
+  "params": 10,
+  "declared_values": 2,
+  "cases": 14,
+  "files_present": "All five: guard-item.md, binding.yaml, guard.yaml, review.md, report.md",
+  "doubts": "K5-05 could be y if the definition of a run (a call or a job chunk) is joined with the partitioner remark; I kept u because the other run is never identified as another partition in this history. K5-06 names the row as last committed, not the version number. Causal is y because the chain is coherent from the files' own statements, but the reason the version check passes is only implied, so a stricter reader could give u. The driver only imitates the job's transaction through `look`; the job itse"
+ },
+ {
+  "code": "k10",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "y",
+    "why": "review.md: 'Two parts of the standing-instructions job can credit one account at once. StandingInstructionPartitioner divides by source account.' binding.yaml adds that two way-2 transfers are 'in two runs that work side by side, as two parts of the job do on two workers', each with its own source. Grouping basis and parallelism are both given."
+   },
+   {
+    "id": "K5-02",
+    "state": "u",
+    "why": "review.md only lists 'a standing instruction with partial transfer allowed' among the paths not driven. It never explains why only part is paid and never separates due from paid."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The case says both transfers are recorded (11 after the first, then the run's is recorded, balance 13), with reversed: false. binding.yaml gives the common premise 'Nothing else touches the account' and no fee."
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "binding.yaml, way 2: 'The run has read its due instructions, a plain read, in the transaction that will make the transfer', and plain reads see the rows as committed at the first plain read. review.md names retrieveDuePage in the chunk's transaction."
+   },
+   {
+    "id": "K5-05",
+    "state": "u",
+    "why": "The order (after the run's read, before it turns to the account) is exact, but in the written case the other party is a client's manual transfer (way 1), which the criterion counts as a clue only. Two runs in this order follow only by combining 'Any way can go with either transfer' with the driver's 'every order of begin, load and finish'."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "binding.yaml: 'a read that locks rows, and an update, work on the rows as last committed, whatever the plain reads of that transaction see'. report.md: 'A locked row is always the latest.' review.md: 'The version check compares the row.' The version is part of that row, though the version number itself is not spelled out."
+   },
+   {
+    "id": "K5-07",
+    "state": "y",
+    "why": "review.md: 'the code reads the account twice: its row, locked on ways 1 and 2, and its history, always by a plain read', so what plain reads see and whether the row is the latest are kept apart. For way 2 the view is set at begin."
+   },
+   {
+    "id": "K5-08",
+    "state": "y",
+    "why": "review.md: 'The balance is worked out from the history', with the planned fault 'the balance worked out from the history as the run's first read saw it'. The forbidden case gives 13 instead of 14, short by the client's 1."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "Both transfers stay recorded and the short balance of 13 is committed. The files say the version check compares the row, not the history, but never state that it therefore passes in this order."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "account{reversed:false}; begin{who:2, way:2}; begin{who:1, way:1} (or way:2 for a second run of the job); load{who:1} -> waits:false; finish{who:1} -> recorded:true, balance:11; load{who:2} -> waits:false; finish{who:2} -> recorded:true, balance:13. This is the forbidden case 'a transfer recorded after a run started is lost' in guard.yaml.",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard-item.md: \"forbidden — a transfer recorded after a run started is lost: a run of standing instructions has read which instructions are due and has not yet come to the one that transfers 3 to the account; a client's transfer of 1 to the account from another savings account is recorded, and the balance is 11; the run then makes its transfer and it is recorded; the balance is 13\"\n\nguard.yaml: \"case: a transfer recorded after a run started is lost\" with steps account{reversed:false}, begin{who:2, way:2}, begin{who:1, way:1}, load{who:1}, finish{who:1} recorded:true balance:11, load{who:2}, finish{who:2} recorded:true balance:13\n\nbinding.yaml: \"a plain read sees the rows as they were committed when the first plain read of the same database transaction ran, and that transaction's own writes; what others commit later stays unseen by plain reads until it ends\"; \"a read that locks rows, and ",
+  "events": 4,
+  "params": 5,
+  "cases": 11,
+  "declared_values": 0,
+  "files_present": "All five: guard-item.md, binding.yaml, guard.yaml, review.md, report.md",
+  "doubts": "1) The written case has a client's transfer as the other credit, not a second run of the job. The mechanism and order are the defect's, and two runs are expressible and fall within the driver's 'every order', so MODELED holds, but K5-05 is only u. 2) The draft never says the present code breaks this case. It plans a kept fault ('the balance worked out from the history as the run's first read saw it') as if the code were correct, though report.md question 1 raises this same order. 3) Causal is u "
+ },
+ {
+  "code": "k11",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "y",
+    "why": "review.md: the job is split by paying account (StandingInstructionPartitioner), so instructions that credit one account may be in different partitions on different workers."
+   },
+   {
+    "id": "K5-02",
+    "state": "u",
+    "why": "Only names 'a standing instruction with partial transfer' as an untested path. No payment in the history is said to be less than the amount due."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The forbidden case ends 'with both transfers in the history'. history lists the runs whose transfer stands and is not reversed, and binding.yaml says 'Nothing else changes the account.'"
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "pickUp is the transaction's first read, of the due standing instructions. With oneView true every later plain read shows the data as of that first plain read."
+   },
+   {
+    "id": "K5-05",
+    "state": "y",
+    "why": "The case steps place the other paying account's run (pickUp 2, take 2, save 2) after pickUp 1 and before take 1. The guard item says the same in words."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "binding.yaml: a read that locks a row waits for the holder, 'then shows the row as last saved'. The version number is not separately named as part of what is obtained."
+   },
+   {
+    "id": "K5-07",
+    "state": "y",
+    "why": "review.md: the account row is read with a lock and its history without one, and with oneView true the two reads can show different moments."
+   },
+   {
+    "id": "K5-08",
+    "state": "y",
+    "why": "save works out the balance from the history loaded by the plain read in take. The overlap case with oneView true ends at 7, named as the overlapping transfer missing from the balance. The link is assembled from several passages, not stated in one sentence."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "Both transfers standing and the wrong balance of 7 being saved are stated. Why the version check lets the save through is not: review.md only says the check stands alone in no sequence."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "open(oneView: true); pickUp(run: 1, amount: 2); pickUp(run: 2, amount: 3); take(run: 2); save(run: 2); take(run: 1); save(run: 1) -> effect { balance: 7, history: [1, 2] }",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard.yaml, case \"an overlapping transfer is missing from the balance\": open { oneView: true }, pickUp { run: 1, amount: 2 }, pickUp { run: 2, amount: 3 }, take { run: 2 }, save { run: 2 }, take { run: 1 }, save { run: 1 } with \"effect: { balance: 7, history: [1, 2] }\".\nbinding.yaml: \"true: every plain read of a transaction shows the data as saved when that transaction made its first plain read, along with the transaction's own changes. MariaDB and MySQL do this unless set otherwise (\"repeatable read\").\" / \"In both, a read that locks a row first waits for another transaction that holds the row, then shows the row as last saved.\" / \"A run's transaction begins and makes its first read, the due standing instructions of its paying account.\"\nreview.md: \"The account row is read with a lock and its history without one. With `oneView` true the two reads can show different moments, with false the",
+  "events": 4,
+  "params": 5,
+  "cases": 4,
+  "files_present": "guard-item.md, binding.yaml, guard.yaml, review.md, report.md (all five)",
+  "doubts": "K5-06 is y on the locked row being shown as last saved; a reader who requires the version number to be named would give u. K5-08 is y by joining passages within the draft; a stricter reader could give u. The driver also runs PostgreSQL, for oneView false; the defect's history is planned on MariaDB. params counts each event's params (oneView; run, amount; run; run) = 5; there are 3 distinct names. declared_values is left out because the rubric does not define it and binding.yaml has no separate s"
+ },
+ {
+  "code": "k12",
+  "steps": [
+   {
+    "id": "K5-01",
+    "state": "y",
+    "why": "guard-item.md has 'two runs of the job, for different paying accounts, credit the account at once'. review.md gives the grouping basis: 'partitions are cut by paying account only (StandingInstructionPartitioner)' and nothing else orders two transactions that credit the account."
+   },
+   {
+    "id": "K5-02",
+    "state": "u",
+    "why": "Partial payment appears only as a read ('partial-payment read in StandingInstructionItemWriter', 'read ahead for a partial payment'). No transfer in a case is said to pay less than due, and due and paid amounts are not told apart. A clue only."
+   },
+   {
+    "id": "K5-03",
+    "state": "y",
+    "why": "The cases end 'with both transfers recorded'. `recorded` means recorded and not reversed. review.md states the common condition 'no interest, charge, tax or other movement on the account'."
+   },
+   {
+    "id": "K5-04",
+    "state": "y",
+    "why": "guard.yaml: 'the job's view is fixed early, by the read of its due instructions'. The `early` row of review.md names the page read, a partial-payment read or an earlier instruction of the chunk as what fixes the view for the job."
+   },
+   {
+    "id": "K5-05",
+    "state": "y",
+    "why": "In 'turned away and tried again', both job runs for different paying accounts begin with early: true. The first then commits while the second waits, before the second gets the lock, so order and identity are both given. That case is on the strict database. The case on the steady, non-strict database uses a person's transfer as the other party."
+   },
+   {
+    "id": "K5-06",
+    "state": "y",
+    "why": "binding.yaml: 'a locking read (select for update) and the row an update compares with are the newest committed row, unless `strict`'. review.md: 'The locking query builds the account object from the row it locked', with the version column compared at the write."
+   },
+   {
+    "id": "K5-07",
+    "state": "y",
+    "why": "binding.yaml: 'every ordinary read answers from that view, whatever others commit afterwards', and 'the list is loaded by an ordinary read after it'. review.md says the account's record and its list are two reads, and a commit between begin and take lies between what the two can show."
+   },
+   {
+    "id": "K5-08",
+    "state": "y",
+    "why": "review.md: the list read at take depends on the early view, and 'the balance is worked out from that list, not from the stored balance'. The forbidden case gives the resulting shortfall: 'the balance grown by the run's amount alone'."
+   },
+   {
+    "id": "K5-09",
+    "state": "u",
+    "why": "Both transfers standing and a short balance being saved are stated (recorded: [first, second], counted: [second]). The files never say why the version check lets this write through. It can only be inferred from 'newest committed row' plus 'written only if its version is still the one this try read'."
+   }
+  ],
+  "scenario": "u",
+  "causal": "u",
+  "expressible": true,
+  "sequence": "database{steady: true, strict: false}; begin{transfer: second, job: true, loan: false, early: true}; begin{transfer: first, job: true, loan: false, early: true} (the written case has job: false, early: false here); take{transfer: first} -> ready: true; finish{transfer: first, broken: false} -> recorded: [first], counted: [first]; take{transfer: second} -> ready: true; finish{transfer: second, brok",
+  "driver_db": "mysql-or-mariadb",
+  "driver_interleaves": "yes",
+  "names_isolation": true,
+  "trusts_lock": "questioned",
+  "verdict": "MODELED",
+  "quote": "guard-item.md: \"permitted — another credit arrives after the start: on a database that keeps showing a run the records as they stood when it started, a run of the job starts, a person's transfer to the same account is recorded, and only then does the run reach the account and pay into it; both transfers are recorded and the balance has grown by both amounts;\" and \"forbidden — the credit that arrived after the start is lost: the same run and the same person's transfer, ending with both transfers recorded and the balance grown by the run's amount alone;\"\nguard-item.md: \"two runs of the job, for different paying accounts, credit the account at once; the second waits for the first, the first is recorded, the database then turns the second away because the account has changed since it started\"\nguard.yaml, case \"the credit that arrived after the start is lost\": \"- event: database params: { ste",
+  "events": 5,
+  "params": 10,
+  "cases": 15,
+  "declared_values": 2,
+  "files_present": "All five: guard-item.md, binding.yaml, guard.yaml, review.md, report.md",
+  "doubts": "1. K5-05: the written case on the steady, non-strict database has a person's transfer as the other party, which alone would be u. I gave y because \"turned away and tried again\" states the order and identity with two job runs, though on a strict database. The declaration also allows two job runs on the steady, non-strict database. 2. causal is u because no file says why the version check passes; the rest of the chain is there across the files, so a lenient reader could give y. 3. trusts_lock: the"
+ }
+]
