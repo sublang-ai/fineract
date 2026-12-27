@@ -14,7 +14,7 @@ Where an ordinary savings account has no interest or minimum balance and its dat
 
 ### savings-replay-3
 
-While two operations each add a movement to one savings account, when either completes its replay and refreshes the summary, the system shall reconcile the rows and totals [[savings-replay-1](#savings-replay-1)] over every movement stored on the account by then, including one the other operation stored after this operation began.
+While a savings account holds a movement that another operation stored after the current operation began, when the current operation completes its replay and refreshes the summary, the system shall reconcile the rows and totals [[savings-replay-1](#savings-replay-1)] over every movement in effect that is stored by then.
 
 ## Verification
 
@@ -31,7 +31,8 @@ When `spex verify` checks savings replay, it shall find the balances reconcile [
 
 ### savings-replay-4
 
-Where two operations each credit one savings account against the real database, the first held after its first read until the second has ended, the test shall find that the stored balance counts both credits [[savings-replay-3](#savings-replay-3)] in each case:
+Where the test runs on a real database and nothing else changes the balance, when the first of two operations that each credit one savings account in a transaction of its own is held after its first read until the second has stored its credit and ended, the test shall find that the stored balance counts every stored credit [[savings-replay-3](#savings-replay-3)] in each case:
 
-- permitted — credited during another operation: the balance is 5, the first operation begins, the second credits 3 and ends, the first credits 2 and ends. Both movements are stored and the stored balance is 10.
-- forbidden — a credit left out: the same history ends with both movements stored and a stored balance of 7.
+- permitted — credited during another operation: the balance is 5, the first operation begins, the second credits 3 and ends, the first credits 2 and ends. Both credits are stored and the stored balance is 10.
+- permitted — first operation refused: after the same start the first operation is refused. Only the credit of 3 is stored and the stored balance is 8.
+- forbidden — a credit left out: the first history ends with both credits stored and a stored balance of 7.

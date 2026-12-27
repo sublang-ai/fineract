@@ -25,8 +25,9 @@ It then measures that change as it was written into today's `guard` skill, and t
   Carried in a package that the project installed, the same note was found by 3 of 3 drafts without being told of it, and all 3 would probably run into the defect, against 0 of 3 with the same package without the note.
 - **Notes were then withdrawn, and the lesson is written as spec items.**
   A note is prose that requires nothing, and it was tested on this one defect.
-  When the rule's own wording states the property, 12 of 12 drafts model the overlap, 3 of them given the rule alone, against 0 of 3 under the rule as first written.
-  The fork's spec now states it as a rule and two cases.
+  In an earlier round, 12 of 12 drafts given a rule whose wording states the property could express two overlapping credits, 3 of them given the rule alone, against 0 of 3 under the rule as first written.
+  No round compares items with the note, so whether they do as well is not known.
+  The fork's spec now states the lesson as a rule and a test item with its cases.
 
 - **One guard was finished with the changed skill and replayed.**
   A reader and a lead, told of no defect, revisited the fork's interest guard. The lead proposed, among 21 cases, the history of FINERACT-1659. Finished with that one difference added, the guard reports `Rule proved, code validated` on today's code and `Violated on the code` once the fix is taken out: two credits of 31 where the rule allows one. After an independent review its two new cases were reworded and approved, by the coordinating agent and no person, and the replay on the final files gives the same two results.
@@ -274,7 +275,7 @@ The text was changed so that an entry is open only where its history could neith
 
 The one draft that models the overlap plans it on PostgreSQL alone, where the defect does not arise, and has the change counter refuse the second credit.
 
-**A guard note.** The second decision below lets a spec package carry notes on guarding a rule: what its author learned about which histories to keep apart.
+**A guard note.** A decision then in force, since withdrawn, let a spec package carry notes on guarding a rule: what its author learned about which histories to keep apart.
 One was written for this rule, knowing the defect, as a project that had met it would write it. It says in product terms that a replay can work from an older list of transactions beside a current account, the sequence in which that happens, what an implementation would have to guarantee for it not to matter, and what shows it. It names no standing instruction and no caller.
 The drafter was handed it after placing the account's entries, as the skill has it.
 
@@ -426,9 +427,9 @@ On 2026-12-26 the project's owner withdrew guard notes. A note is long prose bes
 | Part of the note | Where it is now |
 | --- | --- |
 | The requirement the rule never stated | The rule [savings-replay-3](../../specs/packages/savings-replay.md#savings-replay-3): a replay reconciles over every movement stored by then, including one another operation stored after this one began |
-| The history that tells a breach from a pass | The two cases of the test item [savings-replay-4](../../specs/packages/savings-replay.md#savings-replay-4): 5, then 3 and 2, gives 10; the same history giving 7 is forbidden |
-| What shows it | The setting of that test item: the real database, the first operation held after its first read until the second has ended |
-| The mechanism where it arose, and why an unchanged account record proves nothing here | Not written as an item. It is true of one implementation and stays in that project's account and review note |
+| The history that tells a breach from a pass | The cases of the test item [savings-replay-4](../../specs/packages/savings-replay.md#savings-replay-4): 5, then 3 and 2, gives 10; the same history giving 7 is forbidden; refusing the first operation and storing 8 is allowed |
+| What shows it | The setting of that test item: a real database, the first operation held after its first read until the second has ended |
+| The mechanism where it arose, why an unchanged account record does not settle the question, what would make the difference harmless, and which settings were never run | Lost to other projects. It requires nothing, so it is no item, and it stays in that project's account and review note |
 
 The two items are new and no test or guard realizes them yet. Today's code has the upstream repair of this defect.
 
@@ -446,9 +447,11 @@ The spec versions, the assignment, the rubric and the verdicts are under [bounda
 - The rule is the one from the earlier case study and nearly names its scenario. That is what "states the property" means here, and it was written knowing the defect, as the note was.
 - These are drafts as far as the declaration and the driver plan, judged by one blind judge. No guard was finished from them and nothing ran on a database.
 - They used the skill as it was before the account, so they do not show the two together.
-- An item costs what a note did not: its author's guard needs the case approved, translated and proved, and every project that guards the rule is held to it.
+- The two rows of rules come from different rounds, and neither used savings-replay-3 or savings-replay-4. They show that explicit wording draws a drafter to an overlap, not that items do as well as the note did: with the note in the package 3 of 3 drafts would probably run into the defect, without it 0 of 3.
+- To express two overlapping credits is less than to show this defect. One draft given the rule alone models a transfer stored while a deposit is being closed and leaves two parts of the job at once undriven.
+- An item costs what a note did not. A guard whose item gains a case needs fresh translations, proofs and approval, and a kept fault for a new forbidden case. A project that takes up the changed item does the same work.
 
-The interest guard's note is withdrawn with the rest. The differences it listed are either cases 13 and 14 of interest-4 or questions in [interest-findings.md](interest-findings.md). The files of both note tests stay under [boundary/note-package](boundary/note-package) as the record of what was tried.
+The interest guard's note is withdrawn with the rest. What it named stays with the project: in the guard's cases, in its binding's review note and in [interest-findings.md](interest-findings.md). The files of both note tests stay under [boundary/note-package](boundary/note-package) as the record of what was tried.
 
 ## What this says about the three loss points
 
