@@ -455,14 +455,14 @@ The claims and verdicts are in [account-reviews.md](account-reviews.md) here and
 
 ## Notes withdrawn: the lesson as spec items
 
-On 2026-12-26 the project's owner withdrew guard notes. A note is long prose beside the spec, it requires nothing of any implementation, and it was tested on one defect. What it said can be said as items, which a package already carries, lints, cites and has approved.
+On 2026-12-26 the project's owner withdrew guard notes. A note is long prose beside the spec, it requires nothing of any implementation, and it was tested on one defect. What it said of the rule can be said as items, which a package already carries, lints, cites and has approved. The rest is lost, as the table says.
 
 **What the note for FINERACT-3196 became.**
 
 | Part of the note | Where it is now |
 | --- | --- |
 | The requirement the rule never stated | The rule [savings-replay-3](../../specs/packages/savings-replay.md#savings-replay-3): a replay reconciles over every movement stored by then, including one another operation stored after this one began |
-| The history that tells a breach from a pass | The cases of the test item [savings-replay-4](../../specs/packages/savings-replay.md#savings-replay-4): 5, then 3 and 2, gives 10; the same history giving 7 is forbidden; refusing the first operation and storing 8 is allowed |
+| The history that tells a breach from a pass | The cases of the test item [savings-replay-4](../../specs/packages/savings-replay.md#savings-replay-4): 5, then 3 and 2, gives 10; the same history giving 7 is forbidden. An implementation may refuse the first operation, which the test then tries again |
 | What shows it | The setting of that test item: a real database, the first operation held after its first read until the second has ended |
 | The mechanism where it arose, why an unchanged account record does not settle the question, what would make the difference harmless, and which settings were never run | Lost to other projects. It requires nothing, so it is no item, and it stays in that project's account and review note |
 
@@ -537,7 +537,7 @@ The principles stand apart from the measurement. The reader and the kept account
 
 **What a guard teaches about its rule goes into the spec.**
 The rule, the guard item and the cases already travel with a spec package.
-What guarding a rule teaches about the rule itself is written there: a requirement its wording did not state becomes its wording or an item of its own, and a history that tells a breach from a pass becomes a permitted and a forbidden case.
+What guarding a rule teaches about the rule itself is written there: a requirement its wording did not state becomes its wording or an item of its own, and a history that no case speaks of becomes a case of the guard item.
 A package holds nothing else for guards. No model, proof, driver or record travels, since those speak of one implementation, and the release format, the package manager and the registry are unchanged.
 A project that guards a placed rule describes the behavior around it from its own code, as for any rule.
 
