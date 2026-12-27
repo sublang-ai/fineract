@@ -12,6 +12,10 @@ Book balance includes posted movements. A hold reserves funds without moving the
 
 Where an ordinary savings account has no interest or minimum balance and its dated history consists of deposits, withdrawals, paid fees and savings holds, when the system completes a full replay from zero or a replay from the saved pivot balance and refreshes the summary, it shall reconcile every live row and the account totals to that opening balance plus the movements in date order, adding deposits and subtracting withdrawals and fees through each row, ignoring reversed originals and reversal records, counting live replacements once, using the final book balance for the summary and deducting outstanding holds only from the amount available to withdraw.
 
+### savings-replay-3
+
+While a savings account holds a movement that another operation stored after the current operation began, when the current operation completes its replay and refreshes the summary, the system shall reconcile the rows and totals [[savings-replay-1](#savings-replay-1)] over every movement in effect that is stored by then.
+
 ## Verification
 
 ### savings-replay-2
@@ -24,3 +28,11 @@ When `spex verify` checks savings replay, it shall find the balances reconcile [
 - forbidden — hidden running error: replay the first history and store 100 at the withdrawal even though the summary shows 65.
 - forbidden — reversed fee counted again: replay the corrected history from 10 and report 60 in the summary.
 - forbidden — hold spent twice: replay the first history and report only 45 available.
+
+### savings-replay-4
+
+Where the test runs on a real database and nothing else changes the balance, when the first of two operations that each credit one savings account in a transaction of its own is held after its first read until the second has stored its credit and ended, the test shall find that the stored balance counts every stored credit [[savings-replay-3](#savings-replay-3)] in each case:
+
+- permitted — credited during another operation: the balance is 5, the first operation begins, the second credits 3 and ends, the first credits 2 and ends. Both credits are stored and the stored balance is 10.
+- permitted — first operation refused: after the same start the first operation is refused. Only the credit of 3 is stored and the stored balance is 8.
+- forbidden — a credit left out: the first history ends with both credits stored and a stored balance of 7.
