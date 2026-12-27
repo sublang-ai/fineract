@@ -31,6 +31,8 @@ It then measures that change as it was written into today's `guard` skill, and t
 
 - **One guard was finished with the changed skill and replayed.**
   A reader and a lead, told of no defect, revisited the fork's interest guard. The lead proposed, among 21 cases, the history of FINERACT-1659. Finished with that one difference added, the guard reports `Rule proved, code validated` on today's code and `Violated on the code` once the fix is taken out: two credits of 31 where the rule allows one. After an independent review its two new cases were reworded and approved, by the coordinating agent and no person, and the replay on the final files gives the same two results.
+- **Every other guard was then reviewed against such an account.**
+  The 25 reviews led to 93 claims that the code can break a rule. After a run and a challenge, 30 stand, 44 depend on how the rule is read, 17 are weaker than claimed and 2 do not stand. There was no comparison with reviews without an account.
 
 Every "would run into the defect" below is a blind judge's reading of a draft and its driver plan. FINERACT-2212 was run on a server, and FINERACT-1659 through one finished guard.
 
@@ -418,6 +420,39 @@ It restates no model and names one mechanism as an example. It is not published;
 
 **Limits.** The registry is a stand-in on one machine, and nothing was published to the public registry. The project is the one the note came from. Three drafts per arm. Unlike the earlier note test, the placed spec already holds the author's guard item and cases, in both arms.
 
+## The account applied to every guard
+
+After the interest guard was finished, the other 25 guards of this fork and of Spex were reviewed the same way, short of rebuilding a model. A reader wrote an account of the behavior around the rule, a lead compared it with the guard, and the binding's review note gained what is outstanding, the gaps in the evidence and questions for a person. Nothing these guards check changed, and each passed a full check with the new files.
+
+Where a review said that the code appears to break its rule, one worker tried to show it with real code and a second one tried to knock the result down.
+
+| | This fork | Spex | Together |
+| --- | ---: | ---: | ---: |
+| Claims run and challenged | 34 | 59 | 93 |
+| Stand | 11 | 19 | 30 |
+| Depend on how the rule is read | 13 | 31 | 44 |
+| Weaker than claimed | 9 | 8 | 17 |
+| Do not stand | 1 | 1 | 2 |
+
+The claims and verdicts are in [account-reviews.md](account-reviews.md) here and in [Spex's own record](https://github.com/sublang-ai/spex/blob/main/docs/guard-candidates/account-reviews.md). Several claims describe different effects of one run.
+
+**What this adds.**
+- All these guards passed before the review, so each result that stands is something its guard did not report.
+- One of them was taken through the whole loop. Spex's own verifier passed a guard whose process had been stopped at the time limit. With that history added to the evidence, the guard for that rule reports `Violated on the code`.
+
+**What it does not show.**
+- There was no comparison with a review done without an account, so how many of these a plain review would have found is not known.
+- The workers were given the claims. Runs here were in memory with stand-ins, none on the running application, and several Spex results need another process to act at one particular moment.
+- 44 of the 93 wait for a person to say what the rule means.
+
+**Cost**, as the tools count tokens, for 25 guards with GPT-6.3 Astra at Medium effort:
+
+| Step | Total | Median for one guard |
+| --- | ---: | ---: |
+| Reader | 2.6 million | 101,000 |
+| Lead's comparison | 4.2 million | 164,000 |
+| Writing it into the binding | 2.2 million | 88,000 |
+
 ## Notes withdrawn: the lesson as spec items
 
 On 2026-12-26 the project's owner withdrew guard notes. A note is long prose beside the spec, it requires nothing of any implementation, and it was tested on one defect. What it said can be said as items, which a package already carries, lints, cites and has approved.
@@ -498,8 +533,7 @@ Each difference kept is reached by a step that is driven or a sequence a probe r
 Where that makes a model too large to run on every change, the drafter shows the cost and proposes a separate guard, a narrower test with probes or leaving it open.
 Spex itself checks none of this; `spex verify` judges the guard as before.
 
-The principles stand apart from the measurement. The reader and the kept account are the way the skill applies them today, and existing guards are revised under it only after one guard has been finished and run with it on defective and repaired code.
-The interest guard above is that guard, once its two new cases are approved.
+The principles stand apart from the measurement. The reader and the kept account are the way the skill applies them today, and existing guards were reviewed under it only after one guard, the interest guard above, had been finished and run with it on defective and repaired code.
 
 **What a guard teaches about its rule goes into the spec.**
 The rule, the guard item and the cases already travel with a spec package.
